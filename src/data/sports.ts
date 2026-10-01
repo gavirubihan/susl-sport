@@ -1,0 +1,108 @@
+// Placeholder data — replace with Firestore queries
+import type { SportItem, SportCatalogItem } from "../types/sport";
+
+export const sports: SportItem[] = [
+  { name: "Football", members: "248 members", icon: "football" },
+  { name: "Basketball", members: "186 members", icon: "basketball" },
+  { name: "Badminton", members: "142 members", icon: "badminton" },
+  { name: "Athletics", members: "109 members", icon: "athletics" },
+];
+
+export const sportsCatalog: SportCatalogItem[] = [
+  {
+    name: "Football",
+    description: "Compete, connect, and build teamwork on the field.",
+    category: "Team Sports",
+    filters: ["Team Sports", "Outdoor"],
+    members: 248,
+    icon: "football",
+  },
+  {
+    name: "Basketball",
+    description: "Fast-paced team competition for every skill level.",
+    category: "Team Sports",
+    filters: ["Team Sports", "Indoor"],
+    members: 186,
+    icon: "basketball",
+  },
+  {
+    name: "Badminton",
+    description: "Develop speed, precision, and court awareness.",
+    category: "Indoor",
+    filters: ["Individual", "Indoor"],
+    members: 142,
+    icon: "badminton",
+  },
+  {
+    name: "Athletics",
+    description: "Run, jump, and throw toward your personal best.",
+    category: "Individual",
+    filters: ["Individual", "Outdoor"],
+    members: 109,
+    icon: "athletics",
+  },
+  {
+    name: "Swimming",
+    description: "Build endurance and technique in the university pool.",
+    category: "Individual",
+    filters: ["Individual", "Indoor"],
+    members: 94,
+    icon: "swimming",
+  },
+  {
+    name: "Cricket",
+    description: "Join a proud campus tradition on the cricket field.",
+    category: "Team Sports",
+    filters: ["Team Sports", "Outdoor"],
+    members: 172,
+    icon: "cricket",
+  },
+  {
+    name: "Volleyball",
+    description: "Train and compete with an energetic campus team.",
+    category: "Team Sports",
+    filters: ["Team Sports", "Indoor"],
+    members: 128,
+    icon: "trophy",
+  },
+  {
+    name: "Table Tennis",
+    description: "Sharpen your reactions in social and competitive play.",
+    category: "Indoor",
+    filters: ["Individual", "Indoor"],
+    members: 87,
+    icon: "trophy",
+  },
+  {
+    name: "Rugby",
+    description: "Strength, discipline, and team spirit on the pitch.",
+    category: "Outdoor",
+    filters: ["Team Sports", "Outdoor"],
+    members: 116,
+    icon: "football",
+  },
+  {
+    name: "Tennis",
+    description: "Improve your serve and compete on the outdoor courts.",
+    category: "Outdoor",
+    filters: ["Individual", "Outdoor"],
+    members: 76,
+    icon: "badminton",
+  },
+  {
+    name: "Netball",
+    description: "A welcoming, competitive team community on campus.",
+    category: "Team Sports",
+    filters: ["Team Sports", "Outdoor"],
+    members: 104,
+    icon: "basketball",
+  },
+  {
+    name: "Karate",
+    description: "Build confidence, focus, and technical discipline.",
+    category: "Indoor",
+    filters: ["Individual", "Indoor"],
+    members: 63,
+    icon: "athletics",
+  },
+];

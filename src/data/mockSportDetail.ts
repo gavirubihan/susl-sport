@@ -1,0 +1,168 @@
+// Placeholder data — replace with Firestore queries
+import type { FootballTeamMember, FootballScheduleItem, FootballEvent, FootballGalleryItem } from "../types/sport";
+
+export const footballTeam: FootballTeamMember[] = [
+  {
+    name: "Kasun Perera",
+    role: "Team Captain",
+    position: "Midfielder",
+    initials: "KP",
+    number: "08",
+    year: "4th season",
+    appearances: "32",
+    preferredFoot: "Right",
+    bio: "A composed central midfielder known for his leadership, passing range, and commitment to developing younger players.",
+    email: "captain.football@sab.ac.lk",
+    phone: "+94 45 228 0176",
+  },
+  {
+    name: "Nimal Jayasinghe",
+    role: "First Team",
+    position: "Goalkeeper",
+    initials: "NJ",
+    number: "01",
+    year: "3rd season",
+    appearances: "24",
+    preferredFoot: "Right",
+    bio: "An agile goalkeeper with strong communication, confident handling, and an excellent record in penalty situations.",
+  },
+  {
+    name: "Ravindu Silva",
+    role: "First Team",
+    position: "Centre Back",
+    initials: "RS",
+    number: "04",
+    year: "3rd season",
+    appearances: "27",
+    preferredFoot: "Right",
+    bio: "A dependable central defender who brings strength in the air and calm decision-making to the back line.",
+  },
+  {
+    name: "Dinesh Fernando",
+    role: "First Team",
+    position: "Right Back",
+    initials: "DF",
+    number: "02",
+    year: "2nd season",
+    appearances: "18",
+    preferredFoot: "Right",
+    bio: "An energetic fullback who supports both phases of play with pace, discipline, and accurate crossing.",
+  },
+  {
+    name: "Akila Bandara",
+    role: "First Team",
+    position: "Midfielder",
+    initials: "AB",
+    number: "06",
+    year: "2nd season",
+    appearances: "20",
+    preferredFoot: "Left",
+    bio: "A technically strong midfielder who links defence and attack through intelligent movement and close control.",
+  },
+  {
+    name: "Tharindu Lakmal",
+    role: "First Team",
+    position: "Left Wing",
+    initials: "TL",
+    number: "11",
+    year: "2nd season",
+    appearances: "19",
+    preferredFoot: "Left",
+    bio: "A direct wide player whose pace and creativity create scoring opportunities from the left side.",
+  },
+  {
+    name: "Sahan Kumara",
+    role: "First Team",
+    position: "Forward",
+    initials: "SK",
+    number: "09",
+    year: "3rd season",
+    appearances: "26",
+    preferredFoot: "Right",
+    bio: "A hard-working centre forward with sharp movement in the box and a strong connection with the midfield.",
+  },
+  {
+    name: "Isuru Madushan",
+    role: "Development Team",
+    position: "Forward",
+    initials: "IM",
+    number: "17",
+    year: "1st season",
+    appearances: "11",
+    preferredFoot: "Right",
+    bio: "A promising young attacker bringing enthusiasm, quick movement, and confident finishing to the squad.",
+  },
+];
+
+export const footballSchedule: FootballScheduleItem[] = [
+  { day: "Monday", time: "4:00 PM – 6:00 PM", location: "University Grounds" },
+  { day: "Wednesday", time: "4:00 PM – 6:00 PM", location: "University Grounds" },
+  { day: "Friday", time: "3:30 PM – 5:30 PM", location: "Training Pitch B" },
+  { day: "Saturday", time: "7:00 AM – 9:00 AM", location: "Main Sports Complex" },
+];
+
+export const footballEvents: FootballEvent[] = [
+  {
+    date: "18 May 2025",
+    title: "Inter-Faculty Football Final",
+    location: "University Grounds",
+    status: "Upcoming",
+  },
+  {
+    date: "08 June 2025",
+    title: "Friendly: SUSL vs. University of Peradeniya",
+    location: "Main Sports Complex",
+    status: "Upcoming",
+  },
+  {
+    date: "22 March 2025",
+    title: "Freshers' Football Tournament",
+    location: "University Grounds",
+    status: "Completed",
+  },
+  {
+    date: "15 February 2025",
+    title: "Pre-Season Training Camp",
+    location: "Belihuloya Training Grounds",
+    status: "Completed",
+  },
+];
+
+export const footballGallery: FootballGalleryItem[] = [
+  {
+    src: "https://images.unsplash.com/photo-1571080096581-53aefc318ac3?auto=format&fit=crop&w=1400&q=84",
+    title: "Inter-university match day",
+    caption: "The first team in competitive action",
+    credit: "Marcel Strauß",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1598881034666-6d3443d4b1bc?auto=format&fit=crop&w=1000&q=84",
+    title: "Team preparation",
+    caption: "Pre-match briefing on the field",
+    credit: "Lars Bo Nielsen",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1543326727-cf6c39e8f84c?auto=format&fit=crop&w=1000&q=84",
+    title: "Training session",
+    caption: "Technical drills at university grounds",
+    credit: "Jeffrey F Lin",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1600077063877-22118d6290eb?auto=format&fit=crop&w=1000&q=84",
+    title: "Campus football",
+    caption: "Students competing during the season",
+    credit: "Omar Ramadan",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1624880357913-a8539238245b?auto=format&fit=crop&w=1000&q=84",
+    title: "Open tournament",
+    caption: "A community match on the main field",
+    credit: "Joppe Spaa",
+  },
+  {
+    src: "https://images.unsplash.com/photo-1624295059100-0ca889087b54?auto=format&fit=crop&w=1000&q=84",
+    title: "Team community",
+    caption: "Celebrating the people behind the sport",
+    credit: "Julia Taubitz",
+  },
+];

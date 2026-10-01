@@ -1,0 +1,629 @@
+"use client";
+
+import { use, useState } from "react";
+import Link from "next/link";
+import Icon, { type IconName } from "@/components/icons/Icon";
+import Button from "@/components/ui/Button";
+import Modal from "@/components/ui/Modal";
+import StatusPill from "@/components/ui/StatusPill";
+import {
+  footballTeam,
+  footballSchedule,
+  footballEvents,
+  footballGallery,
+} from "@/data/mockSportDetail";
+import type { FootballTeamMember, FootballGalleryItem } from "@/types/sport";
+
+type PageProps = {
+  params: Promise<{ slug: string }>;
+};
+
+export default function SportDetailPage({ params }: PageProps) {
+  const resolvedParams = use(params);
+  const sportName = resolvedParams.slug || "football";
+
+  const [activeTab, setActiveTab] = useState("Overview");
+  const [selectedMember, setSelectedMember] = useState<FootballTeamMember | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<FootballGalleryItem | null>(null);
+  const [registrationOpen, setRegistrationOpen] = useState(false);
+  const [registrationUnderstood, setRegistrationUnderstood] = useState(false);
+  const [registrationComplete, setRegistrationComplete] = useState(false);
+
+  const tabs = ["Overview", "Team", "Practice Timetable", "Events", "Gallery"];
+  const displayName =
+    sportName.toLowerCase() === "football"
+      ? "Football"
+      : sportName
+          .split("-")
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(" ");
+
+  const closeRegistration = () => {
+    setRegistrationOpen(false);
+    window.setTimeout(() => {
+      setRegistrationUnderstood(false);
+      setRegistrationComplete(false);
+    }, 180);
+  };
+
+  return (
+    <div className="min-h-screen bg-white transition-colors dark:bg-slate-900">
+      <div className="mx-auto w-[min(1200px,calc(100%-48px))] py-8 max-[720px]:w-[min(100%-32px,1200px)]">
+        {/* Breadcrumb */}
+        <nav aria-label="Breadcrumb" className="mb-8 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <Link className="hover:text-primary-700 dark:hover:text-primary-400" href="/">
+            Home
+          </Link>
+          <Icon name="chevron" size={12} className="text-slate-400" />
+          <Link className="hover:text-primary-700 dark:hover:text-primary-400" href="/sports">
+            Sports
+          </Link>
+          <Icon name="chevron" size={12} className="text-slate-400" />
+          <span className="font-semibold text-slate-800 dark:text-slate-200">{displayName}</span>
+        </nav>
+
+        {/* Detail Header */}
+        <section className="mb-10 flex flex-col justify-between gap-6 border-b border-slate-200 pb-10 sm:flex-row sm:items-end dark:border-slate-800">
+          <div className="flex items-start gap-5">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 shadow-xs dark:bg-primary-950/60 dark:text-primary-300">
+              <Icon name="football" size={36} />
+            </div>
+            <div>
+              <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                Team Sports
+              </span>
+              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-100">
+                {displayName}
+              </h1>
+              <p className="mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                Build skill, fitness, and lasting friendships as part of our competitive university
+                football community.
+              </p>
+            </div>
+          </div>
+
+          <Button
+            variant="primary"
+            onClick={() => setRegistrationOpen(true)}
+            className="self-start sm:self-end"
+          >
+            <span>Register for this Sport</span>
+            <Icon name="arrow" size={18} />
+          </Button>
+        </section>
+
+        {/* Tabs Bar */}
+        <div
+          className="flex border-b border-slate-200 dark:border-slate-800 overflow-x-auto gap-1"
+          role="tablist"
+          aria-label={`${displayName} information`}
+        >
+          {tabs.map((tab) => (
+            <button
+              key={tab}
+              role="tab"
+              aria-selected={activeTab === tab}
+              onClick={() => setActiveTab(tab)}
+              className={`border-b-2 px-4 py-3 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
+                activeTab === tab
+                  ? "border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-400"
+                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+              }`}
+              type="button"
+            >
+              {tab}
+            </button>
+          ))}
+        </div>
+
+        {/* Tab Content Panel */}
+        <section className="py-8" role="tabpanel">
+          {/* OVERVIEW TAB */}
+          {activeTab === "Overview" && (
+            <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.5fr_1fr]">
+              <article className="flex flex-col gap-4">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  About the sport
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  Football at Sabaragamuwa
+                </h2>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  The university football programme welcomes students who want to compete, develop
+                  their game, or simply become part of an active sporting community. Our teams train
+                  throughout the academic year and represent the university at inter-university and
+                  regional competitions.
+                </p>
+                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Training combines technical development, tactical sessions, match preparation, and
+                  strength conditioning. New players can attend an open practice before completing
+                  registration.
+                </p>
+                <div className="mt-4 grid grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div>
+                    <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                      3
+                    </strong>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Competitive teams</span>
+                  </div>
+                  <div>
+                    <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                      248
+                    </strong>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Active members</span>
+                  </div>
+                  <div>
+                    <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
+                      12
+                    </strong>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">Fixtures this season</span>
+                  </div>
+                </div>
+              </article>
+
+              <aside className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                    Team contact
+                  </span>
+                  <div className="mt-4 flex items-center gap-3">
+                    <span className="grid h-12 w-12 place-items-center rounded-full bg-primary-100 font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                      SW
+                    </span>
+                    <div>
+                      <h3 className="font-bold text-slate-900 dark:text-slate-100">Coach S. Wijesinghe</h3>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Head Football Coach</p>
+                    </div>
+                  </div>
+
+                  <div className="mt-6 flex flex-col gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+                    <a
+                      href="mailto:football@sab.ac.lk"
+                      className="flex items-center gap-2 text-primary-700 hover:underline dark:text-primary-400"
+                    >
+                      <Icon name="mail" size={17} />
+                      <span>football@sab.ac.lk</span>
+                    </a>
+                    <p className="flex items-center gap-2">
+                      <Icon name="location" size={17} />
+                      <span>Department of Physical Education</span>
+                    </p>
+                  </div>
+                </div>
+
+                <p className="mt-6 border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-slate-800">
+                  Office hours: Monday–Friday, 9:00 AM–4:00 PM
+                </p>
+              </aside>
+            </div>
+          )}
+
+          {/* TEAM TAB */}
+          {activeTab === "Team" && (
+            <div>
+              <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                    Public roster
+                  </span>
+                  <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                    Meet the team
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Only public team information is shown here.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {footballTeam.map((member) => (
+                  <button
+                    key={member.name}
+                    aria-label={`View public profile for ${member.name}`}
+                    className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md cursor-pointer dark:border-slate-800 dark:bg-slate-900"
+                    onClick={() => setSelectedMember(member)}
+                    type="button"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+                        {member.initials}
+                      </span>
+                      <div>
+                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {member.role}
+                        </span>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {member.name}
+                        </h3>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                          {member.position} · No. {member.number}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-slate-400 transition-transform group-hover:translate-x-1">
+                      <Icon name="chevron" size={17} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* PRACTICE TIMETABLE TAB */}
+          {activeTab === "Practice Timetable" && (
+            <div>
+              <div className="mb-6">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  Weekly sessions
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  Practice timetable
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Times may change during tournaments and examination periods.
+                </p>
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <table className="w-full text-left text-xs">
+                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                    <tr>
+                      <th className="px-5 py-3.5">Day</th>
+                      <th className="px-5 py-3.5">Time</th>
+                      <th className="px-5 py-3.5">Location</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                    {footballSchedule.map((session) => (
+                      <tr key={session.day} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                        <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-slate-100">
+                          {session.day}
+                        </td>
+                        <td className="px-5 py-3.5">{session.time}</td>
+                        <td className="px-5 py-3.5 flex items-center gap-1.5">
+                          <Icon name="location" size={15} />
+                          <span>{session.location}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* EVENTS TAB */}
+          {activeTab === "Events" && (
+            <div>
+              <div className="mb-6">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  Season calendar
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  Football events
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Upcoming fixtures and recent team activities.
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-4">
+                {footballEvents.map((event) => (
+                  <article
+                    key={event.title}
+                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="flex items-center gap-4">
+                      <StatusPill tone={event.status === "Upcoming" ? "primary" : "neutral"}>
+                        {event.status}
+                      </StatusPill>
+                      <div>
+                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {event.title}
+                        </h3>
+                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+                          <Icon name="location" size={14} />
+                          <span>{event.location}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <time className="text-xs font-semibold text-slate-400">{event.date}</time>
+                  </article>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* GALLERY TAB */}
+          {activeTab === "Gallery" && (
+            <div>
+              <div className="mb-6">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  Public gallery
+                </span>
+                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  {displayName} in action
+                </h2>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  Highlights from training, competitions, and community events.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                {footballGallery.map((photo, index) => (
+                  <button
+                    key={photo.src}
+                    aria-label={`Open photo: ${photo.title}`}
+                    className={`group relative overflow-hidden rounded-xl bg-slate-900 cursor-pointer ${
+                      index === 0 ? "sm:col-span-2 sm:row-span-2 min-h-[300px]" : "h-56"
+                    }`}
+                    onClick={() => setSelectedPhoto(photo)}
+                    type="button"
+                  >
+                    <img
+                      alt={photo.caption}
+                      loading="lazy"
+                      src={photo.src}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent p-4 flex flex-col justify-end text-left text-white opacity-90 transition-opacity group-hover:opacity-100">
+                      <strong className="text-sm font-bold">{photo.title}</strong>
+                      <small className="text-xs text-slate-300">{photo.caption}</small>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-slate-400">
+                Public gallery photos are reviewed by the Department of Physical Education before
+                publication.
+              </p>
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* TEAM MEMBER PROFILE MODAL */}
+      <Modal
+        isOpen={Boolean(selectedMember)}
+        onClose={() => setSelectedMember(null)}
+        size="md"
+        ariaLabelledBy="member-dialog-title"
+      >
+        {selectedMember && (
+          <div>
+            <div className="flex items-start justify-between">
+              <div className="flex items-center gap-3">
+                <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-100 text-lg font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                  {selectedMember.initials}
+                </span>
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                    {selectedMember.role}
+                  </span>
+                  <h2 id="member-dialog-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
+                    {selectedMember.name}
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {selectedMember.position} · Squad No. {selectedMember.number}
+                  </p>
+                </div>
+              </div>
+              <button
+                aria-label="Close team member profile"
+                autoFocus
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                onClick={() => setSelectedMember(null)}
+                type="button"
+              >
+                <Icon name="x" size={19} />
+              </button>
+            </div>
+
+            <div className="my-5 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center dark:border-slate-800 dark:bg-slate-800/50">
+              <div>
+                <span className="block text-[10px] uppercase text-slate-400">Appearances</span>
+                <strong className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                  {selectedMember.appearances}
+                </strong>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-slate-400">With the team</span>
+                <strong className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                  {selectedMember.year}
+                </strong>
+              </div>
+              <div>
+                <span className="block text-[10px] uppercase text-slate-400">Preferred foot</span>
+                <strong className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
+                  {selectedMember.preferredFoot}
+                </strong>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                Player profile
+              </span>
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                {selectedMember.bio}
+              </p>
+            </div>
+
+            {selectedMember.role === "Team Captain" && (
+              <div className="mt-5 rounded-xl border border-primary-200/80 bg-primary-50/60 p-4 dark:border-primary-900 dark:bg-primary-950/40">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  Captain contact
+                </span>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
+                  For public team and fixture enquiries
+                </p>
+                <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
+                  <a
+                    href={`mailto:${selectedMember.email}`}
+                    className="flex items-center gap-1.5 text-primary-700 hover:underline dark:text-primary-300"
+                  >
+                    <Icon name="mail" size={16} />
+                    <span>{selectedMember.email}</span>
+                  </a>
+                  <a
+                    href={`tel:${selectedMember.phone?.replaceAll(" ", "")}`}
+                    className="flex items-center gap-1.5 text-primary-700 hover:underline dark:text-primary-300"
+                  >
+                    <Icon name="phone" size={16} />
+                    <span>{selectedMember.phone}</span>
+                  </a>
+                </div>
+              </div>
+            )}
+
+            <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-slate-800">
+              <Icon name="shield" size={16} />
+              <p>
+                This public profile excludes student IDs, personal addresses, registration records,
+                and other private student information.
+              </p>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* GALLERY LIGHTBOX MODAL */}
+      <Modal
+        isOpen={Boolean(selectedPhoto)}
+        onClose={() => setSelectedPhoto(null)}
+        size="lg"
+        ariaLabelledBy="gallery-dialog-title"
+      >
+        {selectedPhoto && (
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="gallery-dialog-title" className="text-base font-bold text-slate-900 dark:text-slate-100">
+                {selectedPhoto.title}
+              </h2>
+              <button
+                aria-label="Close photo"
+                autoFocus
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                onClick={() => setSelectedPhoto(null)}
+                type="button"
+              >
+                <Icon name="x" size={20} />
+              </button>
+            </div>
+            <img
+              alt={selectedPhoto.caption}
+              src={selectedPhoto.src}
+              className="max-h-[60vh] w-full rounded-lg object-contain"
+            />
+            <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+              <p>{selectedPhoto.caption}</p>
+              <span>Photo by {selectedPhoto.credit} on Unsplash</span>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* REGISTRATION MODAL */}
+      <Modal
+        isOpen={registrationOpen}
+        onClose={closeRegistration}
+        size="md"
+        ariaLabelledBy="registration-dialog-title"
+      >
+        <div>
+          <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
+            <span className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
+              <span className="text-primary-700 dark:text-primary-400">
+                <Icon name="football" size={22} />
+              </span>
+              <span>Register for {displayName}</span>
+            </span>
+            <button
+              aria-label="Close registration dialog"
+              autoFocus
+              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              onClick={closeRegistration}
+              type="button"
+            >
+              <Icon name="x" size={19} />
+            </button>
+          </div>
+
+          {registrationComplete ? (
+            <div className="flex flex-col items-center py-6 text-center">
+              <span className="mb-3 grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
+                <Icon name="check" size={28} />
+              </span>
+              <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                Interest recorded
+              </span>
+              <h2 id="registration-dialog-title" className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                You're registered!
+              </h2>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Your interest in {displayName} has been sent to the Department of Physical Education.
+              </p>
+              <Button
+                variant="primary"
+                className="mt-6"
+                onClick={() => {
+                  closeRegistration();
+                  setActiveTab("Overview");
+                }}
+              >
+                <span>View My Registrations</span>
+                <Icon name="arrow" size={16} />
+              </Button>
+            </div>
+          ) : (
+            <div className="py-4">
+              <p className="text-xs text-slate-600 dark:text-slate-300">
+                We'll use the student details connected to your verified Sports Portal account for this
+                registration.
+              </p>
+              <div className="my-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50">
+                <div>
+                  <span className="block text-[10px] text-slate-400">Student name</span>
+                  <strong className="font-bold text-slate-800 dark:text-slate-200">Kasun Perera</strong>
+                </div>
+                <div>
+                  <span className="block text-[10px] text-slate-400">Index number</span>
+                  <strong className="font-bold text-slate-800 dark:text-slate-200">22CIS0275</strong>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <Icon name="shield" size={17} />
+                <p>Registration is separate from official team membership.</p>
+              </div>
+
+              <label className="mt-4 flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={registrationUnderstood}
+                  onChange={(event) => setRegistrationUnderstood(event.target.checked)}
+                  className="rounded border-slate-300 text-primary-700 focus:ring-primary-700"
+                />
+                <span>I understand this is a registration of interest, not a team placement</span>
+              </label>
+
+              <div className="mt-6 flex justify-end gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <Button variant="ghost" onClick={closeRegistration} size="sm">
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  disabled={!registrationUnderstood}
+                  onClick={() => setRegistrationComplete(true)}
+                  size="sm"
+                >
+                  Confirm Registration
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+      </Modal>
+    </div>
+  );
+}

@@ -1,0 +1,59 @@
+import type { IconName } from "./icon";
+export type { FootballEvent } from "./event";
+
+export type SportItem = {
+  name: string;
+  members: string;
+  icon: IconName;
+};
+
+export type SportCatalogItem = {
+  name: string;
+  description: string;
+  category: string;
+  filters: string[];
+  members: number;
+  icon: IconName;
+};
+
+export type ManagedSportRecord = {
+  id: number;
+  name: string;
+  slug: string;
+  category: string;
+  description: string;
+  icon: IconName;
+  status: "Active" | "Inactive";
+  registrations: number;
+  members: number;
+  admin: string | null;
+  adminEmail: string | null;
+  lastUpdated: string;
+};
+
+export type FootballTeamMember = {
+  name: string;
+  role: string;
+  position: string;
+  initials: string;
+  number: string;
+  year: string;
+  appearances: string;
+  preferredFoot: string;
+  bio: string;
+  email?: string;
+  phone?: string;
+};
+
+export type FootballScheduleItem = {
+  day: string;
+  time: string;
+  location: string;
+};
+
+export type FootballGalleryItem = {
+  src: string;
+  title: string;
+  caption: string;
+  credit: string;
+};
