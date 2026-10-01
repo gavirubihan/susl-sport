@@ -2,7 +2,7 @@ import Link from "next/link";
 
 export default function Brand({ className = "", light = false }: { className?: string; light?: boolean }) {
   return (
-    <Link className={`inline-flex items-center gap-2.5 text-left group ${className}`} href="/">
+    <Link className={`inline-flex items-center gap-3 text-left group ${className}`} href="/">
       <span
         className={`grid w-8 place-items-center shrink-0 ${
           light ? "text-white" : "text-primary-700 dark:text-primary-400"
@@ -18,16 +18,16 @@ export default function Brand({ className = "", light = false }: { className?: s
           <path d="M11 14.5h14v12H11zM14.5 11v19M21.5 11v19" />
         </svg>
       </span>
-      <span className="flex flex-col gap-0.5">
+      <span className="flex flex-col">
         <strong
-          className={`text-[13px] font-bold tracking-tight leading-none ${
+          className={`text-sm font-bold tracking-tight leading-tight ${
             light ? "text-white" : "text-slate-900 dark:text-slate-100"
           }`}
         >
           Sabaragamuwa
         </strong>
         <span
-          className={`text-[10px] leading-tight ${
+          className={`text-[10.5px] leading-tight ${
             light ? "text-white/80" : "text-slate-500 dark:text-slate-400"
           }`}
         >
