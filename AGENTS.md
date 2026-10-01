@@ -4,9 +4,10 @@ Next.js 14+ (App Router) + React 19 + Tailwind CSS project.
 
 ## Development Server
 
-- `pnpm dev` - Start local development server (`next dev`)
+- `pnpm dev` - Automatically frees port 4000 if occupied and starts local dev server
+- `pnpm free-port` - Manually free port 4000
 - `pnpm build` - Build production bundle (`next build`)
-- `pnpm start` - Start production server (`next start`)
+- `pnpm start` - Start production server (`next start -p 4000`)
 
 ## Project Structure
 

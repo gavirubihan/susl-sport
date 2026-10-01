@@ -4,9 +4,12 @@
   "version": "1.0.0",
   "type": "module",
   "scripts": {
-    "dev": "next dev -p 4000",
+    "free-port": "node scripts/free-port.mjs 4000",
+    "predev": "node scripts/free-port.mjs 4000",
+    "dev": "node scripts/free-port.mjs 4000 && next dev -p 4000",
     "build": "next build",
-    "start": "next start -p 4000",
+    "prestart": "node scripts/free-port.mjs 4000",
+    "start": "node scripts/free-port.mjs 4000 && next start -p 4000",
     "format": "oxfmt"
   },
   "dependencies": {
