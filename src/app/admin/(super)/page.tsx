@@ -48,7 +48,7 @@ export default function SuperAdminDashboardPage() {
               </p>
             </div>
             <Link
-              href="/super-admin/sports"
+              href="/admin/sports"
               className="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-400"
             >
               View All Sports
@@ -58,43 +58,51 @@ export default function SuperAdminDashboardPage() {
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 uppercase font-semibold">
-                  <th className="py-2.5 px-3">Sport</th>
-                  <th className="py-2.5 px-3">Admin Assigned</th>
-                  <th className="py-2.5 px-3">Registrations</th>
-                  <th className="py-2.5 px-3">Status</th>
+                <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-400 font-bold uppercase tracking-wider text-[10px]">
+                  <th className="py-3 px-3">Sport</th>
+                  <th className="py-3 px-3">Administrator</th>
+                  <th className="py-3 px-3">Registrations</th>
+                  <th className="py-3 px-3">Status</th>
+                  <th className="py-3 px-3 text-right">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {[
-                  ["Football", "Kasun Perera", "248", "Active", "football"],
-                  ["Basketball", "Shanika Silva", "186", "Active", "basketball"],
-                  ["Badminton", "Kasun Perera", "142", "Active", "badminton"],
-                  ["Athletics", "Dinesh Jayawardena", "109", "Active", "athletics"],
-                  ["Swimming", "Not assigned", "94", "Inactive", "swimming"],
-                  ["Cricket", "Ruwan Fernando", "172", "Active", "cricket"],
-                ].map(([name, admin, count, status, icon]) => (
-                  <tr key={name} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                    <td className="py-3 px-3">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                          <Icon name={icon as IconName} size={15} />
-                        </span>
-                        <strong className="font-semibold text-slate-900 dark:text-slate-100">{name}</strong>
-                      </div>
+                  { name: "Football", slug: "football", admin: "Kasun Perera", count: "248", status: "Active" },
+                  { name: "Cricket", slug: "cricket", admin: "Ruwan Fernando", count: "312", status: "Active" },
+                  { name: "Badminton", slug: "badminton", admin: "Unassigned", count: "189", status: "Needs Admin" },
+                  { name: "Basketball", slug: "basketball", admin: "Nuwan Wickrama", count: "142", status: "Active" },
+                  { name: "Swimming", slug: "swimming", admin: "Dilani Alwis", count: "196", status: "Active" },
+                  { name: "Athletics", slug: "athletics", admin: "Dinesh Jayawardena", count: "284", status: "Active" },
+                ].map((row) => (
+                  <tr key={row.name} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
+                    <td className="py-3 px-3 font-semibold text-slate-900 dark:text-white">
+                      {row.name}
                     </td>
-                    <td className={`py-3 px-3 ${admin === "Not assigned" ? "italic text-amber-600 dark:text-amber-400" : "text-slate-600 dark:text-slate-300"}`}>
-                      {admin}
+                    <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                      {row.admin}
                     </td>
-                    <td className="py-3 px-3 font-semibold text-slate-800 dark:text-slate-200">{count}</td>
+                    <td className="py-3 px-3 text-slate-600 dark:text-slate-300">
+                      {row.count}
+                    </td>
                     <td className="py-3 px-3">
-                      <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                        status === "Active"
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
-                          : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                      }`}>
-                        {status}
+                      <span
+                        className={`inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                          row.status === "Active"
+                            ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                            : "bg-amber-50 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                        }`}
+                      >
+                        {row.status}
                       </span>
+                    </td>
+                    <td className="py-3 px-3 text-right">
+                      <Link
+                        href={`/admin/${row.slug}`}
+                        className="text-xs font-semibold text-primary-700 hover:underline dark:text-primary-400"
+                      >
+                        Manage
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -103,20 +111,19 @@ export default function SuperAdminDashboardPage() {
           </div>
         </section>
 
-        {/* Side Column: Activity & Quick Actions */}
-        <div className="space-y-6">
+        {/* Right column: Recent Activity & Quick Actions */}
+        <div className="flex flex-col gap-6">
           {/* Recent Activity */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-1">
-              Recent Admin Activity
+              Recent System Activity
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Latest system-wide actions
+              Latest admin operations log
             </p>
-            <div className="flex flex-col gap-3 text-xs">
+            <div className="space-y-3 text-xs">
               {[
-                ["KP", "Kasun Perera", "updated the Football team roster", "8 min ago"],
-                ["SS", "Shanika Silva", "created Basketball event “Open Trials”", "32 min ago"],
+                ["KP", "Kasun Perera", "approved 8 Football registrations", "10 min ago"],
                 ["DJ", "Dinesh Jayawardena", "exported Athletics registrations", "1 hr ago"],
                 ["RF", "Ruwan Fernando", "changed Cricket timetable", "3 hrs ago"],
                 ["AW", "You", "assigned Badminton administrator", "Yesterday"],
@@ -145,13 +152,13 @@ export default function SuperAdminDashboardPage() {
               Common administrative tasks
             </p>
             <div className="flex flex-col gap-2.5">
-              <Link href="/super-admin/sports" className="w-full">
+              <Link href="/admin/sports" className="w-full">
                 <Button variant="primary" className="w-full justify-center gap-2">
                   <Icon name="plus" size={16} />
                   <span>Add New Sport</span>
                 </Button>
               </Link>
-              <Link href="/super-admin/assignments" className="w-full">
+              <Link href="/admin/assignments" className="w-full">
                 <Button variant="ghost" className="w-full justify-center gap-2">
                   <Icon name="people" size={16} />
                   <span>Assign Admin</span>

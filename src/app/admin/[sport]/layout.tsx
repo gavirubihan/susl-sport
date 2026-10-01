@@ -41,6 +41,7 @@ export default function SportAdminLayout({
         Managing sport
       </span>
       <select
+        aria-label="Managing sport"
         className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer dark:text-slate-100"
         value={displayName}
         onChange={(event) => {
@@ -63,7 +64,7 @@ export default function SportAdminLayout({
         headerSlot={switcherSlot}
         navItems={adminNav}
         navAriaLabel="Sport administration"
-        footerLink={{ href: "/profile", label: "Back to profile", icon: "arrow" }}
+        footerLink={{ href: "/admin", label: "Super Admin Portal", icon: "shield" }}
       />
 
       <main className="flex-1 overflow-y-auto p-6 lg:p-10">

@@ -11,10 +11,10 @@ export default function SuperAdminLayout({
   const pathname = usePathname();
 
   const superAdminNav: AdminNavItem[] = [
-    { label: "Dashboard", icon: "shield", href: "/super-admin" },
-    { label: "All Sports", icon: "trophy", href: "/super-admin/sports" },
-    { label: "Admin Assignments", icon: "people", href: "/super-admin/assignments" },
-    { label: "All Registrations", icon: "check", href: "/super-admin/registrations" },
+    { label: "Dashboard", icon: "shield", href: "/admin" },
+    { label: "All Sports", icon: "trophy", href: "/admin/sports" },
+    { label: "Admin Assignments", icon: "people", href: "/admin/assignments" },
+    { label: "All Registrations", icon: "check", href: "/admin/registrations" },
   ];
 
   const getActiveSection = () => {
