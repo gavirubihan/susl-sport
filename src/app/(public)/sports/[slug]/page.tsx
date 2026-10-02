@@ -6,6 +6,7 @@ import Icon, { type IconName } from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
 import Modal from "@/components/ui/Modal";
 import StatusPill from "@/components/ui/StatusPill";
+import { sportsCatalog } from "@/data/sports";
 import {
   footballTeam,
   footballSchedule,
@@ -30,13 +31,18 @@ export default function SportDetailPage({ params }: PageProps) {
   const [registrationComplete, setRegistrationComplete] = useState(false);
 
   const tabs = ["Overview", "Team", "Practice Timetable", "Events", "Gallery"];
+  
+  const currentSport = sportsCatalog.find(
+    (s) =>
+      s.name.toLowerCase() === sportName.toLowerCase() ||
+      s.name.toLowerCase().replaceAll(" ", "-") === sportName.toLowerCase()
+  );
+
   const displayName =
-    sportName.toLowerCase() === "football"
-      ? "Football"
-      : sportName
-          .split("-")
-          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-          .join(" ");
+    currentSport?.name ||
+    (sportName.charAt(0).toUpperCase() + sportName.slice(1).replaceAll("-", " "));
+  const iconName: IconName = (currentSport?.icon as IconName) || "athletics";
+  const categoryName = (currentSport?.category || "Team Sports").toUpperCase();
 
   const closeRegistration = () => {
     setRegistrationOpen(false);
@@ -47,99 +53,104 @@ export default function SportDetailPage({ params }: PageProps) {
   };
 
   return (
-    <div className="min-h-screen bg-white transition-colors dark:bg-slate-900">
-      <div className="mx-auto w-[min(1200px,calc(100%-48px))] py-8 max-[720px]:w-[min(100%-32px,1200px)]">
+    <div className="min-h-screen bg-slate-50/60 py-8 transition-colors dark:bg-slate-950">
+      <div className="mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[min(100%-32px,1200px)]">
         {/* Breadcrumb */}
-        <nav aria-label="Breadcrumb" className="mb-8 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-          <Link className="hover:text-primary-700 dark:hover:text-primary-400" href="/">
+        <nav aria-label="Breadcrumb" className="mb-6 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+          <Link className="hover:text-primary-700 dark:hover:text-primary-400 transition-colors" href="/">
             Home
           </Link>
-          <Icon name="chevron" size={12} className="text-slate-400" />
-          <Link className="hover:text-primary-700 dark:hover:text-primary-400" href="/sports">
+          <span className="text-slate-400">›</span>
+          <Link className="hover:text-primary-700 dark:hover:text-primary-400 transition-colors" href="/sports">
             Sports
           </Link>
-          <Icon name="chevron" size={12} className="text-slate-400" />
+          <span className="text-slate-400">›</span>
           <span className="font-semibold text-slate-800 dark:text-slate-200">{displayName}</span>
         </nav>
 
-        {/* Detail Header */}
-        <section className="mb-10 flex flex-col justify-between gap-6 border-b border-slate-200 pb-10 sm:flex-row sm:items-end dark:border-slate-800">
-          <div className="flex items-start gap-5">
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-primary-50 text-primary-700 shadow-xs dark:bg-primary-950/60 dark:text-primary-300">
-              <Icon name="football" size={36} />
+        {/* Top Hero Card */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
+            {/* Left: Squircle Icon + Eyebrow, Title, Description */}
+            <div className="flex items-center gap-5 sm:gap-6">
+              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 shadow-xs dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300">
+                <Icon name={iconName} size={38} className="stroke-[1.75]" />
+              </div>
+              <div>
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
+                  {categoryName}
+                </span>
+                <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-100">
+                  {displayName}
+                </h1>
+                <p className="mt-2 max-w-2xl text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Build skill, fitness, and lasting friendships as part of our competitive university {displayName.toLowerCase()} community.
+                </p>
+              </div>
             </div>
-            <div>
-              <span className="inline-block rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                Team Sports
-              </span>
-              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl dark:text-slate-100">
-                {displayName}
-              </h1>
-              <p className="mt-2 max-w-xl text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                Build skill, fitness, and lasting friendships as part of our competitive university
-                football community.
-              </p>
-            </div>
-          </div>
 
-          <Button
-            variant="primary"
-            onClick={() => setRegistrationOpen(true)}
-            className="self-start sm:self-end"
-          >
-            <span>Register for this Sport</span>
-            <Icon name="arrow" size={18} />
-          </Button>
-        </section>
-
-        {/* Tabs Bar */}
-        <div
-          className="flex border-b border-slate-200 dark:border-slate-800 overflow-x-auto gap-1"
-          role="tablist"
-          aria-label={`${displayName} information`}
-        >
-          {tabs.map((tab) => (
+            {/* Right: Register Button */}
             <button
-              key={tab}
-              role="tab"
-              aria-selected={activeTab === tab}
-              onClick={() => setActiveTab(tab)}
-              className={`border-b-2 px-4 py-3 text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer ${
-                activeTab === tab
-                  ? "border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-400"
-                  : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
+              onClick={() => setRegistrationOpen(true)}
+              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#671c26] px-6 py-3 text-sm font-semibold text-white shadow-xs transition-all hover:bg-[#54151e] active:scale-[0.98] cursor-pointer self-start sm:self-center"
               type="button"
             >
-              {tab}
+              <span>Register for this Sport</span>
+              <Icon name="arrow" size={16} />
             </button>
-          ))}
-        </div>
+          </div>
+
+          {/* Integrated Tabs Navigation inside the Top Card */}
+          <div
+            className="mt-8 flex gap-6 sm:gap-8 border-b border-transparent overflow-x-auto pt-2"
+            role="tablist"
+            aria-label={`${displayName} information`}
+          >
+            {tabs.map((tab) => (
+              <button
+                key={tab}
+                role="tab"
+                aria-selected={activeTab === tab}
+                onClick={() => setActiveTab(tab)}
+                className={`text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer pb-2.5 ${
+                  activeTab === tab
+                    ? "border-b-2 border-primary-800 text-primary-800 dark:border-primary-400 dark:text-primary-400"
+                    : "border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+                type="button"
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
+        </section>
 
         {/* Tab Content Panel */}
-        <section className="py-8" role="tabpanel">
+        <section className="pt-6 pb-12" role="tabpanel">
           {/* OVERVIEW TAB */}
           {activeTab === "Overview" && (
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-[1.5fr_1fr]">
-              <article className="flex flex-col gap-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr]">
+              {/* About the Sport Card */}
+              <article className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                   About the sport
                 </span>
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Football at Sabaragamuwa
+                <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  {displayName} at Sabaragamuwa
                 </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  The university football programme welcomes students who want to compete, develop
+                <p className="mt-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                  The university {displayName.toLowerCase()} programme welcomes students who want to compete, develop
                   their game, or simply become part of an active sporting community. Our teams train
                   throughout the academic year and represent the university at inter-university and
                   regional competitions.
                 </p>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                <p className="mt-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
                   Training combines technical development, tactical sessions, match preparation, and
                   strength conditioning. New players can attend an open practice before completing
                   registration.
                 </p>
-                <div className="mt-4 grid grid-cols-3 gap-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
+
+                <div className="mt-8 grid grid-cols-3 gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
                   <div>
                     <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
                       3
@@ -148,7 +159,7 @@ export default function SportDetailPage({ params }: PageProps) {
                   </div>
                   <div>
                     <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                      248
+                      {currentSport?.members || 109}
                     </strong>
                     <span className="text-xs text-slate-500 dark:text-slate-400">Active members</span>
                   </div>
@@ -161,52 +172,55 @@ export default function SportDetailPage({ params }: PageProps) {
                 </div>
               </article>
 
-              <aside className="flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              {/* Team Contact Card */}
+              <aside className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                     Team contact
                   </span>
-                  <div className="mt-4 flex items-center gap-3">
-                    <span className="grid h-12 w-12 place-items-center rounded-full bg-primary-100 font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                  <div className="mt-5 flex items-center gap-3.5">
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-primary-100/80 bg-primary-50 font-bold text-sm text-primary-900 dark:border-primary-900/60 dark:bg-primary-950/60 dark:text-primary-300">
                       SW
                     </span>
                     <div>
                       <h3 className="font-bold text-slate-900 dark:text-slate-100">Coach S. Wijesinghe</h3>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">Head Football Coach</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">Head {displayName} Coach</p>
                     </div>
                   </div>
 
-                  <div className="mt-6 flex flex-col gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+                  <div className="my-5 border-t border-slate-100 dark:border-slate-800" />
+
+                  <div className="flex flex-col gap-3 text-xs text-slate-600 dark:text-slate-400">
                     <a
-                      href="mailto:football@sab.ac.lk"
-                      className="flex items-center gap-2 text-primary-700 hover:underline dark:text-primary-400"
+                      href={`mailto:${sportName}@sab.ac.lk`}
+                      className="flex items-center gap-2.5 text-slate-600 hover:text-primary-700 dark:text-slate-300 dark:hover:text-primary-400 transition-colors"
                     >
-                      <Icon name="mail" size={17} />
-                      <span>football@sab.ac.lk</span>
+                      <Icon name="mail" size={16} className="text-slate-400" />
+                      <span>{sportName.toLowerCase()}@sab.ac.lk</span>
                     </a>
-                    <p className="flex items-center gap-2">
-                      <Icon name="location" size={17} />
+                    <p className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
+                      <Icon name="location" size={16} className="text-slate-400" />
                       <span>Department of Physical Education</span>
                     </p>
                   </div>
                 </div>
 
-                <p className="mt-6 border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-slate-800">
+                <div className="mt-6 rounded-xl bg-slate-50 p-3 text-[11.5px] text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
                   Office hours: Monday–Friday, 9:00 AM–4:00 PM
-                </p>
+                </div>
               </aside>
             </div>
           )}
 
           {/* TEAM TAB */}
           {activeTab === "Team" && (
-            <div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                 <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                     Public roster
                   </span>
-                  <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
                     Meet the team
                   </h2>
                 </div>
@@ -251,12 +265,12 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* PRACTICE TIMETABLE TAB */}
           {activeTab === "Practice Timetable" && (
-            <div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                   Weekly sessions
                 </span>
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
                   Practice timetable
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
@@ -294,13 +308,13 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* EVENTS TAB */}
           {activeTab === "Events" && (
-            <div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                   Season calendar
                 </span>
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Football events
+                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                  {displayName} events
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   Upcoming fixtures and recent team activities.
@@ -311,7 +325,7 @@ export default function SportDetailPage({ params }: PageProps) {
                 {footballEvents.map((event) => (
                   <article
                     key={event.title}
-                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-900"
+                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/50"
                   >
                     <div className="flex items-center gap-4">
                       <StatusPill tone={event.status === "Upcoming" ? "primary" : "neutral"}>
@@ -336,12 +350,12 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* GALLERY TAB */}
           {activeTab === "Gallery" && (
-            <div>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                   Public gallery
                 </span>
-                <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
                   {displayName} in action
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
