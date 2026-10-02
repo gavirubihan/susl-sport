@@ -308,42 +308,86 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* EVENTS TAB */}
           {activeTab === "Events" && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
-                  Season calendar
-                </span>
-                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {displayName} events
-                </h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            <div className="pt-2 pb-8">
+              <div className="mb-10 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
+                    Season calendar
+                  </span>
+                  <h2 className="mt-1.5 text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-slate-100">
+                    {displayName} events
+                  </h2>
+                </div>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Upcoming fixtures and recent team activities.
                 </p>
               </div>
 
-              <div className="flex flex-col gap-4">
-                {footballEvents.map((event) => (
-                  <article
-                    key={event.title}
-                    className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-5 shadow-xs sm:flex-row sm:items-center sm:justify-between dark:border-slate-800 dark:bg-slate-800/50"
-                  >
-                    <div className="flex items-center gap-4">
-                      <StatusPill tone={event.status === "Upcoming" ? "primary" : "neutral"}>
-                        {event.status}
-                      </StatusPill>
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                          {event.title}
-                        </h3>
-                        <p className="mt-0.5 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                          <Icon name="location" size={14} />
-                          <span>{event.location}</span>
-                        </p>
+              {/* Vertical Timeline */}
+              <div className="relative pl-0 sm:pl-2">
+                {/* Continuous Vertical Connecting Line */}
+                <div
+                  className="absolute left-[7px] top-2 bottom-4 w-[1.5px] bg-slate-200 dark:bg-slate-800"
+                  aria-hidden="true"
+                />
+
+                <div className="flex flex-col">
+                  {footballEvents.map((event, index) => {
+                    const isUpcoming = event.status.toLowerCase() === "upcoming";
+                    const isLast = index === footballEvents.length - 1;
+
+                    return (
+                      <div
+                        key={event.title}
+                        className={`relative flex items-start gap-6 sm:gap-10 ${
+                          isLast ? "pb-2" : "pb-10 sm:pb-12"
+                        }`}
+                      >
+                        {/* Timeline Node Bullet */}
+                        <div className="relative z-10 pt-0.5">
+                          {isUpcoming ? (
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-emerald-500 bg-white ring-2 ring-emerald-50 dark:bg-slate-950 dark:ring-emerald-950/40">
+                              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                            </span>
+                          ) : (
+                            <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border-2 border-slate-400 bg-white ring-2 ring-slate-100 dark:bg-slate-950 dark:ring-slate-800/40">
+                              <span className="h-1.5 w-1.5 rounded-full bg-slate-400 dark:bg-slate-400" />
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Date Column */}
+                        <div className="w-28 sm:w-36 shrink-0 pt-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                          {event.date}
+                        </div>
+
+                        {/* Event Details */}
+                        <div className="flex flex-col">
+                          <div>
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                                isUpcoming
+                                  ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
+                                  : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
+                              }`}
+                            >
+                              {event.status}
+                            </span>
+                          </div>
+
+                          <h3 className="mt-2 text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100">
+                            {event.title}
+                          </h3>
+
+                          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                            <Icon name="location" size={14} className="text-slate-400 shrink-0" />
+                            <span>{event.location}</span>
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <time className="text-xs font-semibold text-slate-400">{event.date}</time>
-                  </article>
-                ))}
+                    );
+                  })}
+                </div>
               </div>
             </div>
           )}
