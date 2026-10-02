@@ -99,8 +99,8 @@ export default function BrowseSportsPage() {
           </div>
 
           <div className="flex items-center gap-4 text-xs">
-            <span className="text-slate-400">
-              Showing <strong className="font-semibold text-slate-700 dark:text-slate-200">{filteredSports.length}</strong> sports
+            <span className="text-slate-500 dark:text-slate-400">
+              <strong className="font-bold text-slate-900 dark:text-slate-100">{filteredSports.length}</strong> sports available
             </span>
             <label className="flex items-center gap-2">
               <span className="text-slate-500 dark:text-slate-400">Sort:</span>
@@ -122,38 +122,42 @@ export default function BrowseSportsPage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredSports.slice(0, visibleCount).map((sport) => (
                 <article
-                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-850"
+                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                   key={sport.name}
                 >
-                  <div className="relative flex h-40 items-center justify-center bg-slate-100 p-6 transition-colors group-hover:bg-primary-50/60 dark:bg-slate-800 dark:group-hover:bg-primary-950/30">
-                    <span className="text-primary-700 transition-transform duration-200 group-hover:scale-110 dark:text-primary-400">
-                      <Icon name={sport.icon} size={64} />
+                  {/* Top section: Squircle icon badge & Member count pill */}
+                  <div className="relative flex h-48 items-center justify-center bg-slate-50/60 p-6 transition-colors dark:bg-slate-800/40">
+                    <span className="grid h-24 w-24 place-items-center rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 transition-transform duration-200 group-hover:scale-105 dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300">
+                      <Icon name={sport.icon} size={42} className="stroke-[1.75]" />
                     </span>
-                    <span className="absolute right-4 top-4 rounded-full border border-slate-200 bg-white/90 px-2.5 py-0.5 text-[10px] font-semibold text-slate-600 backdrop-blur-xs dark:border-slate-700 dark:bg-slate-900/90 dark:text-slate-300">
-                      {sport.members} members
+
+                    <span className="absolute right-4 top-4 flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 text-xs font-semibold text-slate-600 shadow-xs backdrop-blur-xs dark:border-slate-700 dark:bg-slate-800/95 dark:text-slate-300">
+                      <Icon name="people" size={14} className="text-slate-400" />
+                      <span>{sport.members}</span>
                     </span>
                   </div>
 
-                  <div className="flex flex-1 flex-col p-5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  {/* Bottom section: Metadata, description & Right-aligned button */}
+                  <div className="flex flex-1 flex-col border-t border-slate-100 p-6 dark:border-slate-800">
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                       {sport.category}
                     </span>
-                    <h2 className="mt-1 text-lg font-bold text-slate-900 dark:text-slate-100">
+                    <h2 className="mt-2 text-xl font-bold text-slate-900 dark:text-slate-100">
                       {sport.name}
                     </h2>
-                    <p className="mt-1.5 flex-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="mt-2 flex-1 text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
                       {sport.description}
                     </p>
 
-                    <Link
-                      className="mt-5 w-full"
-                      href={`/sports/${sport.name.toLowerCase().replaceAll(" ", "-")}`}
-                    >
-                      <Button variant="ghost" size="sm" className="w-full justify-center">
+                    <div className="mt-6 flex justify-end">
+                      <Link
+                        href={`/sports/${sport.name.toLowerCase().replaceAll(" ", "-")}`}
+                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-800 shadow-xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-750"
+                      >
                         <span>View Sport</span>
                         <Icon name="arrow" size={15} />
-                      </Button>
-                    </Link>
+                      </Link>
+                    </div>
                   </div>
                 </article>
               ))}
