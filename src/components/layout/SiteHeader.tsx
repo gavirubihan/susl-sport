@@ -30,7 +30,7 @@ export default function SiteHeader({ dark: propsDark, onToggleDark: propsOnToggl
             aria-label="Primary navigation"
             className="hidden items-center gap-7 lg:gap-8 text-sm font-medium text-slate-600 dark:text-slate-300 md:flex"
           >
-            <Link className="transition-colors hover:text-slate-900 dark:hover:text-white" href="/sports">
+            <Link className="transition-colors hover:text-slate-900 dark:hover:text-white" href="/#sports">
               Sports
             </Link>
             <Link className="transition-colors hover:text-slate-900 dark:hover:text-white" href="/#events">
@@ -81,7 +81,7 @@ export default function SiteHeader({ dark: propsDark, onToggleDark: propsOnToggl
         >
           <Link
             className="rounded-lg p-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800"
-            href="/sports"
+            href="/#sports"
             onClick={() => setMenuOpen(false)}
           >
             Sports
