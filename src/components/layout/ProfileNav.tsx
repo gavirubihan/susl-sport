@@ -24,36 +24,6 @@ export default function ProfileNav({
       <div className="mx-auto flex h-full w-[min(1200px,calc(100%-48px))] items-center justify-between max-[720px]:w-[min(100%-32px,1200px)]">
         <Brand />
 
-        <nav aria-label="Student navigation" className="hidden items-center gap-6 sm:flex">
-          <Link
-            className="text-xs font-semibold text-slate-600 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
-            href="/sports"
-          >
-            Sports
-          </Link>
-          <button
-            className={`text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === "Registered Sports"
-                ? "text-primary-700 dark:text-primary-400"
-                : "text-slate-600 hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
-            }`}
-            onClick={() => onSelectTab?.("Registered Sports")}
-            type="button"
-          >
-            My Registrations
-          </button>
-          <button
-            className={`text-xs font-semibold transition-colors cursor-pointer ${
-              activeTab === "Profile Details"
-                ? "text-primary-700 dark:text-primary-400"
-                : "text-slate-600 hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
-            }`}
-            onClick={() => onSelectTab?.("Profile Details")}
-            type="button"
-          >
-            Profile
-          </button>
-        </nav>
 
         <div className="relative">
           <button
