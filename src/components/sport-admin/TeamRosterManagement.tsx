@@ -375,10 +375,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             <div class="doc-info">
               <div class="doc-title">${sport} Official Team Roster</div>
               <div class="doc-date">Generated on: ${new Date().toLocaleDateString("en-GB", {
-                day: "2-digit",
-                month: "long",
-                year: "numeric",
-              })}</div>
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+    })}</div>
             </div>
           </div>
 
@@ -398,32 +398,32 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </thead>
             <tbody>
               ${members
-                .map(
-                  (m, idx) => `
+        .map(
+          (m, idx) => `
                 <tr>
                   <td style="text-align: center; color: #64748b; font-weight: 600;">${idx + 1}</td>
                   ${chosenColumns
-                    .map((col) => {
-                      const val = m[col.key] || "";
-                      if (col.key === "studentId") {
-                        return `<td class="student-id">${val}</td>`;
-                      }
-                      if (col.key === "name") {
-                        return `<td><strong>${val}</strong></td>`;
-                      }
-                      if (col.key === "batch") {
-                        return `<td><span class="batch-pill">${val}</span></td>`;
-                      }
-                      if (col.key === "contactNumber") {
-                        return `<td class="contact-num">${val}</td>`;
-                      }
-                      return `<td>${val}</td>`;
-                    })
-                    .join("")}
+              .map((col) => {
+                const val = m[col.key] || "";
+                if (col.key === "studentId") {
+                  return `<td class="student-id">${val}</td>`;
+                }
+                if (col.key === "name") {
+                  return `<td><strong>${val}</strong></td>`;
+                }
+                if (col.key === "batch") {
+                  return `<td><span class="batch-pill">${val}</span></td>`;
+                }
+                if (col.key === "contactNumber") {
+                  return `<td class="contact-num">${val}</td>`;
+                }
+                return `<td>${val}</td>`;
+              })
+              .join("")}
                 </tr>
               `
-                )
-                .join("")}
+        )
+        .join("")}
             </tbody>
           </table>
 
@@ -468,7 +468,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             className="gap-2"
           >
             <Icon name="download" size={16} />
-            <span>Download PDF</span>
+            <span>Download Members List</span>
           </Button>
 
           <Button
@@ -544,11 +544,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
         {limitFeedback && (
           <div
-            className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${
-              limitFeedback.type === "success"
-                ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900"
-                : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900"
-            }`}
+            className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${limitFeedback.type === "success"
+              ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900"
+              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900"
+              }`}
           >
             {limitFeedback.message}
           </div>
@@ -716,11 +715,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               return (
                 <label
                   key={col.key}
-                  className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-all ${
-                    isChecked
-                      ? "border-primary-600 bg-primary-50/40 dark:border-primary-500 dark:bg-primary-950/30"
-                      : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-850"
-                  }`}
+                  className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-all ${isChecked
+                    ? "border-primary-600 bg-primary-50/40 dark:border-primary-500 dark:bg-primary-950/30"
+                    : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-850"
+                    }`}
                 >
                   <input
                     type="checkbox"
