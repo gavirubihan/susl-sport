@@ -38,11 +38,10 @@ export default function Hero() {
             alt=""
             key={slide.image}
             src={slide.image}
-            className={`absolute inset-0 h-full w-full object-cover object-[center_44%] transition-all duration-900 ease-out ${
-              index === activeSlide
+            className={`absolute inset-0 h-full w-full object-cover object-[center_44%] transition-all duration-900 ease-out ${index === activeSlide
                 ? "scale-100 opacity-100"
                 : "scale-105 opacity-0 pointer-events-none"
-            }`}
+              }`}
           />
         ))}
       </div>
@@ -156,9 +155,8 @@ export default function Hero() {
             {heroSlides.map((slide, index) => (
               <button
                 aria-label={`Show ${slide.title} slide`}
-                className={`h-1 cursor-pointer rounded-full transition-all duration-200 ${
-                  index === activeSlide ? "w-10 bg-white" : "w-5 bg-white/40 hover:bg-white/60"
-                }`}
+                className={`h-1 cursor-pointer rounded-full transition-all duration-200 ${index === activeSlide ? "w-10 bg-white" : "w-5 bg-white/40 hover:bg-white/60"
+                  }`}
                 key={slide.title}
                 onClick={() => setActiveSlide(index)}
                 type="button"

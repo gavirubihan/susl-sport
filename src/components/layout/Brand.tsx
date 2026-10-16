@@ -4,11 +4,10 @@ export default function Brand({ className = "", light = false }: { className?: s
   return (
     <Link className={`inline-flex items-center gap-3 text-left group ${className}`} href="/">
       <span
-        className={`grid h-9 w-9 place-items-center rounded-xl transition-all duration-200 group-hover:scale-105 shrink-0 ${
-          light
-            ? "bg-white/10 text-white border border-white/20 shadow-xs"
-            : "bg-primary-50 text-primary-800 border border-primary-100 shadow-xs dark:bg-primary-950/60 dark:text-primary-300 dark:border-primary-900/60"
-        }`}
+        className={`grid h-9 w-9 place-items-center rounded-xl transition-all duration-200 group-hover:scale-105 shrink-0 ${light
+          ? "bg-white/10 text-white border border-white/20 shadow-xs"
+          : "bg-primary-50 text-primary-800 border border-primary-100 shadow-xs dark:bg-primary-950/60 dark:text-primary-300 dark:border-primary-900/60"
+          }`}
         aria-hidden="true"
       >
         <svg
@@ -23,31 +22,27 @@ export default function Brand({ className = "", light = false }: { className?: s
       <span className="flex flex-col">
         <span className="flex items-center gap-1.5 leading-none">
           <strong
-            className={`text-base font-black tracking-tight ${
-              light ? "text-white" : "text-slate-900 dark:text-white"
-            }`}
+            className={`text-base font-black tracking-tight ${light ? "text-white" : "text-slate-900 dark:text-white"
+              }`}
           >
-            Sabra
+            University
           </strong>
           <span
-            className={`text-base font-black tracking-tight ${
-              light ? "text-primary-300" : "text-primary-700 dark:text-primary-400"
-            }`}
+            className={`text-base font-black tracking-tight ${light ? "text-primary-300" : "text-primary-700 dark:text-primary-400"
+              }`}
           >
-            Sport
+            Sports
           </span>
           <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              light ? "bg-primary-300" : "bg-primary-600 dark:bg-primary-400"
-            }`}
+            className={`h-1.5 w-1.5 rounded-full ${light ? "bg-primary-300" : "bg-primary-600 dark:bg-primary-400"
+              }`}
           />
         </span>
         <span
-          className={`text-[9.5px] font-bold tracking-[0.2em] uppercase mt-1 leading-none ${
-            light ? "text-white/70" : "text-slate-400 dark:text-slate-500"
-          }`}
+          className={`text-[9.5px] font-bold tracking-[0.2em] uppercase mt-1 leading-none ${light ? "text-white/70" : "text-slate-400 dark:text-slate-500"
+            }`}
         >
-          University Athletics
+          Sabaragamuwa University of Sri Lanka
         </span>
       </span>
     </Link>
