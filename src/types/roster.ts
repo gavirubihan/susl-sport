@@ -1,7 +1,9 @@
 export type RosterMember = {
   id: number;
   name: string;
+  studentId: string;
   position: string;
-  joinDate: string;
-  status: "Active" | "Inactive";
+  faculty: string;
+  batch: string;
+  contactNumber: string;
 };

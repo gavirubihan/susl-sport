@@ -52,32 +52,14 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Basic Info</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Manage the sport name, category, and public availability.
+              Manage the sport name and public availability.
             </p>
           </div>
           <span className="text-[11px] text-slate-400">Required</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+        <div className="max-w-xl">
           <FloatingField defaultValue={sport} id="editorSportName" label="Sport Name" type="text" />
-          <div className="relative">
-            <label
-              htmlFor="editorCategory"
-              className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-850 dark:text-slate-400"
-            >
-              Category
-            </label>
-            <select
-              id="editorCategory"
-              defaultValue={sport === "Football" ? "Team Sports" : "Indoor"}
-              className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option>Team Sports</option>
-              <option>Individual</option>
-              <option>Indoor</option>
-              <option>Outdoor</option>
-            </select>
-          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">
@@ -100,14 +82,12 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
               className="sr-only"
             />
             <div
-              className={`relative h-6 w-11 rounded-full transition-colors ${
-                status ? "bg-primary-700 dark:bg-primary-600" : "bg-slate-300 dark:bg-slate-700"
-              }`}
+              className={`relative h-6 w-11 rounded-full transition-colors ${status ? "bg-primary-700 dark:bg-primary-600" : "bg-slate-300 dark:bg-slate-700"
+                }`}
             >
               <div
-                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-                  status ? "translate-x-5" : "translate-x-0.5"
-                }`}
+                className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-transform ${status ? "translate-x-5" : "translate-x-0.5"
+                  }`}
               />
             </div>
             <strong className="text-xs font-bold text-slate-700 dark:text-slate-300">
@@ -162,7 +142,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
         </div>
 
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
-          <FloatingField defaultValue="Coach S. Wijesinghe" id="editorCoach" label="Coach Name" type="text" />
+          <FloatingField defaultValue="Coach S. Wijesinghe" id="editorCoach" label="Name" type="text" />
           <FloatingField defaultValue="football@sab.ac.lk" id="editorContactEmail" label="Contact Email" type="email" />
           <FloatingField defaultValue="452280176" id="editorContactPhone" label="Contact Phone" prefix="+94" type="tel" />
         </div>
