@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
@@ -14,6 +14,7 @@ import {
   footballGallery,
 } from "@/data/mockSportDetail";
 import type { FootballTeamMember, FootballGalleryItem } from "@/types/sport";
+import type { PublicHistoricalTeamRecord } from "@/types/roster";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -30,6 +31,11 @@ export default function SportDetailPage({ params }: PageProps) {
   const [registrationUnderstood, setRegistrationUnderstood] = useState(false);
   const [registrationComplete, setRegistrationComplete] = useState(false);
 
+  // Historical teams state
+  const [historicalTeams, setHistoricalTeams] = useState<PublicHistoricalTeamRecord[]>([]);
+  const [selectedSeason, setSelectedSeason] = useState<string>("");
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
+
   const tabs = ["Overview", "Team", "Practice Timetable", "Events", "Gallery"];
   
   const currentSport = sportsCatalog.find(
@@ -43,6 +49,35 @@ export default function SportDetailPage({ params }: PageProps) {
     (sportName.charAt(0).toUpperCase() + sportName.slice(1).replaceAll("-", " "));
   const iconName: IconName = (currentSport?.icon as IconName) || "athletics";
   const categoryName = (currentSport?.category || "Team Sports").toUpperCase();
+
+  useEffect(() => {
+    let isMounted = true;
+    setLoadingHistory(true);
+    fetch(`/api/team-history?sport=${encodeURIComponent(displayName)}&public=true`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!isMounted) return;
+        if (json.success && Array.isArray(json.data)) {
+          setHistoricalTeams(json.data);
+          if (json.data.length > 0) {
+            setSelectedSeason(json.data[0].year);
+          }
+        }
+      })
+      .catch((err) => {
+        console.warn("Failed to load historical teams:", err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingHistory(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [displayName]);
+
+  const currentSelectedHistory =
+    historicalTeams.find((h) => h.year === selectedSeason) || historicalTeams[0];
 
   const closeRegistration = () => {
     setRegistrationOpen(false);
@@ -214,51 +249,205 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* TEAM TAB */}
           {activeTab === "Team" && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
-                <div>
-                  <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
-                    Public roster
-                  </span>
-                  <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
-                    Meet the team
-                  </h2>
+            <div className="flex flex-col gap-8">
+              {/* Current Active Squad - Meet the team */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
+                      Public roster
+                    </span>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                      Meet the team
+                    </h2>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Only public team information is shown here.
+                  </p>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Only public team information is shown here.
-                </p>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  {footballTeam.map((member) => (
+                    <button
+                      key={member.name}
+                      aria-label={`View public profile for ${member.name}`}
+                      className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md cursor-pointer dark:border-slate-800 dark:bg-slate-900"
+                      onClick={() => setSelectedMember(member)}
+                      type="button"
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+                          {member.initials}
+                        </span>
+                        <div>
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                            {member.role}
+                          </span>
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {member.name}
+                          </h3>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            {member.position} · No. {member.number}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-slate-400 transition-transform group-hover:translate-x-1">
+                        <Icon name="chevron" size={17} />
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                {footballTeam.map((member) => (
-                  <button
-                    key={member.name}
-                    aria-label={`View public profile for ${member.name}`}
-                    className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md cursor-pointer dark:border-slate-800 dark:bg-slate-900"
-                    onClick={() => setSelectedMember(member)}
-                    type="button"
-                  >
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
-                        {member.initials}
-                      </span>
-                      <div>
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                          {member.role}
+              {/* Team History / Previous Teams Section */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end border-b border-slate-100 pb-5 dark:border-slate-800">
+                  <div>
+                    <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
+                      Archived Rosters
+                    </span>
+                    <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                      Team History
+                    </h2>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Browse verified team rosters from previous academic years and seasons.
+                    </p>
+                  </div>
+
+                  {historicalTeams.length > 0 && (
+                    <div className="flex items-center gap-2 self-start sm:self-end">
+                      <label
+                        htmlFor="historySeasonSelect"
+                        className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                      >
+                        Season:
+                      </label>
+                      <select
+                        id="historySeasonSelect"
+                        value={selectedSeason}
+                        onChange={(e) => setSelectedSeason(e.target.value)}
+                        className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
+                      >
+                        {historicalTeams.map((ht) => (
+                          <option key={ht.id} value={ht.year}>
+                            Season {ht.year} ({ht.memberCount} Players)
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+
+                {/* Season selection pills */}
+                {historicalTeams.length > 1 && (
+                  <div className="mb-6 flex flex-wrap gap-2">
+                    {historicalTeams.map((ht) => {
+                      const isCurrent = ht.year === selectedSeason;
+                      return (
+                        <button
+                          key={ht.id}
+                          type="button"
+                          onClick={() => setSelectedSeason(ht.year)}
+                          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
+                            isCurrent
+                              ? "bg-[#671c26] text-white shadow-xs"
+                              : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-700"
+                          }`}
+                        >
+                          <Icon name="trophy" size={14} />
+                          <span>Season {ht.year}</span>
+                          <span
+                            className={`rounded-full px-2 py-0.2 text-[10px] ${
+                              isCurrent
+                                ? "bg-white/20 text-white"
+                                : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
+                            }`}
+                          >
+                            {ht.memberCount}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Historical Team Table */}
+                {loadingHistory ? (
+                  <div className="py-12 text-center text-xs text-slate-400">
+                    Loading historical rosters...
+                  </div>
+                ) : currentSelectedHistory && currentSelectedHistory.members.length > 0 ? (
+                  <div>
+                    <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center rounded-xl bg-slate-50/80 px-4 py-3 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+                      <div className="flex items-center gap-2.5">
+                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-100 font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300 text-xs">
+                          {currentSelectedHistory.year.slice(2, 4)}
                         </span>
-                        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                          {member.name}
-                        </h3>
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                          {member.position} · No. {member.number}
-                        </p>
+                        <div>
+                          <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                            Season {currentSelectedHistory.year} Official Roster
+                          </strong>
+                          <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Verified historical snapshot · {currentSelectedHistory.memberCount} players
+                          </span>
+                        </div>
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-400">
+                        Archived {new Date(currentSelectedHistory.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" })}
+                      </span>
+                    </div>
+
+                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-xs">
+                          <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                            <tr>
+                              <th className="px-5 py-3.5 w-12 text-center">No.</th>
+                              <th className="px-5 py-3.5">Player Name</th>
+                              <th className="px-5 py-3.5">Team Role / Position</th>
+                              <th className="px-5 py-3.5">Faculty / Batch</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                            {currentSelectedHistory.members.map((member, index) => (
+                              <tr
+                                key={member.id}
+                                className="hover:bg-slate-50/60 transition-colors dark:hover:bg-slate-800/40"
+                              >
+                                <td className="px-5 py-3.5 text-center font-mono font-bold text-slate-400">
+                                  {index + 1}
+                                </td>
+                                <td className="px-5 py-3.5">
+                                  <strong className="text-slate-900 dark:text-slate-100">
+                                    {member.name}
+                                  </strong>
+                                </td>
+                                <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
+                                  {member.position}
+                                </td>
+                                <td className="px-5 py-3.5 text-slate-500 text-[11.5px] dark:text-slate-400">
+                                  {member.faculty || "-"} {member.batch ? `(${member.batch})` : ""}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
-                    <span className="text-slate-400 transition-transform group-hover:translate-x-1">
-                      <Icon name="chevron" size={17} />
+                  </div>
+                ) : (
+                  <div className="py-12 text-center">
+                    <span className="grid h-12 w-12 mx-auto place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 mb-3">
+                      <Icon name="calendar" size={24} />
                     </span>
-                  </button>
-                ))}
+                    <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
+                      No historical team records available
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
+                      Archived rosters for past seasons will appear here once saved by the sports administrator.
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
           )}

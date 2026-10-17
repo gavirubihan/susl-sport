@@ -7,7 +7,7 @@ import Drawer from "../ui/Drawer";
 import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
-import type { RosterMember } from "../../types/roster";
+import type { RosterMember, HistoricalTeamRecord } from "../../types/roster";
 
 export type TeamRosterManagementProps = {
   sport: string;
@@ -57,6 +57,40 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     batch: true,
     contactNumber: true,
   });
+
+  // Historical Teams state
+  const [teamHistory, setTeamHistory] = useState<HistoricalTeamRecord[]>([]);
+  const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
+  const [selectedHistoricalTeam, setSelectedHistoricalTeam] = useState<HistoricalTeamRecord | null>(null);
+
+  // Save to History Modal state
+  const [saveHistoryModalOpen, setSaveHistoryModalOpen] = useState(false);
+  const [historyYearInput, setHistoryYearInput] = useState<string>("2024/2025");
+  const [isCustomYear, setIsCustomYear] = useState<boolean>(false);
+  const [confirmedImmutable, setConfirmedImmutable] = useState<boolean>(false);
+  const [saveHistoryError, setSaveHistoryError] = useState<string>("");
+  const [isSavingHistory, setIsSavingHistory] = useState<boolean>(false);
+  const [historyFeedback, setHistoryFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const fetchHistory = async () => {
+    try {
+      setLoadingHistory(true);
+      const res = await fetch(`/api/team-history?sport=${encodeURIComponent(sport)}`);
+      const json = await res.json();
+      if (json.success && Array.isArray(json.data)) {
+        setTeamHistory(json.data);
+      }
+    } catch (err) {
+      console.warn("Failed to fetch team history:", err);
+    } finally {
+      setLoadingHistory(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchHistory();
+  }, [sport]);
 
   useEffect(() => {
     const key = `team_capacity_${sport.toLowerCase()}`;
@@ -117,6 +151,30 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       contactNumber: "0755678901",
     },
   ]);
+
+  // Load current active roster from localStorage if available
+  useEffect(() => {
+    const key = `active_roster_${sport.toLowerCase()}`;
+    const saved = localStorage.getItem(key);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMembers(parsed);
+        }
+      } catch {}
+    }
+  }, [sport]);
+
+  const updateMembersAndPersist = (updater: (prev: RosterMember[]) => RosterMember[]) => {
+    setMembers((current) => {
+      const next = updater(current);
+      try {
+        localStorage.setItem(`active_roster_${sport.toLowerCase()}`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const isTeamFull = members.length >= maxTeamSize;
 
@@ -197,18 +255,96 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       return;
     }
     if (editingMember) {
-      setMembers((current) =>
-        current.map((member) => (member.id === editingMember.id ? { ...draft } : member)),
+      updateMembersAndPersist((current) =>
+        current.map((member) => (member.id === editingMember.id ? { ...draft } : member))
       );
     } else {
-      setMembers((current) => [...current, { ...draft, id: Date.now() }]);
+      updateMembersAndPersist((current) => [...current, { ...draft, id: Date.now() }]);
     }
     closeDrawer();
   };
 
   const removeMember = (id: number) => {
-    setMembers((current) => current.filter((member) => member.id !== id));
+    updateMembersAndPersist((current) => current.filter((member) => member.id !== id));
     if (editingMember?.id === id) closeDrawer();
+  };
+
+  // History Handlers
+  const openSaveHistoryModal = () => {
+    setSaveHistoryError("");
+    setConfirmedImmutable(false);
+    // Find next suggested season
+    const currentYears = ["2024/2025", "2025/2026", "2026/2027", "2027/2028"];
+    const existingYears = new Set(teamHistory.map((h) => h.year));
+    const nextSuggested = currentYears.find((y) => !existingYears.has(y)) || "2025/2026";
+    setHistoryYearInput(nextSuggested);
+    setIsCustomYear(!currentYears.includes(nextSuggested));
+    setSaveHistoryModalOpen(true);
+  };
+
+  const handleSaveToHistory = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaveHistoryError("");
+
+    const trimmedYear = historyYearInput.trim();
+    const yearRegex = /^\d{4}[\/\-]\d{4}$/;
+    if (!yearRegex.test(trimmedYear)) {
+      setSaveHistoryError("Please enter a valid academic year in YYYY/YYYY format (e.g. 2024/2025).");
+      return;
+    }
+
+    const exists = teamHistory.some(
+      (h) => h.year.toLowerCase() === trimmedYear.toLowerCase()
+    );
+    if (exists) {
+      setSaveHistoryError(
+        `A historical snapshot for season ${trimmedYear} already exists. Historical entries are immutable and cannot be overwritten.`
+      );
+      return;
+    }
+
+    if (!confirmedImmutable) {
+      setSaveHistoryError("Please check the confirmation box to verify this snapshot before saving.");
+      return;
+    }
+
+    if (members.length === 0) {
+      setSaveHistoryError("The team roster is empty. Add members before saving a snapshot.");
+      return;
+    }
+
+    setIsSavingHistory(true);
+    try {
+      const res = await fetch("/api/team-history", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          sport,
+          year: trimmedYear,
+          members,
+          savedBy: "Sports Administrator",
+        }),
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        setSaveHistoryError(data.message || "Failed to save historical snapshot.");
+        return;
+      }
+
+      setHistoryFeedback({
+        type: "success",
+        message: `Successfully saved team snapshot for season ${trimmedYear}! The record is now permanently archived.`,
+      });
+      await fetchHistory();
+      setSaveHistoryModalOpen(false);
+      setConfirmedImmutable(false);
+      window.setTimeout(() => setHistoryFeedback(null), 5000);
+    } catch {
+      setSaveHistoryError("Network error while saving historical snapshot. Please try again.");
+    } finally {
+      setIsSavingHistory(false);
+    }
   };
 
   // PDF Export Handlers
@@ -248,122 +384,18 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           <meta charset="utf-8" />
           <title>${sport} Team Roster - Sabaragamuwa University of Sri Lanka</title>
           <style>
-            @page {
-              size: A4 landscape;
-              margin: 14mm 12mm;
-            }
-            * {
-              box-sizing: border-box;
-            }
-            body {
-              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-              color: #0f172a;
-              margin: 0;
-              padding: 24px;
-              background: #fff;
-            }
-            .header-bar {
-              display: flex;
-              align-items: flex-start;
-              justify-content: space-between;
-              border-bottom: 3px solid #7a1e2b;
-              padding-bottom: 16px;
-              margin-bottom: 20px;
-            }
-            .brand-name {
-              font-size: 20px;
-              font-weight: 900;
-              color: #7a1e2b;
-              text-transform: uppercase;
-              letter-spacing: 0.5px;
-            }
-            .brand-sub {
-              font-size: 11px;
-              font-weight: 700;
-              color: #64748b;
-              letter-spacing: 1.5px;
-              text-transform: uppercase;
-              margin-top: 3px;
-            }
-            .doc-info {
-              text-align: right;
-            }
-            .doc-title {
-              font-size: 18px;
-              font-weight: 800;
-              color: #0f172a;
-              text-transform: uppercase;
-            }
-            .doc-date {
-              font-size: 11px;
-              color: #64748b;
-              margin-top: 4px;
-            }
-            .meta-strip {
-              display: flex;
-              gap: 24px;
-              background-color: #f8fafc;
-              border: 1px solid #e2e8f0;
-              border-radius: 8px;
-              padding: 10px 18px;
-              margin-bottom: 22px;
-              font-size: 12px;
-            }
-            .meta-item strong {
-              color: #7a1e2b;
-            }
-            table {
-              width: 100%;
-              border-collapse: collapse;
-              font-size: 11.5px;
-            }
-            thead th {
-              background-color: #f1f5f9;
-              color: #334155;
-              text-align: left;
-              padding: 9px 12px;
-              font-weight: 800;
-              text-transform: uppercase;
-              font-size: 10px;
-              letter-spacing: 0.6px;
-              border-top: 1px solid #cbd5e1;
-              border-bottom: 2px solid #94a3b8;
-            }
-            tbody td {
-              padding: 10px 12px;
-              border-bottom: 1px solid #e2e8f0;
-              color: #1e293b;
-              vertical-align: middle;
-            }
-            tbody tr:nth-child(even) td {
-              background-color: #fafbfc;
-            }
-            .student-id {
-              font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-              font-weight: 700;
-              color: #7a1e2b;
-            }
-            .batch-pill {
-              display: inline-block;
-              background-color: #f1f5f9;
-              padding: 2px 8px;
-              border-radius: 4px;
-              font-weight: 600;
-              font-size: 10.5px;
-            }
-            .contact-num {
-              font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-              color: #475569;
-            }
-            .footer-bar {
-              margin-top: 36px;
-              border-top: 1px solid #e2e8f0;
-              padding-top: 12px;
-              display: flex;
-              justify-content: space-between;
-              font-size: 10px;
-              color: #94a3b8;
-            }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 28px; color: #1e293b; }
+            .header-bar { border-bottom: 2px solid #7a1e2b; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
+            .brand-name { font-size: 20px; font-weight: 800; color: #7a1e2b; text-transform: uppercase; }
+            .brand-sub { font-size: 11px; color: #64748b; font-weight: 600; }
+            .meta-strip { display: flex; gap: 24px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 18px; margin-bottom: 22px; font-size: 12px; }
+            .meta-item strong { color: #7a1e2b; }
+            table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+            thead th { background-color: #f1f5f9; color: #334155; text-align: left; padding: 9px 12px; font-weight: 800; text-transform: uppercase; font-size: 10px; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; }
+            tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+            tbody tr:nth-child(even) td { background-color: #fafbfc; }
+            .student-id { font-family: monospace; font-weight: 700; color: #7a1e2b; }
+            .footer-bar { margin-top: 36px; border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; }
           </style>
         </head>
         <body>
@@ -372,13 +404,9 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               <div class="brand-name">University Sports</div>
               <div class="brand-sub">Sabaragamuwa University of Sri Lanka</div>
             </div>
-            <div class="doc-info">
-              <div class="doc-title">${sport} Official Team Roster</div>
-              <div class="doc-date">Generated on: ${new Date().toLocaleDateString("en-GB", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    })}</div>
+            <div>
+              <div style="font-weight: 700; font-size: 14px;">${sport} Official Team Roster</div>
+              <div style="font-size: 11px; color: #64748b;">Generated on: ${new Date().toLocaleDateString("en-GB")}</div>
             </div>
           </div>
 
@@ -386,7 +414,6 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             <div class="meta-item">Sport: <strong>${sport}</strong></div>
             <div class="meta-item">Squad Count: <strong>${members.length} Members</strong></div>
             <div class="meta-item">Roster Capacity: <strong>${maxTeamSize} Maximum</strong></div>
-            <div class="meta-item">Academic Year: <strong>2025/2026</strong></div>
           </div>
 
           <table>
@@ -398,32 +425,26 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </thead>
             <tbody>
               ${members
-        .map(
-          (m, idx) => `
+                .map(
+                  (m, idx) => `
                 <tr>
                   <td style="text-align: center; color: #64748b; font-weight: 600;">${idx + 1}</td>
                   ${chosenColumns
-              .map((col) => {
-                const val = m[col.key] || "";
-                if (col.key === "studentId") {
-                  return `<td class="student-id">${val}</td>`;
-                }
-                if (col.key === "name") {
-                  return `<td><strong>${val}</strong></td>`;
-                }
-                if (col.key === "batch") {
-                  return `<td><span class="batch-pill">${val}</span></td>`;
-                }
-                if (col.key === "contactNumber") {
-                  return `<td class="contact-num">${val}</td>`;
-                }
-                return `<td>${val}</td>`;
-              })
-              .join("")}
+                    .map((col) => {
+                      const val = m[col.key] || "-";
+                      if (col.key === "studentId") {
+                        return `<td class="student-id">${val}</td>`;
+                      }
+                      if (col.key === "name") {
+                        return `<td><strong>${val}</strong></td>`;
+                      }
+                      return `<td>${val}</td>`;
+                    })
+                    .join("")}
                 </tr>
               `
-        )
-        .join("")}
+                )
+                .join("")}
             </tbody>
           </table>
 
@@ -456,7 +477,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </span>
           <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">Team Roster</h2>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Manage the public team list, player roles, and academic details.
+            Manage the current squad, save yearly snapshots, and browse historical teams.
           </p>
         </div>
 
@@ -469,6 +490,34 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           >
             <Icon name="download" size={16} />
             <span>Download Members List</span>
+          </Button>
+
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setSelectedHistoricalTeam(null);
+              setHistoryModalOpen(true);
+            }}
+            size="sm"
+            className="gap-2 border border-slate-200 dark:border-slate-700/80 hover:border-primary-400 dark:hover:border-primary-600"
+          >
+            <Icon name="calendar" size={16} />
+            <span>View Team History</span>
+            {teamHistory.length > 0 && (
+              <span className="ml-1 inline-flex items-center rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold text-primary-800 dark:bg-primary-950/70 dark:text-primary-300">
+                {teamHistory.length}
+              </span>
+            )}
+          </Button>
+
+          <Button
+            variant="ghost"
+            onClick={openSaveHistoryModal}
+            size="sm"
+            className="gap-2 border border-primary-200 bg-primary-50/70 font-semibold text-primary-900 hover:bg-primary-100/80 dark:border-primary-900/60 dark:bg-primary-950/40 dark:text-primary-300 dark:hover:bg-primary-900/60"
+          >
+            <Icon name="trophy" size={16} />
+            <span>Save Team to History</span>
           </Button>
 
           <Button
@@ -485,7 +534,30 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         </div>
       </div>
 
-      {/* Team Size Limit Configuration Card (Positioned Above Team Details Table) */}
+      {/* Global feedback banner */}
+      {historyFeedback && (
+        <div
+          className={`flex items-center justify-between rounded-xl p-4 text-xs font-semibold shadow-xs transition-all ${
+            historyFeedback.type === "success"
+              ? "border border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-200"
+              : "border border-red-200 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950/60 dark:text-red-200"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <Icon name={historyFeedback.type === "success" ? "check" : "x"} size={18} />
+            <span>{historyFeedback.message}</span>
+          </div>
+          <button
+            onClick={() => setHistoryFeedback(null)}
+            className="rounded p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+            type="button"
+          >
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* Team Size Limit Configuration Card */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-850">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3.5">
@@ -508,7 +580,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 )}
               </div>
               <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                Set the squad size limit. You can only add members up to this assigned count.
+                Set current squad size limit. You can only add members up to this assigned count.
               </p>
             </div>
           </div>
@@ -544,10 +616,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
         {limitFeedback && (
           <div
-            className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${limitFeedback.type === "success"
-              ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900"
-              : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900"
-              }`}
+            className={`mt-3 rounded-lg px-3 py-2 text-xs font-semibold ${
+              limitFeedback.type === "success"
+                ? "bg-emerald-50 text-emerald-800 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900"
+                : "bg-red-50 text-red-800 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-900"
+            }`}
           >
             {limitFeedback.message}
           </div>
@@ -560,7 +633,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-6 py-3 text-xs font-semibold text-slate-600 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-300">
             <span>
               <strong className="text-slate-900 dark:text-slate-100">{members.length}</strong> of{" "}
-              <strong className="text-slate-900 dark:text-slate-100">{maxTeamSize}</strong> team members
+              <strong className="text-slate-900 dark:text-slate-100">{maxTeamSize}</strong> active members
             </span>
             <span
               className={
@@ -581,10 +654,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 <tr>
                   <th className="px-6 py-3.5">Name</th>
                   <th className="px-6 py-3.5">Student ID</th>
-                  <th className="px-6 py-3.5">Role/Position</th>
+                  <th className="px-6 py-3.5">Role / Position</th>
                   <th className="px-6 py-3.5">Faculty</th>
                   <th className="px-6 py-3.5">Batch</th>
-                  <th className="px-6 py-3.5">Contact Number</th>
+                  <th className="px-6 py-3.5">Contact</th>
                   <th className="px-6 py-3.5 text-right">
                     <span className="sr-only">Actions</span>
                   </th>
@@ -600,7 +673,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                     <td className="px-6 py-3.5">
                       <div className="flex items-center gap-3">
                         <span className="grid h-8 w-8 place-items-center rounded-full bg-primary-50 text-[11px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                          {member.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
+                          {member.name
+                            .split(" ")
+                            .map((part) => part[0])
+                            .slice(0, 2)
+                            .join("")}
                         </span>
                         <strong className="font-bold text-slate-900 dark:text-slate-100">
                           {member.name}
@@ -650,7 +727,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         <EmptyState
           icon="people"
           title="No team members yet"
-          description="Add players and staff to create the public roster for this sport."
+          description="Add players and staff to create the active roster for this sport."
           action={
             <Button variant="primary" onClick={openAdd} size="sm" disabled={isTeamFull}>
               <Icon name="plus" size={16} /> Add Member
@@ -658,6 +735,414 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           }
         />
       )}
+
+      {/* Save Team to History Modal */}
+      <Modal
+        isOpen={saveHistoryModalOpen}
+        onClose={() => {
+          if (!isSavingHistory) setSaveHistoryModalOpen(false);
+        }}
+        size="md"
+        ariaLabelledBy="save-history-title"
+      >
+        <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+              Snapshot & Archive
+            </span>
+            <h2 id="save-history-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              Save Team to History
+            </h2>
+          </div>
+          <button
+            aria-label="Close dialog"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            onClick={() => {
+              if (!isSavingHistory) setSaveHistoryModalOpen(false);
+            }}
+            type="button"
+          >
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+
+        <form onSubmit={handleSaveToHistory} className="flex flex-col gap-5 py-4">
+          <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">Sport:</span>
+              <strong className="font-bold text-slate-900 dark:text-slate-100">{sport}</strong>
+            </div>
+            <div className="mt-2 flex items-center justify-between">
+              <span className="font-semibold text-slate-700 dark:text-slate-300">Active Squad:</span>
+              <strong className="font-bold text-primary-700 dark:text-primary-400">
+                {members.length} Members
+              </strong>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
+              Select or Enter Academic Year / Season
+            </label>
+            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+              Choose the season this team represents. Each season can only have one immutable snapshot.
+            </p>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {["2023/2024", "2024/2025", "2025/2026", "2026/2027"].map((yr) => {
+                const isSelected = !isCustomYear && historyYearInput === yr;
+                const isAlreadySaved = teamHistory.some((h) => h.year === yr);
+                return (
+                  <button
+                    key={yr}
+                    type="button"
+                    disabled={isAlreadySaved}
+                    onClick={() => {
+                      setIsCustomYear(false);
+                      setHistoryYearInput(yr);
+                      setSaveHistoryError("");
+                    }}
+                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                      isAlreadySaved
+                        ? "border border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed dark:border-slate-800 dark:bg-slate-850 dark:text-slate-600"
+                        : isSelected
+                        ? "border-2 border-primary-700 bg-primary-50 text-primary-900 dark:border-primary-500 dark:bg-primary-950 dark:text-primary-200"
+                        : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    }`}
+                  >
+                    <span>{yr}</span>
+                    {isAlreadySaved && (
+                      <span className="text-[10px] text-slate-400">(Saved)</span>
+                    )}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsCustomYear(true);
+                  setSaveHistoryError("");
+                }}
+                className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
+                  isCustomYear
+                    ? "border-2 border-primary-700 bg-primary-50 text-primary-900 dark:border-primary-500 dark:bg-primary-950 dark:text-primary-200"
+                    : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                }`}
+              >
+                Custom Year
+              </button>
+            </div>
+
+            {isCustomYear && (
+              <div className="mt-3">
+                <FloatingField
+                  id="customHistoryYear"
+                  label="Academic Year (YYYY/YYYY)"
+                  placeholder="e.g. 2027/2028"
+                  type="text"
+                  value={historyYearInput}
+                  onChange={(e) => {
+                    setHistoryYearInput(e.target.value);
+                    setSaveHistoryError("");
+                  }}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Members snapshot preview */}
+          <div>
+            <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
+              Snapshot Preview ({members.length} players)
+            </span>
+            <div className="mt-2 max-h-36 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/30">
+              <ul className="divide-y divide-slate-100 text-xs dark:divide-slate-800">
+                {members.map((m, idx) => (
+                  <li key={m.id} className="flex items-center justify-between py-1.5 px-2">
+                    <span className="font-medium text-slate-800 dark:text-slate-200">
+                      {idx + 1}. {m.name}
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      {m.position}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Confirmation Notice */}
+          <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+            <div className="flex items-start gap-2.5">
+              <Icon name="shield" size={17} className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-400" />
+              <div>
+                <strong className="block font-bold">Immutable Record Notice</strong>
+                <p className="mt-0.5 leading-relaxed text-[11.5px] opacity-90">
+                  Once saved to history, this team snapshot is permanently archived and cannot be edited,
+                  overwritten, or deleted. Your current roster management will continue unaffected.
+                </p>
+              </div>
+            </div>
+
+            <label className="mt-3 flex items-center gap-2.5 cursor-pointer pt-1 border-t border-amber-200/60 dark:border-amber-900/60 font-semibold text-[11.5px]">
+              <input
+                type="checkbox"
+                checked={confirmedImmutable}
+                onChange={(e) => setConfirmedImmutable(e.target.checked)}
+                className="h-4 w-4 rounded border-amber-400 text-primary-700 focus:ring-primary-700"
+              />
+              <span>I confirm that I want to save this snapshot for season {historyYearInput}</span>
+            </label>
+          </div>
+
+          {saveHistoryError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
+              {saveHistoryError}
+            </div>
+          )}
+
+          <footer className="mt-2 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setSaveHistoryModalOpen(false)}
+              type="button"
+              disabled={isSavingHistory}
+            >
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              size="sm"
+              type="submit"
+              disabled={!confirmedImmutable || isSavingHistory || members.length === 0}
+              className="gap-2 disabled:opacity-50"
+            >
+              <Icon name="trophy" size={16} />
+              <span>{isSavingHistory ? "Saving Snapshot..." : "Save Historical Snapshot"}</span>
+            </Button>
+          </footer>
+        </form>
+      </Modal>
+
+      {/* Historical Teams List & Detail Modal */}
+      <Modal
+        isOpen={historyModalOpen}
+        onClose={() => setHistoryModalOpen(false)}
+        size="lg"
+        ariaLabelledBy="history-modal-title"
+      >
+        <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                {sport} Archives
+              </span>
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                Read-Only
+              </span>
+            </div>
+            <h2 id="history-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
+              {selectedHistoricalTeam
+                ? `Season ${selectedHistoricalTeam.year} Roster`
+                : `${sport} Team History`}
+            </h2>
+          </div>
+          <button
+            aria-label="Close dialog"
+            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            onClick={() => setHistoryModalOpen(false)}
+            type="button"
+          >
+            <Icon name="x" size={18} />
+          </button>
+        </header>
+
+        <div className="py-4">
+          {selectedHistoricalTeam ? (
+            /* Historical Team Detail View */
+            <div className="flex flex-col gap-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary-200/70 bg-primary-50/50 p-4 dark:border-primary-900/50 dark:bg-primary-950/30">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-bold text-primary-900 dark:text-primary-200">
+                      Season {selectedHistoricalTeam.year} Snapshot
+                    </span>
+                    <span className="rounded-md border border-primary-300 bg-white px-2 py-0.5 text-[10px] font-bold text-primary-800 dark:border-primary-800 dark:bg-slate-900 dark:text-primary-300">
+                      Immutable
+                    </span>
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                    Archived on{" "}
+                    {new Date(selectedHistoricalTeam.createdAt).toLocaleDateString("en-GB", {
+                      day: "2-digit",
+                      month: "long",
+                      year: "numeric",
+                    })}{" "}
+                    · {selectedHistoricalTeam.memberCount} Team Members
+                  </p>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedHistoricalTeam(null)}
+                  className="gap-1.5 text-xs"
+                >
+                  <Icon name="arrow" size={14} className="rotate-180" />
+                  <span>Back to Seasons</span>
+                </Button>
+              </div>
+
+              {/* Members Table */}
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-850">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                      <tr>
+                        <th className="px-4 py-3">#</th>
+                        <th className="px-4 py-3">Player Name</th>
+                        <th className="px-4 py-3">Student ID</th>
+                        <th className="px-4 py-3">Role / Position</th>
+                        <th className="px-4 py-3">Faculty / Batch</th>
+                        <th className="px-4 py-3">Contact</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+                      {selectedHistoricalTeam.members.map((member, index) => (
+                        <tr key={member.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                          <td className="px-4 py-3 text-slate-400 font-mono text-[11px]">
+                            {index + 1}
+                          </td>
+                          <td className="px-4 py-3 font-bold text-slate-900 dark:text-slate-100">
+                            {member.name}
+                          </td>
+                          <td className="px-4 py-3 font-mono font-semibold text-primary-800 dark:text-primary-400">
+                            {member.studentId || "-"}
+                          </td>
+                          <td className="px-4 py-3">{member.position}</td>
+                          <td className="px-4 py-3 text-slate-500 text-[11px] dark:text-slate-400">
+                            {member.faculty || "-"} {member.batch ? `(${member.batch})` : ""}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-[11px] text-slate-600 dark:text-slate-400">
+                            {member.contactNumber || "-"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-slate-50 p-3 text-[11px] text-slate-500 dark:bg-slate-800/40 dark:text-slate-400">
+                🔒 Protected record: This snapshot cannot be modified. Any changes to the current team will
+                never affect previously archived seasons.
+              </div>
+            </div>
+          ) : (
+            /* Historical Teams List View */
+            <div className="flex flex-col gap-4">
+              <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>
+                  Showing <strong>{teamHistory.length}</strong> archived season
+                  {teamHistory.length === 1 ? "" : "s"} for {sport}
+                </span>
+                <span className="text-[11px] text-slate-400">Sorted newest first</span>
+              </div>
+
+              {loadingHistory ? (
+                <div className="py-12 text-center text-xs text-slate-400">
+                  Loading historical teams...
+                </div>
+              ) : teamHistory.length > 0 ? (
+                <div className="flex flex-col divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-850">
+                  {teamHistory.map((record) => (
+                    <div
+                      key={record.id}
+                      className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50/70 transition-colors dark:hover:bg-slate-800/40"
+                    >
+                      <div className="flex items-start gap-3.5">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-800 font-bold dark:bg-primary-950 dark:text-primary-300">
+                          <Icon name="trophy" size={18} />
+                        </span>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <strong className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                              Season {record.year}
+                            </strong>
+                            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900">
+                              {record.memberCount} Members
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            Archived on{" "}
+                            {new Date(record.createdAt).toLocaleDateString("en-GB", {
+                              day: "2-digit",
+                              month: "short",
+                              year: "numeric",
+                            })}{" "}
+                            by {record.savedBy || "Sports Administrator"}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 self-end sm:self-center">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => setSelectedHistoricalTeam(record)}
+                          className="gap-1.5 text-xs font-semibold"
+                        >
+                          <Icon name="eye" size={14} />
+                          <span>View Roster</span>
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <EmptyState
+                  icon="calendar"
+                  title="No historical teams yet"
+                  description={`No team snapshots have been saved for ${sport}. Save the current team to archive the roster for this season.`}
+                  action={
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      onClick={() => {
+                        setHistoryModalOpen(false);
+                        openSaveHistoryModal();
+                      }}
+                      className="gap-2"
+                    >
+                      <Icon name="trophy" size={16} />
+                      <span>Save Current Team to History</span>
+                    </Button>
+                  }
+                />
+              )}
+            </div>
+          )}
+
+          <footer className="mt-6 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                if (selectedHistoricalTeam) {
+                  setSelectedHistoricalTeam(null);
+                } else {
+                  setHistoryModalOpen(false);
+                }
+              }}
+              type="button"
+            >
+              {selectedHistoricalTeam ? "Back to Seasons" : "Close"}
+            </Button>
+          </footer>
+        </div>
+      </Modal>
 
       {/* Column Selection & PDF Export Modal */}
       <Modal
@@ -715,10 +1200,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               return (
                 <label
                   key={col.key}
-                  className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-all ${isChecked
-                    ? "border-primary-600 bg-primary-50/40 dark:border-primary-500 dark:bg-primary-950/30"
-                    : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-850"
-                    }`}
+                  className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-all ${
+                    isChecked
+                      ? "border-primary-600 bg-primary-50/40 dark:border-primary-500 dark:bg-primary-950/30"
+                      : "border-slate-200 bg-white hover:border-slate-300 dark:border-slate-800 dark:bg-slate-850"
+                  }`}
                 >
                   <input
                     type="checkbox"
@@ -736,7 +1222,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                       {col.label}
                     </span>
                     <span className="text-[10px] text-slate-400">
-                      Sample: {members[0] ? members[0][col.key] : "..."}
+                      Sample: {members[0] ? members[0][col.key] || "-" : "..."}
                     </span>
                   </div>
                 </label>
@@ -834,6 +1320,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               type="text"
               value={draft.position}
             />
+
 
             <div className="relative">
               <label
