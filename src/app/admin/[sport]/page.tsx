@@ -47,7 +47,7 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
       {/* Quick Overview Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Practice Sessions Card */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Practice Timetable
@@ -78,7 +78,7 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
         </section>
 
         {/* Recent Registrations Card */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-4 flex items-center justify-between">
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">
               Recent Registrations
@@ -110,7 +110,7 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
       </div>
 
       {/* Quick Navigation Cards */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 mb-4">
           Management Modules
         </h2>

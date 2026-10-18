@@ -100,7 +100,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-xs min-w-[560px]">
               <thead className="border-b border-slate-100 bg-slate-50/30 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
                 <tr>
                   <th className="px-6 py-3.5">Name</th>

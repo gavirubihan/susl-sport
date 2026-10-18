@@ -229,7 +229,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
       </section>
 
       {/* Save bar */}
-      <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-850">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-850">
         <div>
           {saved ? (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
@@ -241,7 +241,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
             </span>
           )}
         </div>
-        <div className="flex gap-3">
+        <div className="flex items-center justify-end gap-3">
           <Button variant="ghost" type="reset" size="sm">
             Discard
           </Button>
