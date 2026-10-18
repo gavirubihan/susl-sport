@@ -51,7 +51,7 @@ export default function Hero() {
       <div className="absolute inset-0 -z-10 bg-primary-950/20 mix-blend-multiply" />
 
       {/* Content Grid */}
-      <div className="mx-auto grid min-h-[640px] w-[min(1200px,calc(100%-48px))] items-center gap-12 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20 lg:py-24 max-[720px]:w-[min(100%-32px,1200px)]">
+      <div className="mx-auto grid min-h-160 w-[min(1200px,calc(100%-48px))] items-center gap-12 py-16 lg:grid-cols-[1.15fr_0.85fr]">
         {/* Copy Section */}
         <div className="flex flex-col">
           <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white">
