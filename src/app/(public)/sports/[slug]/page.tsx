@@ -26,6 +26,7 @@ export default function SportDetailPage({ params }: PageProps) {
 
   const [activeTab, setActiveTab] = useState("Overview");
   const [customLogo, setCustomLogo] = useState<string | null>(null);
+  const [galleryPhotos, setGalleryPhotos] = useState<FootballGalleryItem[]>(footballGallery);
   const [selectedMember, setSelectedMember] = useState<FootballTeamMember | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<FootballGalleryItem | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState(false);
@@ -79,29 +80,42 @@ export default function SportDetailPage({ params }: PageProps) {
 
   useEffect(() => {
     let isMounted = true;
-    const loadLogo = () => {
+    const loadData = () => {
       if (typeof window !== "undefined") {
-        const saved = localStorage.getItem(`sport_logo_${sportName.toLowerCase()}`);
-        if (saved) setCustomLogo(saved);
+        const savedLogo = localStorage.getItem(`sport_logo_${sportName.toLowerCase()}`);
+        if (savedLogo) setCustomLogo(savedLogo);
+
+        const savedGallery = localStorage.getItem(`sport_gallery_${sportName.toLowerCase()}`);
+        if (savedGallery) {
+          try {
+            const parsed = JSON.parse(savedGallery);
+            if (Array.isArray(parsed) && parsed.length > 0) setGalleryPhotos(parsed);
+          } catch {}
+        }
       }
     };
-    loadLogo();
+    loadData();
 
-    // Fetch from backend API so all Normal Users get the uploaded logo
+    // Fetch from backend API so all Normal Users get the uploaded logo and gallery
     fetch(`/api/sports/${encodeURIComponent(sportName.toLowerCase())}`)
       .then((res) => res.json())
       .then((json) => {
         if (!isMounted) return;
-        if (json.success && json.data?.logo) {
-          setCustomLogo(json.data.logo);
+        if (json.success) {
+          if (json.data?.logo) {
+            setCustomLogo(json.data.logo);
+          }
+          if (Array.isArray(json.data?.gallery) && json.data.gallery.length > 0) {
+            setGalleryPhotos(json.data.gallery);
+          }
         }
       })
       .catch((err) => console.warn("Failed to fetch sport details from API:", err));
 
-    window.addEventListener("storage", loadLogo);
+    window.addEventListener("storage", loadData);
     return () => {
       isMounted = false;
-      window.removeEventListener("storage", loadLogo);
+      window.removeEventListener("storage", loadData);
     };
   }, [sportName]);
 
@@ -634,7 +648,7 @@ export default function SportDetailPage({ params }: PageProps) {
               </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                {footballGallery.map((photo, index) => (
+                {galleryPhotos.map((photo, index) => (
                   <button
                     key={photo.src}
                     aria-label={`Open photo: ${photo.title}`}
