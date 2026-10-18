@@ -2,7 +2,7 @@
 import type { SportItem, SportCatalogItem } from "../types/sport";
 
 export const sports: SportItem[] = [
-  { name: "Football", members: "248 members", icon: "football" },
+  { name: "Football", members: "248 members", icon: "football", logo: "/images/sports/football.svg" },
   { name: "Basketball", members: "186 members", icon: "basketball" },
   { name: "Badminton", members: "142 members", icon: "badminton" },
   { name: "Athletics", members: "109 members", icon: "athletics" },
@@ -16,6 +16,7 @@ export const sportsCatalog: SportCatalogItem[] = [
     filters: ["Team Sports", "Outdoor"],
     members: 248,
     icon: "football",
+    logo: "/images/sports/football.svg",
   },
   {
     name: "Basketball",

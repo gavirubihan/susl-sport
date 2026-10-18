@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, type FormEvent } from "react";
+import { useState, useRef, useEffect, type FormEvent } from "react";
 import Link from "next/link";
 import FloatingField from "../ui/FloatingField";
 import Button from "../ui/Button";
@@ -13,13 +13,85 @@ export type SportDetailsEditorProps = {
 export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
   const [status, setStatus] = useState(true);
   const [saved, setSaved] = useState(false);
+  const [logo, setLogo] = useState<string | null>(null);
+  const [isDraggingLogo, setIsDraggingLogo] = useState(false);
   const [coverImage, setCoverImage] = useState(
     "https://images.unsplash.com/photo-1571080096581-53aefc318ac3?auto=format&fit=crop&w=1200&q=82",
   );
   const fileInput = useRef<HTMLInputElement | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (typeof window !== "undefined") {
+      const savedLogo = localStorage.getItem(`sport_logo_${sport.toLowerCase()}`);
+      if (savedLogo) {
+        setLogo(savedLogo);
+      }
+    }
+
+    fetch(`/api/sports/${encodeURIComponent(sport.toLowerCase())}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!isMounted) return;
+        if (json.success && json.data?.logo) {
+          setLogo(json.data.logo);
+        }
+      })
+      .catch((err) => console.warn("Failed to load sport logo from server:", err));
+
+    return () => {
+      isMounted = false;
+    };
+  }, [sport]);
+
+  const persistLogoToServer = (logoData: string | null) => {
+    fetch(`/api/sports/${encodeURIComponent(sport.toLowerCase())}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ logo: logoData }),
+    }).catch((err) => console.error("Failed to save sport logo to server:", err));
+  };
+
+  const handleLogoUpload = (file: File) => {
+    if (!file.type.startsWith("image/")) {
+      alert("Please upload an image file (PNG, SVG, JPG, or WebP).");
+      return;
+    }
+    if (file.size > 3 * 1024 * 1024) {
+      alert("File size exceeds 3MB. Please choose a smaller image.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const dataUrl = e.target?.result as string;
+      setLogo(dataUrl);
+      localStorage.setItem(`sport_logo_${sport.toLowerCase()}`, dataUrl);
+      persistLogoToServer(dataUrl);
+      window.dispatchEvent(new Event("storage"));
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleRemoveLogo = () => {
+    setLogo(null);
+    localStorage.removeItem(`sport_logo_${sport.toLowerCase()}`);
+    persistLogoToServer(null);
+    if (logoInputRef.current) {
+      logoInputRef.current.value = "";
+    }
+    window.dispatchEvent(new Event("storage"));
+  };
 
   const saveDetails = (event: FormEvent) => {
     event.preventDefault();
+    if (logo) {
+      localStorage.setItem(`sport_logo_${sport.toLowerCase()}`, logo);
+    } else {
+      localStorage.removeItem(`sport_logo_${sport.toLowerCase()}`);
+    }
+    persistLogoToServer(logo);
+    window.dispatchEvent(new Event("storage"));
     setSaved(true);
     window.setTimeout(() => setSaved(false), 2500);
   };
@@ -52,7 +124,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Basic Info</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Manage the sport name and public availability.
+              Manage the sport name, emblem/logo, and public availability.
             </p>
           </div>
           <span className="text-[11px] text-slate-400">Required</span>
@@ -60,6 +132,114 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
 
         <div className="max-w-xl">
           <FloatingField defaultValue={sport} id="editorSportName" label="Sport Name" type="text" />
+        </div>
+
+        {/* Logo Upload Feature */}
+        <div className="mt-6 border-t border-slate-100 pt-6 dark:border-slate-800">
+          <div className="mb-3 flex flex-col justify-between gap-1 sm:flex-row sm:items-center">
+            <div>
+              <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                Sport Logo / Emblem
+              </strong>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                This logo is displayed in front of the sport title on the public page.
+              </p>
+            </div>
+            {logo && (
+              <span className="self-start rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 sm:self-auto">
+                Custom Logo Active
+              </span>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
+            {/* Square/Squircle Logo Preview */}
+            <div
+              onDragOver={(e) => {
+                e.preventDefault();
+                setIsDraggingLogo(true);
+              }}
+              onDragLeave={() => setIsDraggingLogo(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setIsDraggingLogo(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) handleLogoUpload(file);
+              }}
+              onClick={() => logoInputRef.current?.click()}
+              className={`group relative flex h-20 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 transition-all ${
+                isDraggingLogo
+                  ? "border-primary-600 bg-primary-50 ring-4 ring-primary-500/20 dark:border-primary-400 dark:bg-primary-950/40"
+                  : logo
+                  ? "border-slate-200 bg-white shadow-xs hover:border-primary-400 dark:border-slate-700 dark:bg-slate-800"
+                  : "border-dashed border-slate-300 bg-slate-50 hover:border-primary-500 hover:bg-primary-50/40 dark:border-slate-700 dark:bg-slate-800/60 dark:hover:border-primary-400"
+              }`}
+              title="Click or drag image to upload logo"
+            >
+              {logo ? (
+                <>
+                  <img
+                    src={logo}
+                    alt={`${sport} logo`}
+                    className="h-full w-full object-contain p-2 transition-transform group-hover:scale-105"
+                  />
+                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 text-white opacity-0 backdrop-blur-[1px] transition-opacity group-hover:opacity-100">
+                    <Icon name="upload" size={18} />
+                    <span className="mt-1 text-[9px] font-bold">Change</span>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-slate-400 transition-colors group-hover:text-primary-700 dark:text-slate-500 dark:group-hover:text-primary-300">
+                  <Icon name="upload" size={22} />
+                  <span className="mt-1 text-[9px] font-semibold">Upload Logo</span>
+                </div>
+              )}
+            </div>
+
+            {/* Action Buttons & Specs */}
+            <div className="flex flex-1 flex-col gap-2">
+              <input
+                ref={logoInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) handleLogoUpload(file);
+                }}
+              />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  type="button"
+                  className="gap-1.5 text-xs font-semibold"
+                  onClick={() => logoInputRef.current?.click()}
+                >
+                  <Icon name="upload" size={15} />
+                  <span>{logo ? "Choose New Logo" : "Upload Logo"}</span>
+                </Button>
+
+                {logo && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    className="text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    onClick={handleRemoveLogo}
+                  >
+                    <Icon name="x" size={14} className="mr-1" />
+                    <span>Remove Logo</span>
+                  </Button>
+                )}
+              </div>
+
+              <p className="text-[11px] text-slate-400">
+                Supports PNG, SVG, JPG or WebP. Square aspect ratio recommended (e.g. 256×256px), max 3MB.
+              </p>
+            </div>
+          </div>
         </div>
 
         <div className="mt-6 flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/40">

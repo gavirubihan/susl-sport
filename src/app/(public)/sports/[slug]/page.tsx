@@ -25,6 +25,7 @@ export default function SportDetailPage({ params }: PageProps) {
   const sportName = resolvedParams.slug || "football";
 
   const [activeTab, setActiveTab] = useState("Overview");
+  const [customLogo, setCustomLogo] = useState<string | null>(null);
   const [selectedMember, setSelectedMember] = useState<FootballTeamMember | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<FootballGalleryItem | null>(null);
   const [registrationOpen, setRegistrationOpen] = useState(false);
@@ -76,6 +77,34 @@ export default function SportDetailPage({ params }: PageProps) {
     };
   }, [displayName]);
 
+  useEffect(() => {
+    let isMounted = true;
+    const loadLogo = () => {
+      if (typeof window !== "undefined") {
+        const saved = localStorage.getItem(`sport_logo_${sportName.toLowerCase()}`);
+        if (saved) setCustomLogo(saved);
+      }
+    };
+    loadLogo();
+
+    // Fetch from backend API so all Normal Users get the uploaded logo
+    fetch(`/api/sports/${encodeURIComponent(sportName.toLowerCase())}`)
+      .then((res) => res.json())
+      .then((json) => {
+        if (!isMounted) return;
+        if (json.success && json.data?.logo) {
+          setCustomLogo(json.data.logo);
+        }
+      })
+      .catch((err) => console.warn("Failed to fetch sport details from API:", err));
+
+    window.addEventListener("storage", loadLogo);
+    return () => {
+      isMounted = false;
+      window.removeEventListener("storage", loadLogo);
+    };
+  }, [sportName]);
+
   const currentSelectedHistory =
     historicalTeams.find((h) => h.year === selectedSeason) || historicalTeams[0];
 
@@ -106,10 +135,18 @@ export default function SportDetailPage({ params }: PageProps) {
         {/* Top Hero Card */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-6 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
-            {/* Left: Squircle Icon + Eyebrow, Title, Description */}
+            {/* Left: Squircle Icon/Logo + Eyebrow, Title, Description */}
             <div className="flex items-center gap-5 sm:gap-6">
-              <div className="grid h-20 w-20 shrink-0 place-items-center rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 shadow-xs dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300">
-                <Icon name={iconName} size={38} className="stroke-[1.75]" />
+              <div className="relative grid h-20 w-20 shrink-0 place-items-center rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 shadow-xs dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300 overflow-hidden">
+                {customLogo || currentSport?.logo ? (
+                  <img
+                    src={customLogo || currentSport?.logo}
+                    alt={`${displayName} logo`}
+                    className="h-full w-full object-contain p-2"
+                  />
+                ) : (
+                  <Icon name={iconName} size={38} className="stroke-[1.75]" />
+                )}
               </div>
               <div>
                 <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
@@ -780,8 +817,16 @@ export default function SportDetailPage({ params }: PageProps) {
         <div>
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
             <span className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
-              <span className="text-primary-700 dark:text-primary-400">
-                <Icon name="football" size={22} />
+              <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md text-primary-700 dark:text-primary-400">
+                {customLogo || currentSport?.logo ? (
+                  <img
+                    src={customLogo || currentSport?.logo}
+                    alt=""
+                    className="h-full w-full object-contain"
+                  />
+                ) : (
+                  <Icon name={iconName} size={22} />
+                )}
               </span>
               <span>Register for {displayName}</span>
             </span>
