@@ -70,14 +70,14 @@ export default function Hero() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white shadow-lg shadow-primary-950/40 transition-all hover:-translate-y-px hover:bg-primary-800"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white shadow-lg shadow-primary-950/40 transition-all hover:-translate-y-px hover:bg-primary-800"
               href="/sports"
             >
               Browse Sports
               <Icon name="arrow" size={18} />
             </Link>
             <Link
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-px hover:border-white/60 hover:bg-white/20"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-px hover:border-white/60 hover:bg-white/20"
               href="#about"
             >
               Learn More
@@ -105,7 +105,7 @@ export default function Hero() {
 
         {/* Slideshow Card */}
         <div
-          className="relative flex min-h-[380px] flex-col justify-between rounded-2xl border border-white/20 bg-slate-900/50 p-7 shadow-2xl backdrop-blur-md"
+          className="relative flex min-h-95 flex-col justify-between rounded-2xl border border-white/20 bg-slate-900/50 p-7 shadow-2xl backdrop-blur-md"
           aria-live="polite"
         >
           <div className="flex items-center gap-2.5 self-end text-xs font-semibold tracking-wider text-white">

@@ -88,7 +88,7 @@ export default function HomePage() {
                   className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-primary-300 dark:border-slate-800 dark:bg-slate-900"
                   key={event.title}
                 >
-                  <div className="flex min-w-[56px] flex-col items-center justify-center rounded-lg border border-slate-200/70 bg-slate-50 py-2 text-center dark:border-slate-700 dark:bg-slate-800">
+                  <div className="flex min-w-14 flex-col items-center justify-center rounded-lg border border-slate-200/70 bg-slate-50 py-2 text-center dark:border-slate-700 dark:bg-slate-800">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                       {event.month}
                     </span>
@@ -160,7 +160,7 @@ export default function HomePage() {
               </p>
             </div>
             <Link
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-900 shadow-md transition-transform hover:-translate-y-px hover:bg-slate-100"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-900 shadow-md transition-transform hover:-translate-y-px hover:bg-slate-100"
               href="/sports"
             >
               <span>Join the community</span>
