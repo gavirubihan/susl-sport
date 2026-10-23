@@ -28,13 +28,12 @@ export default function Brand({ className = "", light = false }: { className?: s
           className={`text-[11px] sm:text-xs font-normal leading-tight ${
             light ? "text-white/80" : "text-slate-500 dark:text-slate-400"
           }`}
-        >
-          University of Sri Lanka
-        </span>
-      </span>
+       >
+         University of Sri Lanka
+       </span>
+     </span>
     </Link>
   );
 }
 
 export { Brand };
-

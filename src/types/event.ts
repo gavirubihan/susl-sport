@@ -7,6 +7,9 @@ export type ManagedEvent = {
   location: string;
   description: string;
   status: "Scheduled" | "Cancelled" | "Completed";
+  postImage?: string;
+  isPosted?: boolean;
+  postedAt?: string;
 };
 
 export type UpcomingEvent = {

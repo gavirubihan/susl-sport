@@ -141,4 +141,3 @@ export default function SiteHeader({ dark: propsDark, onToggleDark: propsOnToggl
 }
 
 export { SiteHeader };
-

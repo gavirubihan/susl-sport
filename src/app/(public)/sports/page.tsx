@@ -9,10 +9,8 @@ import { sportsCatalog } from "@/data/sports";
 
 export default function BrowseSportsPage() {
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
   const [sort, setSort] = useState("Name");
   const [visibleCount, setVisibleCount] = useState(6);
-  const categories = ["All", "Team Sports", "Individual", "Indoor", "Outdoor"];
 
   const filteredSports = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -21,18 +19,16 @@ export default function BrowseSportsPage() {
         !normalizedQuery ||
         sport.name.toLowerCase().includes(normalizedQuery) ||
         sport.description.toLowerCase().includes(normalizedQuery);
-      const matchesCategory = category === "All" || sport.filters.includes(category);
-      return matchesQuery && matchesCategory;
+      return matchesQuery;
     });
 
     return [...results].sort((a, b) =>
       sort === "Popularity" ? b.members - a.members : a.name.localeCompare(b.name),
     );
-  }, [category, query, sort]);
+  }, [query, sort]);
 
   const clearFilters = () => {
     setQuery("");
-    setCategory("All");
     setSort("Name");
     setVisibleCount(6);
   };
@@ -41,7 +37,7 @@ export default function BrowseSportsPage() {
     <div className="min-h-[80vh] bg-white transition-colors dark:bg-slate-900">
       {/* Page Header */}
       <section className="border-b border-slate-200 bg-slate-50/70 py-14 transition-colors dark:border-slate-800 dark:bg-slate-900/60 max-[720px]:py-10">
-        <div className="mx-auto flex w-[min(1200px,calc(100%-48px))] flex-col justify-between gap-6 sm:flex-row sm:items-end max-[720px]:w-[min(100%-32px,1200px)]">
+        <div className="mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[min(100%-32px,1200px)]">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               Sports directory
@@ -53,15 +49,21 @@ export default function BrowseSportsPage() {
               Explore every sport available at Sabaragamuwa University and find your community.
             </p>
           </div>
+        </div>
+      </section>
 
-          <label className="relative flex min-w-[260px] items-center">
+      {/* Main Content Area */}
+      <div className="mx-auto w-[min(1200px,calc(100%-48px))] py-10 max-[720px]:w-[min(100%-32px,1200px)]">
+        {/* Controls Bar: Search & Sort */}
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
+          <label className="relative flex w-full max-w-sm items-center">
             <span className="pointer-events-none absolute left-3.5 text-slate-400">
               <Icon name="search" size={18} />
             </span>
             <span className="sr-only">Search sports</span>
             <input
               aria-label="Search sports by name or keyword"
-              className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-xs text-slate-800 shadow-xs transition-colors placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-primary-500"
+              className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-xs text-slate-800 shadow-xs transition-colors placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-primary-500"
               onChange={(event) => {
                 setQuery(event.target.value);
                 setVisibleCount(6);
@@ -71,32 +73,6 @@ export default function BrowseSportsPage() {
               value={query}
             />
           </label>
-        </div>
-      </section>
-
-      {/* Main Content Area */}
-      <div className="mx-auto w-[min(1200px,calc(100%-48px))] py-10 max-[720px]:w-[min(100%-32px,1200px)]">
-        {/* Filter Controls Bar */}
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-6 dark:border-slate-800">
-          <div className="flex flex-wrap items-center gap-1.5" role="tablist">
-            {categories.map((item) => (
-              <button
-                className={`cursor-pointer rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-all ${
-                  category === item
-                    ? "bg-primary-700 text-white shadow-xs"
-                    : "border border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:text-slate-100"
-                }`}
-                key={item}
-                onClick={() => {
-                  setCategory(item);
-                  setVisibleCount(6);
-                }}
-                type="button"
-              >
-                {item}
-              </button>
-            ))}
-          </div>
 
           <div className="flex items-center gap-4 text-xs">
             <span className="text-slate-500 dark:text-slate-400">
@@ -180,7 +156,7 @@ export default function BrowseSportsPage() {
           <EmptyState
             icon="search"
             title="No sports found"
-            description="We couldn't find any sport matching your current search and category filters."
+            description="We couldn't find any sport matching your search query."
             action={
               <Button variant="ghost" onClick={clearFilters}>
                 Clear all filters

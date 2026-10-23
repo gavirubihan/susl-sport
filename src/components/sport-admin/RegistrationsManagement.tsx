@@ -46,27 +46,6 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
     );
   };
 
-  const downloadMemberList = () => {
-    const headings = ["Index Number", "Name", "Email", "Mobile", "Registered Date", "Status"];
-    const rows = filteredRegistrations.map((registration) => [
-      registration.indexNumber,
-      registration.name,
-      registration.email,
-      registration.mobile,
-      registration.registeredDate,
-      registration.status,
-    ]);
-    const csv = [headings, ...rows]
-      .map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(","))
-      .join("\n");
-    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${sport.toLowerCase()}-registrations.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
-
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -81,10 +60,6 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
             Review and manage verified student registrations for your assigned sport.
           </p>
         </div>
-        <Button variant="ghost" size="sm" onClick={downloadMemberList} className="gap-2 self-start sm:self-end">
-          <Icon name="download" size={17} />
-          <span>Download Member List</span>
-        </Button>
       </div>
 
       {/* Filter and Search Bar */}
@@ -192,11 +167,10 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                     <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
                       <select
                         aria-label={`Change status for ${registration.name}`}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold border focus:outline-none ${
-                          registration.status === "Active"
+                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold border focus:outline-none ${registration.status === "Active"
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
                             : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-                        }`}
+                          }`}
                         onChange={(event) =>
                           updateStatus(
                             registration.id,

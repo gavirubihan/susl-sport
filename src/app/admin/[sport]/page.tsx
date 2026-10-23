@@ -1,6 +1,6 @@
 "use client";
 
-import { use } from "react";
+import { use, useState, useEffect } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import StatusPill from "@/components/ui/StatusPill";
@@ -13,6 +13,15 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
   const resolvedParams = use(params);
   const sport = resolvedParams.sport;
   const displayName = sport.charAt(0).toUpperCase() + sport.slice(1);
+  const [teamCount, setTeamCount] = useState("22");
+
+  useEffect(() => {
+    const key = `team_capacity_${sport.toLowerCase()}`;
+    const saved = localStorage.getItem(key);
+    if (saved) {
+      setTeamCount(saved);
+    }
+  }, [sport]);
 
   return (
     <div className="flex flex-col gap-8 pb-16">
@@ -20,7 +29,7 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           ["248", "Registered Students", "people", "+12 this term", "success"],
-          ["22", "Team Roster", "shield", "Squad complete", "neutral"],
+          [teamCount, "Team Roster", "shield", "Squad complete", "neutral"],
           ["4", "Weekly Sessions", "calendar", "Mon / Wed / Fri", "info"],
           ["Open Trials", "Next Event", "location", "In 5 days", "warning"],
         ].map(([val, label, icon, note]) => (

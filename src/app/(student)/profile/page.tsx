@@ -309,13 +309,21 @@ export default function ProfilePage() {
 
               {/* Explore More Sports */}
               <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-850">
-                <div className="mb-6">
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
-                    Explore More Sports
-                  </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Discover another way to get active on campus.
-                  </p>
+                <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                      Explore More Sports
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Discover another way to get active on campus.
+                    </p>
+                  </div>
+                  <Link href="/sports">
+                    <Button variant="ghost" size="sm" className="gap-2">
+                      <span>View all sports</span>
+                      <Icon name="arrow" size={14} />
+                    </Button>
+                  </Link>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
