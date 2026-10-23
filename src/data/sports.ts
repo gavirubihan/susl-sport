@@ -2,10 +2,42 @@
 import type { SportItem, SportCatalogItem } from "../types/sport";
 
 export const sports: SportItem[] = [
-  { name: "Football", members: "248 members", icon: "football" },
-  { name: "Basketball", members: "186 members", icon: "basketball" },
-  { name: "Badminton", members: "142 members", icon: "badminton" },
-  { name: "Athletics", members: "109 members", icon: "athletics" },
+  {
+    name: "Football",
+    slug: "football",
+    members: "248 members",
+    categoryTag: "TEAM SPORT",
+    image: "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=800&q=80",
+    photoCredit: "Photo by Abigail Keenan",
+    icon: "football",
+  },
+  {
+    name: "Basketball",
+    slug: "basketball",
+    members: "186 members",
+    categoryTag: "INDOOR",
+    image: "https://images.unsplash.com/photo-1546519638-68e109498ffc?auto=format&fit=crop&w=800&q=80",
+    photoCredit: "Photo by August Phlieger",
+    icon: "basketball",
+  },
+  {
+    name: "Badminton",
+    slug: "badminton",
+    members: "142 members",
+    categoryTag: "INDOOR",
+    image: "https://images.unsplash.com/photo-1626224583764-f87db24ac4ea?auto=format&fit=crop&w=800&q=80",
+    photoCredit: "Photo by Muktasim Azlan",
+    icon: "badminton",
+  },
+  {
+    name: "Athletics",
+    slug: "athletics",
+    members: "109 members",
+    categoryTag: "OUTDOOR",
+    image: "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=800&q=80",
+    photoCredit: "Photo by Steven Lelham",
+    icon: "athletics",
+  },
 ];
 
 export const sportsCatalog: SportCatalogItem[] = [

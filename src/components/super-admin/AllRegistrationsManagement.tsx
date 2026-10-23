@@ -157,7 +157,7 @@ export default function AllRegistrationsManagement() {
 
       {/* Table Card */}
       <section className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden shadow-xs">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+        <div className="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
           <span className="text-xs text-slate-500 dark:text-slate-400">
             <strong className="font-semibold text-slate-700 dark:text-slate-200">{filteredRegistrations.length}</strong> records shown
           </span>
@@ -174,7 +174,7 @@ export default function AllRegistrationsManagement() {
 
         {filteredRegistrations.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm border-collapse">
+            <table className="w-full text-left text-sm border-collapse min-w-[640px]">
               <thead>
                 <tr className="border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider bg-slate-50/50 dark:bg-slate-900/50">
                   <th className="px-6 py-3.5">Index Number</th>

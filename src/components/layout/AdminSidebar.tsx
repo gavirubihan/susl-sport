@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode } from "react";
+import { type ReactNode, useEffect } from "react";
 import Link from "next/link";
 import Brand from "./Brand";
 import Icon, { type IconName } from "../icons/Icon";
@@ -23,6 +23,8 @@ export type AdminSidebarProps = {
     icon?: IconName;
   };
   className?: string;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
 };
 
 export default function AdminSidebar({
@@ -33,67 +35,143 @@ export default function AdminSidebar({
   navAriaLabel = "Administration navigation",
   footerLink = { href: "/", label: "Public portal", icon: "arrow" },
   className = "",
+  mobileOpen = false,
+  onCloseMobile,
 }: AdminSidebarProps) {
-  return (
-    <aside
-      className={`sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-5 transition-colors dark:border-slate-800 dark:bg-slate-900 ${className}`}
-    >
-      <div className="mb-6 px-1">
-        <Brand />
-      </div>
+  // Prevent background scrolling when mobile sidebar is open
+  useEffect(() => {
+    if (mobileOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [mobileOpen]);
 
-      {headerSlot && <div className="mb-5">{headerSlot}</div>}
+  const renderNavLinks = (isMobile = false) => (
+    <nav aria-label={navAriaLabel} className="flex flex-col gap-1">
+      {navItems.map((item) => {
+        const isActive = activeSection === item.label;
+        const commonClasses = `flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer text-left ${
+          isActive
+            ? "bg-primary-50 text-primary-700 font-bold shadow-xs dark:bg-primary-950/60 dark:text-primary-300"
+            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
+        }`;
 
-      <nav aria-label={navAriaLabel} className="flex flex-col gap-1">
-        {navItems.map((item) => {
-          const isActive = activeSection === item.label;
-          const commonClasses = `flex min-h-[40px] items-center gap-3 rounded-lg px-3 text-xs font-semibold transition-all cursor-pointer text-left ${
-            isActive
-              ? "bg-primary-50 text-primary-700 shadow-xs dark:bg-primary-950/60 dark:text-primary-300"
-              : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
-          }`;
-
-          if (item.href) {
-            return (
-              <Link
-                key={item.label}
-                href={item.href}
-                className={commonClasses}
-                onClick={() => onSelectSection?.(item.label)}
-              >
-                <Icon name={item.icon} size={18} />
-                <span>{item.label}</span>
-              </Link>
-            );
-          }
-
+        if (item.href) {
           return (
-            <button
+            <Link
               key={item.label}
-              type="button"
-              onClick={() => onSelectSection?.(item.label)}
+              href={item.href}
               className={commonClasses}
+              onClick={() => {
+                onSelectSection?.(item.label);
+                if (isMobile) onCloseMobile?.();
+              }}
             >
               <Icon name={item.icon} size={18} />
               <span>{item.label}</span>
-            </button>
+            </Link>
           );
-        })}
-      </nav>
+        }
 
-      {footerLink && (
-        <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-800">
-          <Link
-            href={footerLink.href}
-            className="flex items-center gap-2 text-xs font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
+        return (
+          <button
+            key={item.label}
+            type="button"
+            onClick={() => {
+              onSelectSection?.(item.label);
+              if (isMobile) onCloseMobile?.();
+            }}
+            className={commonClasses}
           >
-            <Icon name={footerLink.icon || "arrow"} size={17} />
-            <span>{footerLink.label}</span>
-          </Link>
+            <Icon name={item.icon} size={18} />
+            <span>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
+  return (
+    <>
+      {/* Desktop Sidebar (visible on md and up) */}
+      <aside
+        className={`sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-5 transition-colors dark:border-slate-800 dark:bg-slate-900 md:flex ${className}`}
+      >
+        <div className="mb-6 px-1">
+          <Brand />
+        </div>
+
+        {headerSlot && <div className="mb-5">{headerSlot}</div>}
+
+        <div className="flex-1 overflow-y-auto">
+          {renderNavLinks(false)}
+        </div>
+
+        {footerLink && (
+          <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-800">
+            <Link
+              href={footerLink.href}
+              className="flex items-center gap-2 text-xs font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
+            >
+              <Icon name={footerLink.icon || "arrow"} size={17} />
+              <span>{footerLink.label}</span>
+            </Link>
+          </div>
+        )}
+      </aside>
+
+      {/* Mobile Drawer (visible on mobile when mobileOpen is true) */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 md:hidden" aria-modal="true" role="dialog">
+          {/* Backdrop overlay */}
+          <div
+            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
+            onClick={onCloseMobile}
+            aria-hidden="true"
+          />
+
+          {/* Drawer container */}
+          <div className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white p-5 shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-6 flex items-center justify-between px-1">
+              <Brand />
+              <button
+                type="button"
+                onClick={onCloseMobile}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                aria-label="Close navigation"
+              >
+                <Icon name="x" size={18} />
+              </button>
+            </div>
+
+            {headerSlot && <div className="mb-5">{headerSlot}</div>}
+
+            <div className="flex-1 overflow-y-auto">
+              {renderNavLinks(true)}
+            </div>
+
+            {footerLink && (
+              <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-800">
+                <Link
+                  href={footerLink.href}
+                  onClick={onCloseMobile}
+                  className="flex items-center gap-2 text-xs font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
+                >
+                  <Icon name={footerLink.icon || "arrow"} size={17} />
+                  <span>{footerLink.label}</span>
+                </Link>
+              </div>
+            )}
+          </div>
         </div>
       )}
-    </aside>
+    </>
   );
 }
 
 export { AdminSidebar };
+
