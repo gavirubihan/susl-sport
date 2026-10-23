@@ -51,7 +51,7 @@ export default function Hero() {
       <div className="absolute inset-0 -z-10 bg-primary-950/20 mix-blend-multiply" />
 
       {/* Content Grid */}
-      <div className="mx-auto grid min-h-[640px] w-[min(1200px,calc(100%-48px))] items-center gap-12 py-16 lg:grid-cols-[1.15fr_0.85fr] lg:gap-20 lg:py-24 max-[720px]:w-[min(100%-32px,1200px)]">
+      <div className="mx-auto grid min-h-160 w-[min(1200px,calc(100%-48px))] items-center gap-12 py-16 lg:grid-cols-[1.15fr_0.85fr]">
         {/* Copy Section */}
         <div className="flex flex-col">
           <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white">
@@ -70,14 +70,14 @@ export default function Hero() {
 
           <div className="mt-8 flex flex-wrap gap-3">
             <Link
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white shadow-lg shadow-primary-950/40 transition-all hover:-translate-y-px hover:bg-primary-800"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary-700 px-5 text-sm font-semibold text-white shadow-lg shadow-primary-950/40 transition-all hover:-translate-y-px hover:bg-primary-800"
               href="/sports"
             >
               Browse Sports
               <Icon name="arrow" size={18} />
             </Link>
             <Link
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-px hover:border-white/60 hover:bg-white/20"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white backdrop-blur-md transition-all hover:-translate-y-px hover:border-white/60 hover:bg-white/20"
               href="#about"
             >
               Learn More
@@ -105,7 +105,7 @@ export default function Hero() {
 
         {/* Slideshow Card */}
         <div
-          className="relative flex min-h-[380px] flex-col justify-between rounded-2xl border border-white/20 bg-slate-900/50 p-7 shadow-2xl backdrop-blur-md"
+          className="relative flex min-h-95 flex-col justify-between rounded-2xl border border-white/20 bg-slate-900/50 p-7 shadow-2xl backdrop-blur-md"
           aria-live="polite"
         >
           <div className="flex items-center gap-2.5 self-end text-xs font-semibold tracking-wider text-white">
