@@ -32,31 +32,63 @@ export default function HomePage() {
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {sports.map((sport, index) => (
                 <article
-                  className="group relative flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-6 shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                  className="group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-primary-300 hover:shadow-xl dark:border-slate-800 dark:bg-slate-900"
                   key={sport.name}
                 >
-                  <div className="absolute right-5 top-5 text-xs font-bold text-slate-300 dark:text-slate-600">
-                    0{index + 1}
-                  </div>
-                  <div>
-                    <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-700 transition-colors group-hover:bg-primary-100 dark:bg-primary-950/60 dark:text-primary-300">
-                      <Icon name={sport.icon} size={28} />
-                    </span>
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">{sport.name}</h3>
-                    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                      <Icon name="people" size={15} />
-                      <span>{sport.members}</span>
-                    </p>
-                  </div>
                   <Link
-                    className="mt-6 inline-flex items-center gap-1.5 text-xs font-semibold text-primary-700 transition-colors group-hover:text-primary-800 dark:text-primary-400"
-                    href={`/sports/${sport.name.toLowerCase()}`}
+                    href={`/sports/${sport.slug || sport.name.toLowerCase()}`}
+                    className="flex flex-col h-full focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-700"
+                    aria-label={`View ${sport.name}`}
                   >
-                    <span>View sport</span>
-                    <Icon name="arrow" size={15} />
+                    {/* Photographic Cover Image on Top Half with Dark Gradient */}
+                    <div className="relative h-48 w-full overflow-hidden bg-slate-950">
+                      <img
+                        src={sport.image}
+                        alt={sport.name}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                        loading="lazy"
+                      />
+                      {/* Dark gradient scrim overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
+
+                      {/* Translucent number badge (01 - 04) */}
+                      <div className="absolute top-3.5 right-3.5 flex h-7 w-7 items-center justify-center rounded-full border border-white/20 bg-black/45 text-[11px] font-bold text-white backdrop-blur-xs shadow-xs">
+                        0{index + 1}
+                      </div>
+
+                      {/* Bottom overlay: Red category pill + photographer credit */}
+                      <div className="absolute inset-x-3.5 bottom-3 flex items-center justify-between gap-2">
+                        <span className="rounded-full bg-[#7a1e2b] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-xs">
+                          {sport.categoryTag}
+                        </span>
+                        <span className="text-[10px] text-white/75 truncate font-normal">
+                          {sport.photoCredit}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Bottom Content: Title, Member Count, and Circular Arrow Button */}
+                    <div className="flex flex-1 items-center justify-between p-5 dark:bg-slate-900">
+                      <div>
+                        <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-primary-700 dark:text-slate-100 dark:group-hover:text-primary-400">
+                          {sport.name}
+                        </h3>
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                          <Icon name="people" size={15} />
+                          <span>{sport.members}</span>
+                        </p>
+                      </div>
+
+                      <span
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50/80 text-primary-700 border border-primary-100/80 transition-all duration-200 group-hover:bg-primary-700 group-hover:text-white group-hover:border-primary-700 dark:bg-primary-950/50 dark:text-primary-300 dark:border-primary-900/60 dark:group-hover:bg-primary-700 dark:group-hover:text-white"
+                        aria-hidden="true"
+                      >
+                        <Icon name="arrow" size={16} />
+                      </span>
+                    </div>
                   </Link>
                 </article>
               ))}
@@ -85,37 +117,40 @@ export default function HomePage() {
             <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
               {events.map((event) => (
                 <article
-                  className="flex items-center gap-4 rounded-xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-primary-300 dark:border-slate-800 dark:bg-slate-900"
+                  className="group flex items-center gap-3.5 sm:gap-4.5 rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                   key={event.title}
                 >
-                  <div className="flex min-w-[56px] flex-col items-center justify-center rounded-lg border border-slate-200/70 bg-slate-50 py-2 text-center dark:border-slate-700 dark:bg-slate-800">
+{/* Red/maroon date badge */}
+<div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-primary-200/80 bg-rose-50/70 text-center dark:border-primary-900/60 dark:bg-primary-950/40">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                       {event.month}
                     </span>
-                    <strong className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                    <strong className="text-xl sm:text-2xl font-black text-primary-900 dark:text-primary-200 leading-none mt-0.5">
                       {event.day}
                     </strong>
                   </div>
 
-                  <div className="flex flex-col">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  {/* Event details with red category eyebrow */}
+                  <div className="flex flex-1 flex-col min-w-0">
+                    <span className="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                       {event.sport}
                     </span>
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 leading-snug">
+                    <h3 className="text-sm sm:text-[15px] font-bold text-slate-900 dark:text-slate-100 leading-snug">
                       {event.title}
                     </h3>
-                    <p className="mt-1 flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
-                      <Icon name="location" size={15} />
-                      <span>{event.location}</span>
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                      <Icon name="location" size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />
+                      <span className="truncate">{event.location}</span>
                     </p>
                   </div>
 
+                  {/* Circular arrow icon button */}
                   <button
                     aria-label={`View ${event.title}`}
-                    className="ml-auto grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-600 transition-colors hover:border-primary-300 hover:bg-primary-50 hover:text-primary-700 dark:border-slate-700 dark:text-slate-300 dark:hover:border-primary-700 dark:hover:bg-primary-950/60 dark:hover:text-primary-300"
+                    className="ml-auto grid h-9 w-9 sm:h-10 sm:w-10 shrink-0 cursor-pointer place-items-center rounded-full border border-slate-200/90 bg-white text-slate-600 shadow-2xs transition-all duration-200 hover:border-primary-300 hover:bg-rose-50/80 hover:text-primary-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-primary-700 dark:hover:bg-primary-950/60 dark:hover:text-primary-300"
                     type="button"
                   >
-                    <Icon name="arrow" size={17} />
+                    <Icon name="arrow" size={15} />
                   </button>
                 </article>
               ))}
@@ -160,7 +195,7 @@ export default function HomePage() {
               </p>
             </div>
             <Link
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-900 shadow-md transition-transform hover:-translate-y-px hover:bg-slate-100"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-900 shadow-md transition-transform hover:-translate-y-px hover:bg-slate-100"
               href="/sports"
             >
               <span>Join the community</span>

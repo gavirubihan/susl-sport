@@ -3,9 +3,12 @@ export type { FootballEvent } from "./event";
 
 export type SportItem = {
   name: string;
+  slug?: string;
   members: string;
-  icon: IconName;
-  logo?: string;
+  categoryTag: string;
+  image: string;
+  photoCredit: string;
+  icon?: IconName;
 };
 
 export type SportCatalogItem = {
