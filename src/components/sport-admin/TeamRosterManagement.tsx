@@ -1257,9 +1257,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       </Modal>
 
       {/* Roster Member Drawer */}
-      <Drawer
+      <Modal
         isOpen={Boolean(drawerMode)}
         onClose={closeDrawer}
+	size="md"
         ariaLabelledBy="member-editor-title"
       >
         <header className="flex items-center justify-between border-b border-slate-100 p-6 dark:border-slate-800">
@@ -1410,7 +1411,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </div>
           </footer>
         </form>
-      </Drawer>
+      </Modal>
     </div>
   );
 }
