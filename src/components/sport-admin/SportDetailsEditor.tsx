@@ -234,13 +234,12 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
                 if (file) handleLogoUpload(file);
               }}
               onClick={() => logoInputRef.current?.click()}
-              className={`group relative flex h-20 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 transition-all ${
-                isDraggingLogo
+              className={`group relative flex h-20 w-20 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-2xl border-2 transition-all ${isDraggingLogo
                   ? "border-primary-600 bg-primary-50 ring-4 ring-primary-500/20 dark:border-primary-400 dark:bg-primary-950/40"
                   : logo
-                  ? "border-slate-200 bg-white shadow-xs hover:border-primary-400 dark:border-slate-700 dark:bg-slate-800"
-                  : "border-dashed border-slate-300 bg-slate-50 hover:border-primary-500 hover:bg-primary-50/40 dark:border-slate-700 dark:bg-slate-800/60 dark:hover:border-primary-400"
-              }`}
+                    ? "border-slate-200 bg-white shadow-xs hover:border-primary-400 dark:border-slate-700 dark:bg-slate-800"
+                    : "border-dashed border-slate-300 bg-slate-50 hover:border-primary-500 hover:bg-primary-50/40 dark:border-slate-700 dark:bg-slate-800/60 dark:hover:border-primary-400"
+                }`}
               title="Click or drag image to upload logo"
             >
               {logo ? (

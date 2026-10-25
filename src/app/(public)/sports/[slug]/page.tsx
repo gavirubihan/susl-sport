@@ -39,7 +39,7 @@ export default function SportDetailPage({ params }: PageProps) {
   const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
 
   const tabs = ["Overview", "Team", "Practice Timetable", "Events", "Gallery"];
-  
+
   const currentSport = sportsCatalog.find(
     (s) =>
       s.name.toLowerCase() === sportName.toLowerCase() ||
@@ -90,7 +90,7 @@ export default function SportDetailPage({ params }: PageProps) {
           try {
             const parsed = JSON.parse(savedGallery);
             if (Array.isArray(parsed) && parsed.length > 0) setGalleryPhotos(parsed);
-          } catch {}
+          } catch { }
         }
       }
     };
@@ -198,11 +198,10 @@ export default function SportDetailPage({ params }: PageProps) {
                 role="tab"
                 aria-selected={activeTab === tab}
                 onClick={() => setActiveTab(tab)}
-                className={`text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer pb-2.5 ${
-                  activeTab === tab
+                className={`text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer pb-2.5 ${activeTab === tab
                     ? "border-b-2 border-primary-800 text-primary-800 dark:border-primary-400 dark:text-primary-400"
                     : "border-b-2 border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-                }`}
+                  }`}
                 type="button"
               >
                 {tab}
@@ -399,20 +398,18 @@ export default function SportDetailPage({ params }: PageProps) {
                           key={ht.id}
                           type="button"
                           onClick={() => setSelectedSeason(ht.year)}
-                          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${
-                            isCurrent
+                          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${isCurrent
                               ? "bg-[#671c26] text-white shadow-xs"
                               : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-700"
-                          }`}
+                            }`}
                         >
                           <Icon name="trophy" size={14} />
                           <span>Season {ht.year}</span>
                           <span
-                            className={`rounded-full px-2 py-0.2 text-[10px] ${
-                              isCurrent
+                            className={`rounded-full px-2 py-0.2 text-[10px] ${isCurrent
                                 ? "bg-white/20 text-white"
                                 : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                            }`}
+                              }`}
                           >
                             {ht.memberCount}
                           </span>
@@ -579,9 +576,8 @@ export default function SportDetailPage({ params }: PageProps) {
                     return (
                       <div
                         key={event.title}
-                        className={`relative flex items-start gap-6 sm:gap-10 ${
-                          isLast ? "pb-2" : "pb-10 sm:pb-12"
-                        }`}
+                        className={`relative flex items-start gap-6 sm:gap-10 ${isLast ? "pb-2" : "pb-10 sm:pb-12"
+                          }`}
                       >
                         {/* Timeline Node Bullet */}
                         <div className="relative z-10 pt-0.5">
@@ -605,11 +601,10 @@ export default function SportDetailPage({ params }: PageProps) {
                         <div className="flex flex-col">
                           <div>
                             <span
-                              className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                                isUpcoming
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${isUpcoming
                                   ? "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400"
                                   : "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400"
-                              }`}
+                                }`}
                             >
                               {event.status}
                             </span>
@@ -652,9 +647,8 @@ export default function SportDetailPage({ params }: PageProps) {
                   <button
                     key={photo.src}
                     aria-label={`Open photo: ${photo.title}`}
-                    className={`group relative overflow-hidden rounded-xl bg-slate-900 cursor-pointer ${
-                      index === 0 ? "sm:col-span-2 sm:row-span-2 min-h-[300px]" : "h-56"
-                    }`}
+                    className={`group relative overflow-hidden rounded-xl bg-slate-900 cursor-pointer ${index === 0 ? "sm:col-span-2 sm:row-span-2 min-h-[300px]" : "h-56"
+                      }`}
                     onClick={() => setSelectedPhoto(photo)}
                     type="button"
                   >
