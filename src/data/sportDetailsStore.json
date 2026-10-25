@@ -1,0 +1,37 @@
+{
+  "football": {
+    "gallery": [
+      {
+        "src": "https://images.unsplash.com/photo-1571080096581-53aefc318ac3?auto=format&fit=crop&w=1400&q=84",
+        "title": "Inter-university match day",
+        "caption": "The first team in competitive action",
+        "credit": "Marcel Strauß"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1598881034666-6d3443d4b1bc?auto=format&fit=crop&w=1000&q=84",
+        "title": "Team preparation",
+        "caption": "Pre-match briefing on the field",
+        "credit": "Lars Bo Nielsen"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1543326727-cf6c39e8f84c?auto=format&fit=crop&w=1000&q=84",
+        "title": "Training session",
+        "caption": "Technical drills at university grounds",
+        "credit": "Jeffrey F Lin"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1600077063877-22118d6290eb?auto=format&fit=crop&w=1000&q=84",
+        "title": "Campus football",
+        "caption": "Students competing during the season",
+        "credit": "Omar Ramadan"
+      },
+      {
+        "src": "https://images.unsplash.com/photo-1624880357913-a8539238245b?auto=format&fit=crop&w=1000&q=84",
+        "title": "Open tournament",
+        "caption": "A community match on the main field",
+        "credit": "Joppe Spaa"
+      }
+    ],
+    "updatedAt": "2026-10-18T21:05:22.330Z"
+  }
+}

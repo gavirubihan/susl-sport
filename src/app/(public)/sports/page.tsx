@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
@@ -11,6 +11,43 @@ export default function BrowseSportsPage() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("Name");
   const [visibleCount, setVisibleCount] = useState(6);
+  const [customLogos, setCustomLogos] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let isMounted = true;
+    const loadLogos = () => {
+      if (typeof window !== "undefined") {
+        const logos: Record<string, string> = {};
+        sportsCatalog.forEach((s) => {
+          const saved = localStorage.getItem(`sport_logo_${s.name.toLowerCase()}`);
+          if (saved) logos[s.name.toLowerCase()] = saved;
+        });
+        setCustomLogos((prev) => ({ ...prev, ...logos }));
+      }
+    };
+    loadLogos();
+
+    // Fetch from backend API so normal users see all uploaded logos
+    fetch("/api/sports")
+      .then((res) => res.json())
+      .then((json) => {
+        if (!isMounted) return;
+        if (json.success && Array.isArray(json.data)) {
+          const serverLogos: Record<string, string> = {};
+          json.data.forEach((s: { name: string; logo?: string }) => {
+            if (s.logo) serverLogos[s.name.toLowerCase()] = s.logo;
+          });
+          setCustomLogos((prev) => ({ ...serverLogos, ...prev }));
+        }
+      })
+      .catch((err) => console.warn("Failed to load sports from API:", err));
+
+    window.addEventListener("storage", loadLogos);
+    return () => {
+      isMounted = false;
+      window.removeEventListener("storage", loadLogos);
+    };
+  }, []);
 
   const filteredSports = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -103,8 +140,16 @@ export default function BrowseSportsPage() {
                 >
                   {/* Top section: Squircle icon badge & Member count pill */}
                   <div className="relative flex h-48 items-center justify-center bg-slate-50/60 p-6 transition-colors dark:bg-slate-800/40">
-                    <span className="grid h-24 w-24 place-items-center rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 transition-transform duration-200 group-hover:scale-105 dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300">
-                      <Icon name={sport.icon} size={42} className="stroke-[1.75]" />
+                    <span className="relative grid h-24 w-24 place-items-center rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 transition-transform duration-200 group-hover:scale-105 dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300 overflow-hidden">
+                      {customLogos[sport.name.toLowerCase()] || sport.logo ? (
+                        <img
+                          src={customLogos[sport.name.toLowerCase()] || sport.logo}
+                          alt={`${sport.name} logo`}
+                          className="h-full w-full object-contain p-2.5"
+                        />
+                      ) : (
+                        <Icon name={sport.icon} size={42} className="stroke-[1.75]" />
+                      )}
                     </span>
 
                     <span className="absolute right-4 top-4 flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 text-xs font-semibold text-slate-600 shadow-xs backdrop-blur-xs dark:border-slate-700 dark:bg-slate-800/95 dark:text-slate-300">
