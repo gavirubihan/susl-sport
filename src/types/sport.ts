@@ -18,6 +18,7 @@ export type SportCatalogItem = {
   filters: string[];
   members: number;
   icon: IconName;
+  logo?: string;
 };
 
 export type ManagedSportRecord = {
@@ -27,6 +28,7 @@ export type ManagedSportRecord = {
   category: string;
   description: string;
   icon: IconName;
+  logo?: string;
   status: "Active" | "Inactive";
   registrations: number;
   members: number;
