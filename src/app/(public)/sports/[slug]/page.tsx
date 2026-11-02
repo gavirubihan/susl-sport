@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState, useEffect } from "react";
+import { use, useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
@@ -42,6 +42,44 @@ export default function SportDetailPage({ params }: PageProps) {
   const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
 
   const tabs = ["Overview", "Team", "Practice Timetable", "Events", "Gallery"];
+  const tabsContainerRef = useRef<HTMLDivElement | null>(null);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
+  const checkTabScroll = () => {
+    const el = tabsContainerRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 6);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 6);
+  };
+
+  useEffect(() => {
+    const el = tabsContainerRef.current;
+    if (!el) return;
+    checkTabScroll();
+    el.addEventListener("scroll", checkTabScroll, { passive: true });
+    window.addEventListener("resize", checkTabScroll);
+    return () => {
+      el.removeEventListener("scroll", checkTabScroll);
+      window.removeEventListener("resize", checkTabScroll);
+    };
+  }, []);
+
+  useEffect(() => {
+    const el = tabsContainerRef.current;
+    if (!el) return;
+    const activeBtn = el.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+    if (activeBtn) {
+      activeBtn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+    checkTabScroll();
+  }, [activeTab]);
+
+  const scrollTabs = (direction: "left" | "right") => {
+    const el = tabsContainerRef.current;
+    if (!el) return;
+    el.scrollBy({ left: direction === "left" ? -150 : 150, behavior: "smooth" });
+  };
 
   const currentSport = sportsCatalog.find(
     (s) =>
@@ -60,6 +98,21 @@ export default function SportDetailPage({ params }: PageProps) {
     currentSport?.name ||
     sportMeta?.name ||
     sportName.charAt(0).toUpperCase() + sportName.slice(1).replaceAll("-", " ");
+
+  const scheduleItems = useMemo(() => {
+    const isAthletics =
+      displayName.toLowerCase().includes("athletic") ||
+      sportName.toLowerCase().includes("athletic");
+    if (isAthletics) {
+      return [
+        { day: "Tuesday", time: "4:00 PM – 6:00 PM", location: "University Athletic Track" },
+        { day: "Thursday", time: "4:00 PM – 6:00 PM", location: "Main Sports Complex" },
+        { day: "Friday", time: "3:30 PM – 5:30 PM", location: "University Athletic Track" },
+        { day: "Saturday", time: "7:00 AM – 9:30 AM", location: "Main Track & Field Arena" },
+      ];
+    }
+    return footballSchedule;
+  }, [displayName, sportName]);
   const iconName: IconName =
     (currentSport?.icon as IconName) ||
     (sportMeta?.icon as IconName) ||
@@ -292,18 +345,36 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* Integrated Tabs Navigation inside the Card at the Bottom */}
           <div
-            className="bg-white px-6 sm:px-8 border-t border-slate-100 dark:bg-slate-900 dark:border-slate-800"
+            className="relative bg-white px-4 sm:px-8 border-t border-slate-100 dark:bg-slate-900 dark:border-slate-800"
             role="tablist"
             aria-label={`${displayName} information`}
           >
-            <div className="flex gap-7 sm:gap-8 overflow-x-auto">
+            {/* Left Scroll Gradient Affordance */}
+            {canScrollLeft && (
+              <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pl-2 pr-6 dark:from-slate-900 dark:via-slate-900/95 pointer-events-none sm:pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={() => scrollTabs("left")}
+                  aria-label="Scroll tabs left"
+                  className="hidden sm:grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer pointer-events-auto transition-transform active:scale-95"
+                >
+                  <Icon name="chevron" size={13} className="rotate-180" />
+                </button>
+              </div>
+            )}
+
+            {/* Scrollable Tabs Track - Native scrollbar hidden */}
+            <div
+              ref={tabsContainerRef}
+              className="flex gap-6 sm:gap-8 overflow-x-auto scroll-smooth no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+            >
               {tabs.map((tab) => (
                 <button
                   key={tab}
                   role="tab"
                   aria-selected={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer pt-4 pb-3.5 ${
+                  className={`text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer pt-4 pb-3.5 shrink-0 ${
                     activeTab === tab
                       ? "border-b-[3px] border-[#7a1e2b] text-[#7a1e2b] dark:border-primary-400 dark:text-primary-400"
                       : "border-b-[3px] border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
@@ -314,6 +385,26 @@ export default function SportDetailPage({ params }: PageProps) {
                 </button>
               ))}
             </div>
+
+            {/* Right Scroll Gradient & Visual Indicator */}
+            {canScrollRight && (
+              <div className="absolute right-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pr-2 pl-8 dark:from-slate-900 dark:via-slate-900/95 pointer-events-none sm:pointer-events-auto">
+                <button
+                  type="button"
+                  onClick={() => scrollTabs("right")}
+                  aria-label="Scroll tabs right"
+                  className="hidden sm:grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer pointer-events-auto transition-transform active:scale-95"
+                >
+                  <Icon name="chevron" size={13} />
+                </button>
+
+                {/* Mobile scroll affordance indicator */}
+                <div className="sm:hidden flex items-center gap-1 text-[10px] font-bold text-primary-800 dark:text-primary-400 bg-primary-50/90 dark:bg-primary-950/90 px-2 py-0.5 rounded-full border border-primary-200/60 shadow-xs">
+                  <span>Scroll</span>
+                  <Icon name="chevron" size={10} />
+                </div>
+              </div>
+            )}
           </div>
         </section>
 
@@ -641,46 +732,121 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* PRACTICE TIMETABLE TAB */}
           {activeTab === "Practice Timetable" && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              <div className="mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
-                  Weekly sessions
-                </span>
-                <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  Practice timetable
-                </h2>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Times may change during tournaments and examination periods.
-                </p>
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-7 md:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              {/* Header */}
+              <div className="mb-6 flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-end dark:border-slate-800">
+                <div>
+                  <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
+                    Weekly sessions
+                  </span>
+                  <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
+                    Practice timetable
+                  </h2>
+                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Scheduled training sessions for varsity squads and active members.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-1.5 self-start sm:self-auto rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+                  </span>
+                  <span>{scheduleItems.length} active sessions</span>
+                </div>
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              {/* MOBILE VIEW (Sleek session cards for screens < 640px) */}
+              <div className="flex flex-col gap-3 sm:hidden">
+                {scheduleItems.map((session, index) => (
+                  <div
+                    key={`${session.day}-${index}`}
+                    className="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60"
+                  >
+                    {/* Day Pill */}
+                    <div className="flex flex-col items-center justify-center w-12 h-12 rounded-xl bg-primary-50 text-primary-800 dark:bg-primary-950/60 dark:text-primary-300 border border-primary-200/50 dark:border-primary-800/40 shrink-0 font-bold">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                        {session.day.slice(0, 3)}
+                      </span>
+                      <Icon name="calendar" size={13} className="mt-0.5 text-primary-600 dark:text-primary-400" />
+                    </div>
+
+                    {/* Details Column */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
+                          {session.day}
+                        </h3>
+                        <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                          Active
+                        </span>
+                      </div>
+
+                      <div className="mt-1.5 space-y-1 text-xs">
+                        <p className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+                          <Icon name="clock" size={13} className="text-primary-700 dark:text-primary-400 shrink-0" />
+                          <span>{session.time}</span>
+                        </p>
+                        <p className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 truncate">
+                          <Icon name="location" size={13} className="text-slate-400 shrink-0" />
+                          <span className="truncate">{session.location}</span>
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* TABLET & DESKTOP VIEW (Refined timetable table for screens >= 640px) */}
+              <div className="hidden sm:block overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <table className="w-full text-left text-xs">
                   <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
                     <tr>
                       <th className="px-5 py-3.5">Day</th>
                       <th className="px-5 py-3.5">Time</th>
                       <th className="px-5 py-3.5">Location</th>
+                      <th className="px-5 py-3.5 text-right">Status</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                    {footballSchedule.map((session) => (
+                    {scheduleItems.map((session, index) => (
                       <tr
-                        key={session.day}
-                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                        key={`${session.day}-${index}`}
+                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
                       >
-                        <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-slate-100">
-                          {session.day}
+                        <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
+                          <span className="grid h-6 w-6 place-items-center rounded-md bg-primary-50 text-primary-800 text-[11px] font-extrabold dark:bg-primary-950 dark:text-primary-300">
+                            {session.day.slice(0, 2)}
+                          </span>
+                          <span>{session.day}</span>
                         </td>
-                        <td className="px-5 py-3.5">{session.time}</td>
-                        <td className="px-5 py-3.5 flex items-center gap-1.5">
-                          <Icon name="location" size={15} />
-                          <span>{session.location}</span>
+                        <td className="px-5 py-3.5">
+                          <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+                            <Icon name="clock" size={13} className="text-primary-700 dark:text-primary-400 shrink-0" />
+                            <span>{session.time}</span>
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <span className="flex items-center gap-1.5">
+                            <Icon name="location" size={14} className="text-slate-400 shrink-0" />
+                            <span>{session.location}</span>
+                          </span>
+                        </td>
+                        <td className="px-5 py-3.5 text-right">
+                          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                            Active
+                          </span>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              {/* Informational Footer Notice */}
+              <div className="mt-4 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                <Icon name="shield" size={14} className="text-slate-400 shrink-0" />
+                <span>Training times and venue allocations may adjust during tournaments and examination periods.</span>
               </div>
             </div>
           )}
