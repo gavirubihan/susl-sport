@@ -38,6 +38,12 @@ export default function Icon({ name, size = 20, className = "" }: { name: IconNa
     ),
     check: <path d="m5 12 4 4L19 6" />,
     chevron: <path d="m9 18 6-6-6-6" />,
+    clock: (
+      <>
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 6v6l4 2" />
+      </>
+    ),
     cricket: (
       <>
         <path d="m7 3 3 1-4 15-3-1zM14 3v15M18 3v15M12 18h8M13 21h8" />
@@ -65,6 +71,19 @@ export default function Icon({ name, size = 20, className = "" }: { name: IconNa
     "eye-off": (
       <>
         <path d="m3 3 18 18M10.6 5.2A9.8 9.8 0 0 1 12 5c6.5 0 10 7 10 7a15.8 15.8 0 0 1-2.2 3.2M6.2 6.2C3.5 8 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 3.8-.8M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+      </>
+    ),
+    grid: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="3" width="7" height="7" rx="1.5" />
+        <rect x="14" y="14" width="7" height="7" rx="1.5" />
+        <rect x="3" y="14" width="7" height="7" rx="1.5" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />
       </>
     ),
     location: (
@@ -118,6 +137,14 @@ export default function Icon({ name, size = 20, className = "" }: { name: IconNa
       <>
         <circle cx="11" cy="11" r="7" />
         <path d="m20 20-4-4" />
+      </>
+    ),
+    share: (
+      <>
+        <circle cx="18" cy="5" r="3" />
+        <circle cx="6" cy="12" r="3" />
+        <circle cx="18" cy="19" r="3" />
+        <path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98" />
       </>
     ),
     shield: (

@@ -63,12 +63,12 @@ export default function Modal({
     <div
       aria-labelledby={ariaLabelledBy}
       aria-modal="true"
-      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200 ${className}`}
+      className={`fixed inset-0 z-50 flex items-center justify-center overflow-y-auto p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs transition-opacity duration-200 ${className}`}
       onMouseDown={handleBackdropClick}
       role="dialog"
     >
       <div
-        className={`relative w-full max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl bg-white p-5 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 ${sizeClasses[size]} ${contentClassName}`}
+        className={`relative w-full max-h-[calc(100vh-2rem)] overflow-y-auto rounded-2xl bg-white p-4 sm:p-6 shadow-2xl border border-slate-200 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 ${sizeClasses[size]} ${contentClassName}`}
       >
         {children}
       </div>
