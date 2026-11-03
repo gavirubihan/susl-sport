@@ -34,7 +34,7 @@ export const sports: SportItem[] = [
     slug: "athletics",
     members: "109 members",
     categoryTag: "OUTDOOR",
-    image: "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=800&q=80",
+    image: "https://images.unsplash.com/photo-1502904550040-7534597429ae?auto=format&fit=crop&w=1800&q=86",
     photoCredit: "Photo by Steven Lelham",
     icon: "athletics",
   },

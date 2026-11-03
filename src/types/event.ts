@@ -21,8 +21,30 @@ export type UpcomingEvent = {
 };
 
 export type FootballEvent = {
+  id?: string | number;
   date: string;
+  time?: string;
   title: string;
   location: string;
-  status: "Upcoming" | "Completed";
+  status: "Upcoming" | "Completed" | "Scheduled" | "Cancelled";
+  type?: string;
+  description?: string;
+  flyerImage?: string;
+  postImage?: string;
+  admissionFee?: string;
+};
+
+export type SportEvent = {
+  id: string | number;
+  title: string;
+  sport?: string;
+  type: string;
+  date: string;
+  time: string;
+  location: string;
+  status: "Upcoming" | "Completed" | "Scheduled" | "Cancelled";
+  description: string;
+  flyerImage: string;
+  admissionFee?: string;
+  isPosted?: boolean;
 };
