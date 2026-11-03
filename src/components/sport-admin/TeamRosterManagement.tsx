@@ -3,7 +3,6 @@
 import { useState, useEffect, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
 import Button from "../ui/Button";
-import Drawer from "../ui/Drawer";
 import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
@@ -648,8 +647,8 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </span>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs min-w-[560px]">
+          <div className="max-w-full overflow-x-auto">
+            <table className="w-full min-w-[560px] text-left text-xs">
               <thead className="border-b border-slate-100 bg-slate-50/30 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
                 <tr>
                   <th className="px-6 py-3.5">Name</th>
@@ -902,13 +901,14 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </div>
           )}
 
-          <footer className="mt-2 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <footer className="mt-2 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
             <Button
               variant="ghost"
               size="sm"
               onClick={() => setSaveHistoryModalOpen(false)}
               type="button"
               disabled={isSavingHistory}
+              className="w-full sm:w-auto"
             >
               Cancel
             </Button>
@@ -917,7 +917,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               size="sm"
               type="submit"
               disabled={!confirmedImmutable || isSavingHistory || members.length === 0}
-              className="gap-2 disabled:opacity-50"
+              className="w-full gap-2 disabled:opacity-50 sm:w-auto"
             >
               <Icon name="trophy" size={16} />
               <span>{isSavingHistory ? "Saving Snapshot..." : "Save Historical Snapshot"}</span>
@@ -1125,7 +1125,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </div>
           )}
 
-          <footer className="mt-6 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+          <footer className="mt-6 flex border-t border-slate-100 pt-4 dark:border-slate-800">
             <Button
               variant="ghost"
               size="sm"
@@ -1137,6 +1137,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 }
               }}
               type="button"
+              className="w-full sm:ml-auto sm:w-auto"
             >
               {selectedHistoricalTeam ? "Back to Seasons" : "Close"}
             </Button>
@@ -1171,7 +1172,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         </header>
 
         <div className="py-4">
-          <div className="flex items-center justify-between mb-3">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
               Select columns to include in PDF:
             </span>
@@ -1237,8 +1238,14 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             </span>
           </div>
 
-          <footer className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <Button variant="ghost" size="sm" onClick={() => setExportModalOpen(false)} type="button">
+          <footer className="mt-6 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:justify-end dark:border-slate-800">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setExportModalOpen(false)}
+              type="button"
+              className="w-full sm:w-auto"
+            >
               Cancel
             </Button>
             <Button
@@ -1246,7 +1253,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               size="sm"
               onClick={handleGeneratePDF}
               type="button"
-              className="gap-2"
+              className="w-full gap-2 sm:w-auto"
               disabled={Object.values(selectedColumns).filter(Boolean).length === 0}
             >
               <Icon name="download" size={16} />
@@ -1260,10 +1267,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       <Modal
         isOpen={Boolean(drawerMode)}
         onClose={closeDrawer}
-	size="md"
+        size="md"
         ariaLabelledBy="member-editor-title"
       >
-        <header className="flex items-center justify-between border-b border-slate-100 p-6 dark:border-slate-800">
+        <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               {editingMember ? "Roster member" : "New team member"}
@@ -1282,19 +1289,18 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </button>
         </header>
 
-        <form onSubmit={saveMember} className="flex flex-1 flex-col justify-between p-6">
+        <form onSubmit={saveMember} className="py-4">
           <div className="flex flex-col gap-5">
             {!editingMember && (
               <div className="flex items-start gap-2.5 rounded-xl border border-primary-200/80 bg-primary-50/50 p-3 text-xs text-primary-900 dark:border-primary-900 dark:bg-primary-950/40 dark:text-primary-300">
-                <Icon name="shield" size={17} className="shrink-0 mt-0.5" />
-                <p>
+                <Icon name="shield" size={17} className="mt-0.5 shrink-0" />
+                <p className="min-w-0 flex-1 break-words">
                   Adding a student here places them on the team roster ({members.length} of {maxTeamSize} filled).
                 </p>
               </div>
             )}
 
             <FloatingField
-              autoFocus
               id="rosterMemberName"
               label="Full Name"
               onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
@@ -1389,23 +1395,32 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             )}
           </div>
 
-          <footer className="mt-8 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+          <footer className="mt-8 flex flex-col-reverse gap-2 border-t border-slate-100 pt-4 sm:flex-row sm:items-center sm:justify-between dark:border-slate-800">
             {editingMember ? (
               <Button
                 variant="danger"
                 size="sm"
                 onClick={() => removeMember(editingMember.id)}
                 type="button"
+                className="w-full sm:w-auto"
               >
                 <Icon name="trash" size={15} /> Remove
               </Button>
-            ) : <div />}
+            ) : (
+              <div className="hidden sm:block" />
+            )}
 
-            <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={closeDrawer} type="button">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={closeDrawer}
+                type="button"
+                className="w-full sm:w-auto"
+              >
                 Cancel
               </Button>
-              <Button variant="primary" size="sm" type="submit">
+              <Button variant="primary" size="sm" type="submit" className="w-full sm:w-auto">
                 {editingMember ? "Save Changes" : "Add Member"}
               </Button>
             </div>
