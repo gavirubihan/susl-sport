@@ -53,7 +53,7 @@ export default function SuperAdminLayout({
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
-      <main className="flex-1 min-w-0 overflow-y-auto p-4 sm:p-6 lg:p-10">
+      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 lg:p-10">
         {/* Topbar */}
         <header className="mb-6 lg:mb-8 flex flex-col gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
           <div className="flex items-center justify-between gap-3">
