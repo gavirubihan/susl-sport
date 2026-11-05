@@ -4,6 +4,7 @@ import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
+import Dropdown from "@/components/ui/Dropdown";
 import EmptyState from "@/components/ui/EmptyState";
 import { sportsCatalog } from "@/data/sports";
 
@@ -115,17 +116,21 @@ export default function BrowseSportsPage() {
             <span className="text-slate-500 dark:text-slate-400">
               <strong className="font-bold text-slate-900 dark:text-slate-100">{filteredSports.length}</strong> sports available
             </span>
-            <label className="flex items-center gap-2">
-              <span className="text-slate-500 dark:text-slate-400">Sort:</span>
-              <select
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 outline-none cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                onChange={(event) => setSort(event.target.value)}
+            <div className="flex items-center gap-2">
+              <span aria-hidden="true" className="text-slate-500 dark:text-slate-400">
+                Sort:
+              </span>
+              <Dropdown
+                ariaLabel="Sort sports"
+                onChange={setSort}
+                options={[
+                  { value: "Name", label: "Name (A-Z)" },
+                  { value: "Popularity", label: "Most Popular" },
+                ]}
+                size="sm"
                 value={sort}
-              >
-                <option value="Name">Name (A-Z)</option>
-                <option value="Popularity">Most Popular</option>
-              </select>
-            </label>
+              />
+            </div>
           </div>
         </div>
 
