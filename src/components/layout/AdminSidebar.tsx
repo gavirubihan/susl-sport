@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import Brand from "./Brand";
 import Icon, { type IconName } from "../icons/Icon";
@@ -38,17 +38,43 @@ export default function AdminSidebar({
   mobileOpen = false,
   onCloseMobile,
 }: AdminSidebarProps) {
-  // Prevent background scrolling when mobile sidebar is open
+  const [shouldRenderMobile, setShouldRenderMobile] = useState(mobileOpen);
+  const [isClosingMobile, setIsClosingMobile] = useState(false);
+
+  // Smooth mobile drawer lifecycle
   useEffect(() => {
     if (mobileOpen) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
+      setShouldRenderMobile(true);
+      setIsClosingMobile(false);
+    } else if (shouldRenderMobile) {
+      setIsClosingMobile(true);
+      const timer = window.setTimeout(() => {
+        setShouldRenderMobile(false);
+        setIsClosingMobile(false);
+      }, 250);
+      return () => window.clearTimeout(timer);
     }
-    return () => {
-      document.body.style.overflow = "";
+  }, [mobileOpen, shouldRenderMobile]);
+
+  // Prevent background scrolling and handle Escape key when mobile sidebar is open
+  useEffect(() => {
+    if (!shouldRenderMobile) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !isClosingMobile) {
+        onCloseMobile?.();
+      }
     };
-  }, [mobileOpen]);
+    window.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [shouldRenderMobile, isClosingMobile, onCloseMobile]);
 
   const renderNavLinks = (isMobile = false) => (
     <nav aria-label={navAriaLabel} className="flex flex-col gap-1">
@@ -124,24 +150,32 @@ export default function AdminSidebar({
         )}
       </aside>
 
-      {/* Mobile Drawer (visible on mobile when mobileOpen is true) */}
-      {mobileOpen && (
+      {/* Mobile Drawer (visible on mobile when mobileOpen is true or animating out) */}
+      {shouldRenderMobile && (
         <div className="fixed inset-0 z-50 md:hidden" aria-modal="true" role="dialog">
           {/* Backdrop overlay */}
           <div
-            className="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
-            onClick={onCloseMobile}
+            className={`fixed inset-0 bg-slate-950/60 backdrop-blur-xs ${
+              isClosingMobile ? "animate-sidebar-backdrop-out" : "animate-sidebar-backdrop-in"
+            }`}
+            onClick={() => {
+              if (!isClosingMobile) onCloseMobile?.();
+            }}
             aria-hidden="true"
           />
 
           {/* Drawer container */}
-          <div className="fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white p-5 shadow-2xl transition-transform dark:border-slate-800 dark:bg-slate-900">
+          <div
+            className={`fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 ${
+              isClosingMobile ? "animate-sidebar-slide-out" : "animate-sidebar-slide-in"
+            }`}
+          >
             <div className="mb-6 flex items-center justify-between px-1">
               <Brand />
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
                 aria-label="Close navigation"
               >
                 <Icon name="x" size={18} />
@@ -174,4 +208,3 @@ export default function AdminSidebar({
 }
 
 export { AdminSidebar };
-

@@ -190,7 +190,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const [editingMember, setEditingMember] = useState<RosterMember | null>(null);
   const [draft, setDraft] = useState<RosterMember>(emptyMember);
   const [formError, setFormError] = useState("");
-  const [drawerMode, setDrawerMode] = useState<"add" | "edit" | null>(null);
+  const [memberModal, setMemberModal] = useState<"add" | "edit" | null>(null);
 
   const handleUpdateLimit = (e: FormEvent) => {
     e.preventDefault();
@@ -226,21 +226,21 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     setDraft(emptyMember);
     setEditingMember(null);
     setFormError("");
-    setDrawerMode("add");
+    setMemberModal("add");
   };
 
   const openEdit = (member: RosterMember) => {
     setEditingMember(member);
     setDraft({ ...member });
     setFormError("");
-    setDrawerMode("edit");
+    setMemberModal("edit");
   };
 
-  const closeDrawer = () => {
+  const closeMemberModal = () => {
     setEditingMember(null);
     setDraft(emptyMember);
     setFormError("");
-    setDrawerMode(null);
+    setMemberModal(null);
   };
 
   const saveMember = (event: FormEvent) => {
@@ -260,12 +260,12 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     } else {
       updateMembersAndPersist((current) => [...current, { ...draft, id: Date.now() }]);
     }
-    closeDrawer();
+    closeMemberModal();
   };
 
   const removeMember = (id: number) => {
     updateMembersAndPersist((current) => current.filter((member) => member.id !== id));
-    if (editingMember?.id === id) closeDrawer();
+    if (editingMember?.id === id) closeMemberModal();
   };
 
   // History Handlers
@@ -1263,10 +1263,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         </div>
       </Modal>
 
-      {/* Roster Member Drawer */}
+      {/* Roster Member Modal */}
       <Modal
-        isOpen={Boolean(drawerMode)}
-        onClose={closeDrawer}
+        isOpen={Boolean(memberModal)}
+        onClose={closeMemberModal}
         size="md"
         ariaLabelledBy="member-editor-title"
       >
@@ -1282,7 +1282,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           <button
             aria-label="Close member editor"
             className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            onClick={closeDrawer}
+            onClick={closeMemberModal}
             type="button"
           >
             <Icon name="x" size={18} />
@@ -1414,7 +1414,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={closeDrawer}
+                onClick={closeMemberModal}
                 type="button"
                 className="w-full sm:w-auto"
               >

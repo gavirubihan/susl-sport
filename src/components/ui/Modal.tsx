@@ -32,7 +32,7 @@ type ViewportBox = {
 };
 
 function readViewport(): ViewportBox {
-  const vv = window.visualViewport;
+  const vv = typeof window !== "undefined" ? window.visualViewport : null;
   if (vv) {
     return {
       width: vv.width,
@@ -42,9 +42,18 @@ function readViewport(): ViewportBox {
     };
   }
 
+  if (typeof window !== "undefined") {
+    return {
+      width: window.innerWidth,
+      height: window.innerHeight,
+      offsetLeft: 0,
+      offsetTop: 0,
+    };
+  }
+
   return {
-    width: window.innerWidth,
-    height: window.innerHeight,
+    width: 0,
+    height: 0,
     offsetLeft: 0,
     offsetTop: 0,
   };
@@ -60,6 +69,8 @@ export default function Modal({
   contentClassName = "",
 }: ModalProps) {
   const [mounted, setMounted] = useState(false);
+  const [shouldRender, setShouldRender] = useState(isOpen);
+  const [isClosing, setIsClosing] = useState(false);
   const [viewport, setViewport] = useState<ViewportBox>({
     width: 0,
     height: 0,
@@ -72,8 +83,24 @@ export default function Modal({
     setViewport(readViewport());
   }, []);
 
+  // Handle smooth enter and exit animation lifecycle
   useEffect(() => {
-    if (!isOpen) return;
+    if (isOpen) {
+      setShouldRender(true);
+      setIsClosing(false);
+    } else if (shouldRender) {
+      setIsClosing(true);
+      const timer = window.setTimeout(() => {
+        setShouldRender(false);
+        setIsClosing(false);
+      }, 190);
+      return () => window.clearTimeout(timer);
+    }
+  }, [isOpen, shouldRender]);
+
+  // Handle scroll lock, viewport tracking, and Escape key
+  useEffect(() => {
+    if (!shouldRender) return;
 
     const updateViewport = () => setViewport(readViewport());
     updateViewport();
@@ -84,7 +111,7 @@ export default function Modal({
     window.addEventListener("resize", updateViewport);
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape" && !isClosing) onClose();
     };
 
     const html = document.documentElement;
@@ -120,9 +147,9 @@ export default function Modal({
         main.style.overflow = previous.mainOverflow;
       }
     };
-  }, [isOpen, onClose]);
+  }, [shouldRender, isClosing, onClose]);
 
-  if (!mounted || !isOpen || viewport.width === 0) return null;
+  if (!mounted || !shouldRender || viewport.width === 0) return null;
 
   const panelWidth = Math.min(SIZE_MAX_WIDTH_PX[size], viewport.width - 32);
   const panelMaxHeight = Math.max(viewport.height - 32, 160);
@@ -146,7 +173,10 @@ export default function Modal({
       <button
         aria-label="Close dialog"
         type="button"
-        onClick={onClose}
+        onClick={() => {
+          if (!isClosing) onClose();
+        }}
+        className={isClosing ? "animate-modal-backdrop-out" : "animate-modal-backdrop-in"}
         style={{
           position: "absolute",
           inset: 0,
@@ -155,13 +185,15 @@ export default function Modal({
           margin: 0,
           cursor: "default",
           background: "rgba(15, 23, 42, 0.6)",
-          backdropFilter: "blur(2px)",
-          WebkitBackdropFilter: "blur(2px)",
+          backdropFilter: "blur(4px)",
+          WebkitBackdropFilter: "blur(4px)",
         }}
       />
 
       <div
-        className={`overscroll-contain rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-6 ${contentClassName}`}
+        className={`overscroll-contain rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100 sm:p-6 ${
+          isClosing ? "animate-modal-content-out" : "animate-modal-content-in"
+        } ${contentClassName}`}
         style={{
           position: "fixed",
           top: viewport.offsetTop + viewport.height / 2,

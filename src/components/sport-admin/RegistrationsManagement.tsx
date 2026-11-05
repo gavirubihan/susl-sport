@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Button from "../ui/Button";
-import Drawer from "../ui/Drawer";
+import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
 import type { SportRegistrationRecord } from "../../types/registration";
@@ -227,15 +227,16 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
         <span>This data is private and only visible to assigned administrators</span>
       </p>
 
-      {/* Private Student Drawer */}
-      <Drawer
+      {/* Private Student Record Modal */}
+      <Modal
         isOpen={Boolean(selectedRegistration)}
         onClose={() => setSelectedRegistration(null)}
         ariaLabelledBy="registration-detail-title"
+        size="md"
       >
         {selectedRegistration && (
-          <>
-            <header className="flex items-center justify-between border-b border-slate-100 p-6 dark:border-slate-800">
+          <div>
+            <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                   Private student record
@@ -254,16 +255,16 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
               </button>
             </header>
 
-            <div className="flex flex-col gap-6 p-6">
+            <div className="flex flex-col gap-5 pt-5">
               <div className="flex items-center gap-3">
-                <span className="grid h-12 w-12 place-items-center rounded-full bg-primary-100 text-sm font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary-100 text-sm font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
                   {selectedRegistration.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
                 </span>
                 <div>
                   <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                     {selectedRegistration.name}
                   </h3>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {selectedRegistration.indexNumber}
                   </p>
                 </div>
@@ -312,7 +313,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                 </label>
                 <select
                   id="changeStatusSelect"
-                  className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   onChange={(event) =>
                     updateStatus(
                       selectedRegistration.id,
@@ -329,14 +330,25 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                 </p>
               </div>
 
-              <div className="mt-4 flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                 <Icon name="shield" size={16} className="shrink-0" />
                 <p>Handle student contact information according to university privacy policy.</p>
               </div>
+
+              <footer className="mt-2 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedRegistration(null)}
+                  type="button"
+                >
+                  Done
+                </Button>
+              </footer>
             </div>
-          </>
+          </div>
         )}
-      </Drawer>
+      </Modal>
     </div>
   );
 }
