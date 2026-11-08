@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
+import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
@@ -301,24 +302,15 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
 
         <form onSubmit={saveSession} className="py-4">
           <div className="flex flex-col gap-4">
-            <div className="relative">
-              <label
-                htmlFor="sessionDay"
-                className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-              >
-                Day
-              </label>
-              <select
-                id="sessionDay"
-                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                onChange={(event) => setDraft((current) => ({ ...current, day: event.target.value }))}
-                value={draft.day}
-              >
-                {days.map((day) => (
-                  <option key={day}>{day}</option>
-                ))}
-              </select>
-            </div>
+            <Dropdown
+              fullWidth
+              id="sessionDay"
+              label="Day"
+              onChange={(value) => setDraft((current) => ({ ...current, day: value }))}
+              options={days.map((day) => ({ value: day, label: day }))}
+              size="lg"
+              value={draft.day}
+            />
 
             <div className="grid grid-cols-2 gap-4">
               <FloatingField

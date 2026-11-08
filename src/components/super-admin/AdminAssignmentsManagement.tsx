@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import Button from "../ui/Button";
+import Dropdown from "../ui/Dropdown";
 import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
 import Icon from "../icons/Icon";
@@ -26,7 +27,6 @@ export default function AdminAssignmentsManagement() {
   const [userQuery, setUserQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState<(typeof users)[number] | null>(null);
   const [selectedSports, setSelectedSports] = useState<string[]>([]);
-  const [sportsMenuOpen, setSportsMenuOpen] = useState(false);
   const [revokeTarget, setRevokeTarget] = useState<AdminAssignment | null>(null);
   const [revokeSport, setRevokeSport] = useState("");
 
@@ -39,7 +39,6 @@ export default function AdminAssignmentsManagement() {
     setUserQuery("");
     setSelectedUser(null);
     setSelectedSports([]);
-    setSportsMenuOpen(false);
   };
 
   const assignAdmin = (event: FormEvent) => {
@@ -258,43 +257,28 @@ export default function AdminAssignmentsManagement() {
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+              <span
+                className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                id="assignSportsLabel"
+              >
                 Assign Sport(s)
               </span>
-              <button
-                type="button"
-                className="flex h-11 items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-700 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                onClick={() => setSportsMenuOpen((open) => !open)}
-              >
-                <span>
-                  {selectedSports.length
-                    ? `${selectedSports.length} sport${selectedSports.length > 1 ? "s" : ""} selected`
-                    : "Select one or more sports"}
-                </span>
-                <Icon name="chevron" size={15} />
-              </button>
-
-              {sportsMenuOpen && (
-                <div className="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-800">
-                  {availableSports.map((sport) => (
-                    <label key={sport} className="flex items-center gap-2 text-xs cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={selectedSports.includes(sport)}
-                        onChange={(event) =>
-                          setSelectedSports((current) =>
-                            event.target.checked
-                              ? [...current, sport]
-                              : current.filter((item) => item !== sport),
-                          )
-                        }
-                        className="rounded border-slate-300 text-primary-700 focus:ring-primary-700"
-                      />
-                      <span>{sport}</span>
-                    </label>
-                  ))}
-                </div>
-              )}
+              <Dropdown
+                ariaLabelledBy="assignSportsLabel"
+                formatValue={(selected) =>
+                  `${selected.length} sport${selected.length > 1 ? "s" : ""} selected`
+                }
+                fullWidth
+                multiple
+                onValuesChange={setSelectedSports}
+                options={availableSports.map((sport) => ({
+                  value: sport,
+                  label: sport,
+                }))}
+                placeholder="Select one or more sports"
+                size="md"
+                values={selectedSports}
+              />
 
               {selectedSports.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -349,18 +333,22 @@ export default function AdminAssignmentsManagement() {
             </h2>
 
             {revokeTarget.sports.length > 1 && (
-              <label className="my-3 flex w-full flex-col text-left text-xs">
-                <span className="mb-1 font-semibold text-slate-500">Sport assignment</span>
-                <select
-                  className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs dark:border-slate-700 dark:bg-slate-800"
-                  onChange={(event) => setRevokeSport(event.target.value)}
+              <div className="my-3 flex w-full flex-col text-left text-xs">
+                <span className="mb-1 font-semibold text-slate-500" id="revokeSportLabel">
+                  Sport assignment
+                </span>
+                <Dropdown
+                  ariaLabelledBy="revokeSportLabel"
+                  fullWidth
+                  onChange={setRevokeSport}
+                  options={revokeTarget.sports.map((sport) => ({
+                    value: sport,
+                    label: sport,
+                  }))}
+                  size="md"
                   value={revokeSport}
-                >
-                  {revokeTarget.sports.map((sport) => (
-                    <option key={sport}>{sport}</option>
-                  ))}
-                </select>
-              </label>
+                />
+              </div>
             )}
 
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">

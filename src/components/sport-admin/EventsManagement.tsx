@@ -2,6 +2,7 @@
 
 import { useState, useRef, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
+import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
@@ -626,52 +627,42 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
             />
 
             <div className="grid grid-cols-2 gap-4">
-              <div className="relative">
-                <label
-                  htmlFor="eventType"
-                  className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-                >
-                  Type
-                </label>
-                <select
-                  id="eventType"
-                  className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      type: event.target.value as ManagedEvent["type"],
-                    }))
-                  }
-                  value={draft.type}
-                >
-                  <option>Match</option>
-                  <option>Announcement</option>
-                </select>
-              </div>
+              <Dropdown
+                fullWidth
+                id="eventType"
+                label="Type"
+                onChange={(value) =>
+                  setDraft((current) => ({
+                    ...current,
+                    type: value as ManagedEvent["type"],
+                  }))
+                }
+                options={[
+                  { value: "Match", label: "Match" },
+                  { value: "Announcement", label: "Announcement" },
+                ]}
+                size="lg"
+                value={draft.type}
+              />
 
-              <div className="relative">
-                <label
-                  htmlFor="eventStatus"
-                  className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-                >
-                  Status
-                </label>
-                <select
-                  id="eventStatus"
-                  className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  onChange={(event) =>
-                    setDraft((current) => ({
-                      ...current,
-                      status: event.target.value as ManagedEvent["status"],
-                    }))
-                  }
-                  value={draft.status}
-                >
-                  <option>Scheduled</option>
-                  <option>Cancelled</option>
-                  <option>Completed</option>
-                </select>
-              </div>
+              <Dropdown
+                fullWidth
+                id="eventStatus"
+                label="Status"
+                onChange={(value) =>
+                  setDraft((current) => ({
+                    ...current,
+                    status: value as ManagedEvent["status"],
+                  }))
+                }
+                options={[
+                  { value: "Scheduled", label: "Scheduled" },
+                  { value: "Cancelled", label: "Cancelled" },
+                  { value: "Completed", label: "Completed" },
+                ]}
+                size="lg"
+                value={draft.status}
+              />
             </div>
 
             <div className="grid grid-cols-2 gap-4">

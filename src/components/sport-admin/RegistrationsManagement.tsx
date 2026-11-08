@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import Button from "../ui/Button";
+<<<<<<< HEAD
+import Drawer from "../ui/Drawer";
+import Dropdown from "../ui/Dropdown";
+=======
 import Modal from "../ui/Modal";
+>>>>>>> origin/main
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
 import type { SportRegistrationRecord } from "../../types/registration";
@@ -78,18 +83,20 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
           />
         </label>
 
-        <label className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
           <span>Status</span>
-          <select
-            className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-            onChange={(event) => setStatusFilter(event.target.value)}
+          <Dropdown
+            ariaLabel="Filter by status"
+            onChange={setStatusFilter}
+            options={[
+              { value: "All", label: "All statuses" },
+              { value: "Active", label: "Active" },
+              { value: "Cancelled", label: "Cancelled" },
+            ]}
+            size="sm"
             value={statusFilter}
-          >
-            <option value="All">All statuses</option>
-            <option>Active</option>
-            <option>Cancelled</option>
-          </select>
-        </label>
+          />
+        </div>
       </div>
 
       {/* Registrations Table Card */}
@@ -165,23 +172,23 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                       })}
                     </td>
                     <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
-                      <select
-                        aria-label={`Change status for ${registration.name}`}
-                        className={`rounded-full px-2.5 py-1 text-[11px] font-bold border focus:outline-none ${registration.status === "Active"
-                            ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                            : "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-                          }`}
-                        onChange={(event) =>
+                      <Dropdown
+                        ariaLabel={`Change status for ${registration.name}`}
+                        onChange={(value) =>
                           updateStatus(
                             registration.id,
-                            event.target.value as SportRegistrationRecord["status"],
+                            value as SportRegistrationRecord["status"],
                           )
                         }
+                        options={[
+                          { value: "Active", label: "Active" },
+                          { value: "Cancelled", label: "Cancelled" },
+                        ]}
+                        size="xs"
+                        tone={registration.status === "Active" ? "success" : "danger"}
                         value={registration.status}
-                      >
-                        <option>Active</option>
-                        <option>Cancelled</option>
-                      </select>
+                        variant="pill"
+                      />
                     </td>
                     <td className="px-6 py-3.5 text-right">
                       <button
@@ -308,23 +315,32 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                 <label
                   htmlFor="changeStatusSelect"
                   className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                  id="changeStatusLabel"
                 >
                   Registration status
                 </label>
-                <select
+                <Dropdown
+                  ariaLabelledBy="changeStatusLabel"
+                  fullWidth
                   id="changeStatusSelect"
+<<<<<<< HEAD
+                  onChange={(value) =>
+=======
                   className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   onChange={(event) =>
+>>>>>>> origin/main
                     updateStatus(
                       selectedRegistration.id,
-                      event.target.value as SportRegistrationRecord["status"],
+                      value as SportRegistrationRecord["status"],
                     )
                   }
+                  options={[
+                    { value: "Active", label: "Active" },
+                    { value: "Cancelled", label: "Cancelled" },
+                  ]}
+                  size="md"
                   value={selectedRegistration.status}
-                >
-                  <option>Active</option>
-                  <option>Cancelled</option>
-                </select>
+                />
                 <p className="text-[11px] text-slate-400">
                   Changing this status updates the student's registration immediately.
                 </p>

@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Icon from "@/components/icons/Icon";
+//import Drawer from "@/components/ui/Drawer";
+import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
 import StatusPill from "@/components/ui/StatusPill";
 import EmptyState from "@/components/ui/EmptyState";
@@ -131,27 +133,25 @@ export default function AllRegistrationsManagement() {
             className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
           />
         </label>
-        <div className="flex gap-2">
-          <select
+        <div className="flex flex-wrap gap-2">
+          <Dropdown
+            ariaLabel="Filter by sport"
+            onChange={setSportFilter}
+            options={sports.map((sport) => ({ value: sport, label: sport }))}
+            size="md"
             value={sportFilter}
-            onChange={(e) => setSportFilter(e.target.value)}
-            aria-label="Filter by sport"
-            className="px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer transition-colors"
-          >
-            {sports.map((sport) => (
-              <option key={sport} value={sport}>{sport}</option>
-            ))}
-          </select>
-          <select
+          />
+          <Dropdown
+            ariaLabel="Filter by status"
+            onChange={setStatusFilter}
+            options={[
+              { value: "All Statuses", label: "All Statuses" },
+              { value: "Active", label: "Active" },
+              { value: "Cancelled", label: "Cancelled" },
+            ]}
+            size="md"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter by status"
-            className="px-3.5 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary cursor-pointer transition-colors"
-          >
-            <option>All Statuses</option>
-            <option>Active</option>
-            <option>Cancelled</option>
-          </select>
+          />
         </div>
       </div>
 
