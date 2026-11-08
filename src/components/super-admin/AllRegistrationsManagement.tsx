@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Icon from "@/components/icons/Icon";
-import Drawer from "@/components/ui/Drawer";
+//import Drawer from "@/components/ui/Drawer";
 import Dropdown from "@/components/ui/Dropdown";
+import Modal from "@/components/ui/Modal";
 import StatusPill from "@/components/ui/StatusPill";
 import EmptyState from "@/components/ui/EmptyState";
 import Button from "@/components/ui/Button";
@@ -255,16 +256,16 @@ export default function AllRegistrationsManagement() {
         )}
       </section>
 
-      {/* Details Drawer */}
-      <Drawer
+      {/* Details Modal */}
+      <Modal
         isOpen={Boolean(selectedRegistration)}
         onClose={() => setSelectedRegistration(null)}
         ariaLabelledBy="system-registration-detail-title"
-        width="max-w-md"
+        size="md"
       >
         {selectedRegistration && (
-          <div className="flex flex-col h-full">
-            <header className="flex items-center justify-between p-6 border-b border-slate-200 dark:border-slate-800">
+          <div>
+            <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-primary dark:text-primary-light">
                   System registration
@@ -277,53 +278,53 @@ export default function AllRegistrationsManagement() {
                 type="button"
                 aria-label="Close registration details"
                 onClick={() => setSelectedRegistration(null)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 <Icon name="x" size={19} />
               </button>
             </header>
 
-            <div className="p-6 space-y-6 flex-1 overflow-y-auto">
+            <div className="pt-5 space-y-5">
               <div className="flex items-center gap-4 p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary text-white text-lg font-bold">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary text-white text-base font-bold">
                   {selectedRegistration.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
                 </span>
                 <div>
-                  <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     {selectedRegistration.name}
                   </h3>
-                  <p className="text-sm font-mono text-slate-500 dark:text-slate-400">
+                  <p className="text-xs font-mono text-slate-500 dark:text-slate-400">
                     {selectedRegistration.indexNumber}
                   </p>
                 </div>
               </div>
 
-              <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                <div className="py-3 flex justify-between items-center text-sm">
+              <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/70 bg-slate-50/50 px-4 py-1 text-xs dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="py-2.5 flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Sport</span>
                   <span className="font-semibold text-slate-900 dark:text-white">{selectedRegistration.sport}</span>
                 </div>
-                <div className="py-3 flex justify-between items-center text-sm">
+                <div className="py-2.5 flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">University email</span>
                   <a
                     href={`mailto:${selectedRegistration.email}`}
                     className="flex items-center gap-1.5 text-primary hover:underline font-medium"
                   >
-                    <Icon name="mail" size={16} />
+                    <Icon name="mail" size={14} />
                     <span>{selectedRegistration.email}</span>
                   </a>
                 </div>
-                <div className="py-3 flex justify-between items-center text-sm">
+                <div className="py-2.5 flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Mobile</span>
                   <a
                     href={`tel:${selectedRegistration.mobile.replaceAll(" ", "")}`}
                     className="flex items-center gap-1.5 text-primary hover:underline font-medium"
                   >
-                    <Icon name="phone" size={16} />
+                    <Icon name="phone" size={14} />
                     <span>{selectedRegistration.mobile}</span>
                   </a>
                 </div>
-                <div className="py-3 flex justify-between items-center text-sm">
+                <div className="py-2.5 flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Registered date</span>
                   <span className="font-semibold text-slate-900 dark:text-white">
                     {new Date(`${selectedRegistration.registeredDate}T00:00:00`).toLocaleDateString("en-GB", {
@@ -333,7 +334,7 @@ export default function AllRegistrationsManagement() {
                     })}
                   </span>
                 </div>
-                <div className="py-3 flex justify-between items-center text-sm">
+                <div className="py-2.5 flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400">Status</span>
                   <StatusPill tone={selectedRegistration.status === "Active" ? "success" : "danger"}>
                     {selectedRegistration.status}
@@ -341,14 +342,25 @@ export default function AllRegistrationsManagement() {
                 </div>
               </div>
 
-              <div className="flex items-start gap-3 p-3.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-xs">
-                <Icon name="shield" size={17} className="shrink-0 mt-0.5" />
+              <div className="flex items-start gap-2.5 p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/50 text-amber-800 dark:text-amber-300 text-xs">
+                <Icon name="shield" size={16} className="shrink-0 mt-0.5" />
                 <p>This system-wide student data is restricted to authorized Super Administrators.</p>
               </div>
+
+              <footer className="mt-2 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setSelectedRegistration(null)}
+                  type="button"
+                >
+                  Done
+                </Button>
+              </footer>
             </div>
           </div>
         )}
-      </Drawer>
+      </Modal>
     </div>
   );
 }
