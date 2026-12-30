@@ -1,0 +1,25 @@
+match /sports/{sportId} {
+  allow read: if resource.data.status == 'active' || isAdminOf(sportId);
+  allow create: if isSuperAdmin()
+    && request.resource.data.slug == sportId
+    && request.resource.data.createdBy == request.auth.uid
+    && request.resource.data.status in ['active', 'inactive'];
+  allow update: if (
+      isSuperAdmin()
+      && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['slug', 'createdBy', 'createdAt'])
+      && request.resource.data.status in ['active', 'inactive']
+    )
+    || (
+      isSportAdmin(sportId)
+      && changedOnly([
+        'description',
+        'coachName',
+        'contactEmail',
+        'contactPhone',
+        'coverImageUrl',
+        'coverImagePublicId',
+        'updatedAt'
+      ])
+    );
+  allow delete: if false; // use DELETE /api/sports/[sportId]
+}
