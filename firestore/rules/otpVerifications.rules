@@ -1,0 +1,3 @@
+match /otpVerifications/{indexNo} {
+  allow read, write: if false;
+}
