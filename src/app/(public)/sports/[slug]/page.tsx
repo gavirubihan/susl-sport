@@ -4,6 +4,7 @@ import { use, useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
+import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
 import StatusPill from "@/components/ui/StatusPill";
 import SportEventsSection from "@/components/sports/SportEventsSection";
@@ -579,25 +580,26 @@ export default function SportDetailPage({ params }: PageProps) {
                   </div>
 
                   {historicalTeams.length > 0 && (
-                    <div className="flex items-center gap-2 self-start sm:self-end">
-                      <label
-                        htmlFor="historySeasonSelect"
+                    <div className="flex flex-wrap items-center gap-2 self-start sm:self-end">
+                      <span
                         className="text-xs font-semibold text-slate-600 dark:text-slate-300"
+                        id="historySeasonLabel"
                       >
                         Season:
-                      </label>
-                      <select
+                      </span>
+                      <Dropdown
+                        ariaLabelledBy="historySeasonLabel"
+                        className="w-full sm:w-auto sm:min-w-[210px]"
+                        containerClassName="w-full sm:w-auto"
                         id="historySeasonSelect"
+                        onChange={setSelectedSeason}
+                        options={historicalTeams.map((ht) => ({
+                          value: ht.year,
+                          label: `Season ${ht.year} (${ht.memberCount} Players)`,
+                        }))}
+                        size="sm"
                         value={selectedSeason}
-                        onChange={(e) => setSelectedSeason(e.target.value)}
-                        className="h-10 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
-                      >
-                        {historicalTeams.map((ht) => (
-                          <option key={ht.id} value={ht.year}>
-                            Season {ht.year} ({ht.memberCount} Players)
-                          </option>
-                        ))}
-                      </select>
+                      />
                     </div>
                   )}
                 </div>

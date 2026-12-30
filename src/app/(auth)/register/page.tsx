@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import FloatingField from "@/components/ui/FloatingField";
+import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/icons/Icon";
 
@@ -112,26 +113,22 @@ export default function RegisterPage() {
           />
         </div>
 
-        <div className="relative">
-          <label
-            htmlFor="gender"
-            className="pointer-events-none absolute -top-2 left-2.5 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-          >
-            Gender
-          </label>
-          <select
-            id="gender"
-            className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-[13px] text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 cursor-pointer"
-            onChange={(event) => update("gender", event.target.value)}
-            required
-            value={form.gender}
-          >
-            <option value="">Select gender</option>
-            <option value="Male">Male</option>
-            <option value="Female">Female</option>
-            <option value="Other">Other</option>
-          </select>
-        </div>
+        <Dropdown
+          error={submitted && !form.gender ? "Please select your gender" : ""}
+          fullWidth
+          id="gender"
+          label="Gender"
+          onChange={(value) => update("gender", value)}
+          options={[
+            { value: "Male", label: "Male" },
+            { value: "Female", label: "Female" },
+            { value: "Other", label: "Other" },
+          ]}
+          placeholder="Select gender"
+          required
+          size="lg"
+          value={form.gender}
+        />
 
         <FloatingField
           autoComplete="email"

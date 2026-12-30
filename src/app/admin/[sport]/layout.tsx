@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { usePathname, useParams, useRouter } from "next/navigation";
 import AdminSidebar, { type AdminNavItem } from "@/components/layout/AdminSidebar";
+import Dropdown from "@/components/ui/Dropdown";
 import StudentAvatar from "@/components/ui/StudentAvatar";
 import Icon from "@/components/icons/Icon";
 
@@ -38,26 +39,29 @@ export default function SportAdminLayout({
     return "Dashboard";
   };
 
+  const managingSports = ["Football", "Badminton", "Basketball", "Cricket"];
+  if (!managingSports.includes(displayName)) managingSports.unshift(displayName);
+
   const switcherSlot = (
-    <label className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
+    <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
       <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
         Managing sport
       </span>
-      <select
-        aria-label="Managing sport"
-        className="bg-transparent text-xs font-bold text-slate-900 outline-none cursor-pointer dark:text-slate-100"
-        value={displayName}
-        onChange={(event) => {
-          const target = event.target.value.toLowerCase();
-          router.push(`/admin/${target}`);
+      <Dropdown
+        ariaLabel="Managing sport"
+        fullWidth
+        onChange={(value) => {
+          router.push(`/admin/${value.toLowerCase()}`);
         }}
-      >
-        <option value="Football">Football</option>
-        <option value="Badminton">Badminton</option>
-        <option value="Basketball">Basketball</option>
-        <option value="Cricket">Cricket</option>
-      </select>
-    </label>
+        options={managingSports.map((sportName) => ({
+          value: sportName,
+          label: sportName,
+        }))}
+        size="xs"
+        value={displayName}
+        variant="ghost"
+      />
+    </div>
   );
 
   return (

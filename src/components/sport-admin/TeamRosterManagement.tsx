@@ -2,6 +2,7 @@
 
 import { useState, useEffect, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
+import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
@@ -1329,57 +1330,35 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             />
 
 
-            <div className="relative">
-              <label
-                htmlFor="rosterFaculty"
-                className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-              >
-                Faculty
-              </label>
-              <select
-                id="rosterFaculty"
-                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    faculty: event.target.value,
-                  }))
-                }
-                value={draft.faculty}
-              >
-                {FACULTIES.map((faculty) => (
-                  <option key={faculty} value={faculty}>
-                    {faculty}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Dropdown
+              fullWidth
+              id="rosterFaculty"
+              label="Faculty"
+              onChange={(value) =>
+                setDraft((current) => ({
+                  ...current,
+                  faculty: value,
+                }))
+              }
+              options={FACULTIES.map((faculty) => ({ value: faculty, label: faculty }))}
+              size="lg"
+              value={draft.faculty}
+            />
 
-            <div className="relative">
-              <label
-                htmlFor="rosterBatch"
-                className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-              >
-                Batch
-              </label>
-              <select
-                id="rosterBatch"
-                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                onChange={(event) =>
-                  setDraft((current) => ({
-                    ...current,
-                    batch: event.target.value,
-                  }))
-                }
-                value={draft.batch}
-              >
-                {BATCHES.map((batch) => (
-                  <option key={batch} value={batch}>
-                    {batch}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <Dropdown
+              fullWidth
+              id="rosterBatch"
+              label="Batch"
+              onChange={(value) =>
+                setDraft((current) => ({
+                  ...current,
+                  batch: value,
+                }))
+              }
+              options={BATCHES.map((batch) => ({ value: batch, label: batch }))}
+              size="lg"
+              value={draft.batch}
+            />
 
             <FloatingField
               id="rosterContactNumber"
