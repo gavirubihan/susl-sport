@@ -1,0 +1,98 @@
+# Group 09 Backend Ownership Map
+# Matches Backend_Implementation_Plan.md (§3 & §4)
+
+# M1 — Platform, security framework, DevOps (gavirubihan)
+/src/lib/api/                               @gavirubihan
+/src/lib/server/firebaseAdmin.ts            @gavirubihan
+/src/lib/server/auth.ts                     @gavirubihan
+/src/lib/contracts/uploads.ts               @gavirubihan
+/src/lib/services/cloudinary.ts             @gavirubihan
+/src/app/api/upload-signature/              @gavirubihan
+/firestore/rules/_helpers.rules             @gavirubihan
+/firestore/rules/rateLimits.rules           @gavirubihan
+/firestore/tests/_setup.ts                  @gavirubihan
+/firestore/tests/rateLimits.test.ts         @gavirubihan
+/scripts/                                   @gavirubihan
+/.github/                                   @gavirubihan
+/tests/                                     @gavirubihan
+/firebase.json                              @gavirubihan
+/.firebaserc                                @gavirubihan
+/vitest.config.ts                           @gavirubihan
+/vitest.rules.config.ts                     @gavirubihan
+/.env.example                               @gavirubihan
+
+# M2 — Identity & authentication (Madhu20021111)
+/src/app/api/auth/                          @Madhu20021111
+/src/lib/server/otp.ts                      @Madhu20021111
+/src/lib/server/email.ts                    @Madhu20021111
+/src/lib/server/claims.ts                   @Madhu20021111
+/src/lib/services/auth.ts                   @Madhu20021111
+/src/lib/services/studentProfile.ts         @Madhu20021111
+/src/lib/contracts/auth.ts                  @Madhu20021111
+/firestore/rules/students.rules             @Madhu20021111
+/firestore/rules/superAdmins.rules          @Madhu20021111
+/firestore/rules/otpVerifications.rules     @Madhu20021111
+/firestore/indexes/auth.json                @Madhu20021111
+/firestore/tests/students.test.ts           @Madhu20021111
+/firestore/tests/superAdmins.test.ts        @Madhu20021111
+/firestore/tests/otpVerifications.test.ts   @Madhu20021111
+/scripts/seed/superAdmin.ts                 @Madhu20021111
+
+# M3 — Sports catalog (JaniduViduranga)
+/src/app/api/sports/                        @JaniduViduranga
+/src/lib/server/sports.ts                   @JaniduViduranga
+/src/lib/services/sportsAdmin.ts            @JaniduViduranga
+/src/lib/contracts/sports.ts                @JaniduViduranga
+/firestore/rules/sports.rules               @JaniduViduranga
+/firestore/indexes/sports.json              @JaniduViduranga
+/firestore/tests/sports.test.ts             @JaniduViduranga
+/scripts/seed/sports.ts                     @JaniduViduranga
+
+# M4 — Registrations (MokshaSBG)
+/src/app/api/registrations/                 @MokshaSBG
+/src/lib/server/registrations.ts            @MokshaSBG
+/src/lib/services/registrations.ts          @MokshaSBG
+/src/lib/contracts/registrations.ts         @MokshaSBG
+/firestore/rules/registrations.rules        @MokshaSBG
+/firestore/indexes/registrations.json       @MokshaSBG
+/firestore/tests/registrations.test.ts      @MokshaSBG
+/scripts/seed/registrations.ts              @MokshaSBG
+
+# M5 — Roster & season history (SahanLochana)
+/src/app/api/team-history/                  @SahanLochana
+/src/lib/server/teamHistory.ts              @SahanLochana
+/src/lib/services/roster.ts                 @SahanLochana
+/src/lib/services/history.ts                @SahanLochana
+/src/lib/contracts/roster.ts                @SahanLochana
+/firestore/rules/team.rules                 @SahanLochana
+/firestore/rules/teamPrivate.rules          @SahanLochana
+/firestore/rules/teamHistory.rules          @SahanLochana
+/firestore/indexes/roster.json              @SahanLochana
+/firestore/tests/team.test.ts               @SahanLochana
+/firestore/tests/teamPrivate.test.ts        @SahanLochana
+/firestore/tests/teamHistory.test.ts        @SahanLochana
+/scripts/seed/roster.ts                     @SahanLochana
+
+# M6 — Assignments, timetable, events, activity (SKdevindi)
+/src/app/api/events/                        @SKdevindi
+/src/app/api/admin-assignments/             @SKdevindi
+/src/lib/server/assignments.ts              @SKdevindi
+/src/lib/server/events.ts                   @SKdevindi
+/src/lib/server/activity.ts                 @SKdevindi
+/src/lib/services/assignments.ts            @SKdevindi
+/src/lib/services/timetable.ts              @SKdevindi
+/src/lib/services/events.ts                 @SKdevindi
+/src/lib/services/activity.ts               @SKdevindi
+/src/lib/contracts/assignments.ts           @SKdevindi
+/src/lib/contracts/events.ts                @SKdevindi
+/firestore/rules/adminAssignments.rules     @SKdevindi
+/firestore/rules/practiceSessions.rules     @SKdevindi
+/firestore/rules/events.rules               @SKdevindi
+/firestore/rules/activityLog.rules          @SKdevindi
+/firestore/indexes/events.json              @SKdevindi
+/firestore/indexes/adminAssignments.json    @SKdevindi
+/firestore/tests/adminAssignments.test.ts   @SKdevindi
+/firestore/tests/practiceSessions.test.ts   @SKdevindi
+/firestore/tests/events.test.ts             @SKdevindi
+/firestore/tests/activityLog.test.ts        @SKdevindi
+/scripts/seed/events.ts                     @SKdevindi

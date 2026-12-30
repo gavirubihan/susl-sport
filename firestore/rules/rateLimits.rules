@@ -1,0 +1,3 @@
+match /rateLimits/{key} {
+  allow read, write: if false;
+}
