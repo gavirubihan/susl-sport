@@ -12,4 +12,6 @@ logs/
 .claude-replay.*
 .tmp-*
 .next
+Member_Setup_Notes.md
+Backend_Implementation_Plan.md
 
