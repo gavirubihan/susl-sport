@@ -1,0 +1,40 @@
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function role() {
+      return signedIn() && 'role' in request.auth.token ? request.auth.token.role : null;
+    }
+
+    function isStudent() {
+      return role() == 'student';
+    }
+
+    function myIndexNo() {
+      return signedIn() && 'indexNo' in request.auth.token ? request.auth.token.indexNo : null;
+    }
+
+    function isSuperAdmin() {
+      return role() == 'superAdmin'
+        && exists(/databases/$(database)/documents/superAdmins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/superAdmins/$(request.auth.uid)).data.status == 'active';
+    }
+
+    // The claim says who the user is; the assignment document is the live source of truth,
+    // so a revoked admin loses write access immediately, not when the token refreshes.
+    function isSportAdmin(sportId) {
+      return isStudent()
+        && 'sportIds' in request.auth.token
+        && sportId in request.auth.token.sportIds
+        && myIndexNo() != null
+        && exists(/databases/$(database)/documents/adminAssignments/$(myIndexNo() + '_' + sportId))
+        && get(/databases/$(database)/documents/adminAssignments/$(myIndexNo() + '_' + sportId)).data.status == 'active';
+    }
+
+    function isAdminOf(sportId) {
+      return isSuperAdmin() || isSportAdmin(sportId);
+    }
+
+    function changedOnly(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
