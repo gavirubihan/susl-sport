@@ -1,0 +1,8 @@
+match /registrations/{regId} {
+  allow read: if signedIn()
+    && (resource.data.studentUid == request.auth.uid || isAdminOf(resource.data.sportId));
+  allow create, delete: if false; // created by POST /api/registrations
+  allow update: if isAdminOf(resource.data.sportId)
+    && changedOnly(['status', 'cancelledAt'])
+    && request.resource.data.status in ['active', 'waitlisted', 'cancelled'];
+}
