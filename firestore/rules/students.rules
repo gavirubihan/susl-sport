@@ -1,0 +1,27 @@
+match /students/{indexNo} {
+  allow read: if (isStudent() && myIndexNo() == indexNo) || isSuperAdmin();
+  allow create, delete: if false; // created by POST /api/auth/register
+  allow update: if (
+      isStudent()
+      && myIndexNo() == indexNo
+      && changedOnly([
+        'fullName',
+        'otherEmail',
+        'phone',
+        'dob',
+        'gender',
+        'faculty',
+        'department',
+        'academicYear',
+        'enrollmentYear',
+        'photoURL',
+        'emergencyContact',
+        'updatedAt'
+      ])
+    )
+    || (
+      isSuperAdmin()
+      && changedOnly(['status', 'updatedAt'])
+      && request.resource.data.status in ['pending_verification', 'active', 'suspended']
+    );
+}
