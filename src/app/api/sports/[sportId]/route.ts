@@ -1,94 +1,69 @@
-import { NextResponse } from "next/server";
-import { sportsCatalog } from "@/data/sports";
-import fs from "fs";
-import path from "path";
+import { NextRequest, NextResponse } from "next/server";
+import { ZodError } from "zod";
+import { route, parseBody } from "@/lib/api/handler";
+import { ApiError, Errors } from "@/lib/api/errors";
+import { requireSuperAdmin } from "@/lib/server/auth";
+import { deleteSportRequestSchema, sportSlugSchema } from "@/lib/contracts/sports";
+import { deleteSportCascade, getPublicSportBundle } from "@/lib/server/sports";
 
-export const dynamic = "force-dynamic";
+export const GET = route<{ sportId: string }>(
+  async (_req, params) => {
+    const sportId = sportSlugSchema.parse(params.sportId);
+    return getPublicSportBundle(sportId);
+  },
+  { cache: "public, s-maxage=300, stale-while-revalidate=600" }
+);
 
-const DATA_FILE_PATH = path.join(process.cwd(), "src", "data", "sportDetailsStore.json");
-
-type RouteParams = {
-  params: Promise<{ sportId: string }>;
-};
-
-function getPersistedStore(): Record<string, Record<string, unknown>> {
+/**
+ * Super Admin resumable delete cascade.
+ * Returns HTTP 200 `{ ok: true, data: { deleted: true, counts } }` when complete,
+ * or HTTP 202 `{ ok: true, data: { deleted: false, remaining, counts } }` when the
+ * 8 s budget is reached so the client can call again idempotently (§6.4).
+ */
+export async function DELETE(
+  req: NextRequest,
+  ctx: { params: Promise<{ sportId: string }> }
+) {
   try {
-    if (fs.existsSync(DATA_FILE_PATH)) {
-      const content = fs.readFileSync(DATA_FILE_PATH, "utf-8");
-      return JSON.parse(content) || {};
+    const actor = await requireSuperAdmin(req);
+    const { sportId: rawSportId } = await ctx.params;
+    const sportId = sportSlugSchema.parse(rawSportId);
+    const body = await parseBody(req, deleteSportRequestSchema);
+
+    const result = await deleteSportCascade(sportId, body.confirmName, actor);
+    return NextResponse.json(
+      { ok: true, data: result },
+      { status: result.deleted ? 200 : 202 }
+    );
+  } catch (e) {
+    const err =
+      e instanceof ZodError
+        ? Errors.validation(
+            Object.fromEntries(e.issues.map((i) => [i.path.join(".") || "body", i.message]))
+          )
+        : e instanceof ApiError
+          ? e
+          : null;
+
+    if (!err) {
+      console.error(e);
+      return NextResponse.json(
+        { ok: false, error: { code: "INTERNAL", message: "Something went wrong" } },
+        { status: 500 }
+      );
     }
-  } catch (err) {
-    console.warn("Failed to read sportDetailsStore.json:", err);
+
+    return NextResponse.json(
+      {
+        ok: false,
+        error: {
+          code: err.code,
+          message: err.message,
+          ...(err.fields ? { fields: err.fields } : {}),
+          ...(err.extra ?? {}),
+        },
+      },
+      { status: err.status }
+    );
   }
-  return {};
-}
-
-function savePersistedStore(store: Record<string, Record<string, unknown>>) {
-  try {
-    const dir = path.dirname(DATA_FILE_PATH);
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    fs.writeFileSync(DATA_FILE_PATH, JSON.stringify(store, null, 2), "utf-8");
-  } catch (err) {
-    console.error("Failed to write sportDetailsStore.json:", err);
-  }
-}
-
-export async function GET(request: Request, { params }: RouteParams) {
-  const { sportId } = await params;
-  const normalized = sportId.toLowerCase();
-  const baseSport = sportsCatalog.find(
-    (s) => s.name.toLowerCase() === normalized || s.name.toLowerCase().replace(/\s+/g, "-") === normalized
-  );
-
-  const store = getPersistedStore();
-  const persisted = store[normalized];
-
-  if (!baseSport && !persisted) {
-    return NextResponse.json({ success: false, message: "Sport not found" }, { status: 404 });
-  }
-
-  const merged = {
-    ...(baseSport || {}),
-    ...(persisted || {}),
-  };
-
-  return NextResponse.json({ success: true, data: merged });
-}
-
-export async function PUT(request: Request, { params }: RouteParams) {
-  const { sportId } = await params;
-  const normalized = sportId.toLowerCase();
-  const body = await request.json();
-
-  const store = getPersistedStore();
-  const existing = store[normalized] || {};
-  const updated = {
-    ...existing,
-    ...body,
-    updatedAt: new Date().toISOString(),
-  };
-
-  store[normalized] = updated;
-  savePersistedStore(store);
-
-  return NextResponse.json({
-    success: true,
-    message: `Sport ${sportId} updated successfully`,
-    data: updated,
-  });
-}
-
-export async function DELETE(request: Request, { params }: RouteParams) {
-  const { sportId } = await params;
-  const normalized = sportId.toLowerCase();
-  const store = getPersistedStore();
-  delete store[normalized];
-  savePersistedStore(store);
-
-  return NextResponse.json({
-    success: true,
-    message: `Sport ${sportId} deleted successfully`,
-  });
 }
