@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import FloatingField from "../ui/FloatingField";
 import Button from "../ui/Button";
@@ -12,9 +12,7 @@ import type { ManagedSportRecord } from "../../types/sport";
 
 export default function ManageAllSports() {
   const router = useRouter();
-  const categories = ["All", "Team Sports", "Individual", "Indoor", "Outdoor"];
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("All");
   const [sports, setSports] = useState<ManagedSportRecord[]>([
     {
       id: 1,
@@ -106,7 +104,7 @@ export default function ManageAllSports() {
     id: 0,
     name: "",
     slug: "",
-    category: "Team Sports",
+    category: "General",
     description: "",
     icon: "trophy",
     status: "Active",
@@ -124,14 +122,33 @@ export default function ManageAllSports() {
   const [deleteTarget, setDeleteTarget] = useState<ManagedSportRecord | null>(null);
   const coverInput = useRef<HTMLInputElement | null>(null);
 
+  useEffect(() => {
+    const syncTeamCounts = () => {
+      setSports((current) =>
+        current.map((sport) => {
+          const savedCount = localStorage.getItem(`team_capacity_${sport.slug}`);
+          if (savedCount) {
+            const parsed = parseInt(savedCount, 10);
+            if (!isNaN(parsed) && parsed > 0) {
+              return { ...sport, members: parsed };
+            }
+          }
+          return sport;
+        })
+      );
+    };
+
+    syncTeamCounts();
+    window.addEventListener("storage", syncTeamCounts);
+    window.addEventListener("sports_capacity_updated", syncTeamCounts);
+    return () => {
+      window.removeEventListener("storage", syncTeamCounts);
+      window.removeEventListener("sports_capacity_updated", syncTeamCounts);
+    };
+  }, []);
+
   const filteredSports = sports.filter((sport) => {
-    const matchesQuery = !query.trim() || sport.name.toLowerCase().includes(query.trim().toLowerCase());
-    const matchesCategory =
-      category === "All" ||
-      sport.category === category ||
-      (category === "Outdoor" && ["Football", "Athletics", "Cricket"].includes(sport.name)) ||
-      (category === "Indoor" && ["Basketball", "Badminton", "Swimming"].includes(sport.name));
-    return matchesQuery && matchesCategory;
+    return !query.trim() || sport.name.toLowerCase().includes(query.trim().toLowerCase());
   });
 
   const closeCreateModal = () => {
@@ -170,8 +187,8 @@ export default function ManageAllSports() {
         </Button>
       </div>
 
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      {/* Search Bar */}
+      <div className="flex items-center">
         <label className="relative flex flex-1 items-center max-w-sm">
           <span className="pointer-events-none absolute left-3.5 text-slate-400">
             <Icon name="search" size={17} />
@@ -184,23 +201,6 @@ export default function ManageAllSports() {
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
-
-        <div className="flex flex-wrap gap-1.5" aria-label="Filter by category">
-          {categories.map((item) => (
-            <button
-              key={item}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors cursor-pointer ${
-                category === item
-                  ? "bg-primary-700 text-white dark:bg-primary-600"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-              }`}
-              onClick={() => setCategory(item)}
-              type="button"
-            >
-              {item}
-            </button>
-          ))}
-        </div>
       </div>
 
       {/* Sports Grid */}
@@ -221,10 +221,7 @@ export default function ManageAllSports() {
               </div>
 
               <div className="flex flex-1 flex-col p-5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  {sport.category}
-                </span>
-                <h3 className="mt-1 text-base font-bold text-slate-900 dark:text-slate-100">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                   {sport.name}
                 </h3>
                 <p className="mt-1 flex-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
@@ -284,17 +281,16 @@ export default function ManageAllSports() {
         <EmptyState
           icon="search"
           title="No matching sports"
-          description="Try another search or category filter."
+          description="Try another search term."
           action={
             <Button
               variant="ghost"
               size="sm"
               onClick={() => {
                 setQuery("");
-                setCategory("All");
               }}
             >
-              Clear filters
+              Clear search
             </Button>
           }
         />
@@ -348,27 +344,6 @@ export default function ManageAllSports() {
               type="text"
               value={draft.name}
             />
-
-            <div className="relative">
-              <label
-                htmlFor="newSportCat"
-                className="absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-900 dark:text-slate-400"
-              >
-                Category
-              </label>
-              <select
-                id="newSportCat"
-                className="h-12 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, category: event.target.value }))
-                }
-                value={draft.category}
-              >
-                {categories.slice(1).map((item) => (
-                  <option key={item}>{item}</option>
-                ))}
-              </select>
-            </div>
 
             <div className="flex flex-col gap-1">
               <label

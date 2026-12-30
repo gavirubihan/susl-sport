@@ -120,8 +120,8 @@ export default function HomePage() {
                   className="group flex items-center gap-3.5 sm:gap-4.5 rounded-2xl border border-slate-200/90 bg-white p-4.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
                   key={event.title}
                 >
-                  {/* Red/maroon date badge */}
-                  <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-primary-200/80 bg-rose-50/70 text-center dark:border-primary-900/60 dark:bg-primary-950/40">
+{/* Red/maroon date badge */}
+<div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-xl border border-primary-200/80 bg-rose-50/70 text-center dark:border-primary-900/60 dark:bg-primary-950/40">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                       {event.month}
                     </span>
@@ -195,7 +195,7 @@ export default function HomePage() {
               </p>
             </div>
             <Link
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-900 shadow-md transition-transform hover:-translate-y-px hover:bg-slate-100"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-semibold text-primary-900 shadow-md transition-transform hover:-translate-y-px hover:bg-slate-100"
               href="/sports"
             >
               <span>Join the community</span>
