@@ -3,6 +3,7 @@ dist/
 build/
 .cache/
 .env*
+!.env.example
 .vite/
 vite.config.*.timestamp-*
 *.tsbuildinfo
@@ -12,6 +13,11 @@ logs/
 .claude-replay.*
 .tmp-*
 .next
+firestore.rules
+firestore.indexes.json
+firestore-debug.log
+ui-debug.log
+.firebase/
 Member_Setup_Notes.md
 Backend_Implementation_Plan.md
 
