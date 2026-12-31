@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Timestamp } from "firebase-admin/firestore";
 
 const docs = new Map<string, Record<string, unknown>>();
-const mockRateLimit = vi.fn(async () => ({ remaining: 4, resetAt: new Date() }));
-const mockSetCustomUserClaims = vi.fn(async () => {});
+const mockRateLimit = vi.fn(async (..._args: unknown[]) => ({ remaining: 4, resetAt: new Date() }));
+const mockSetCustomUserClaims = vi.fn(async (..._args: unknown[]) => {});
 const mockQueryDocs = vi.fn(async () => ({ docs: [] as Array<{ get: (f: string) => unknown }> }));
 
 vi.mock("@/lib/api/rateLimit", () => ({

@@ -2,17 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const students = new Map<string, Record<string, unknown>>();
-const mockRateLimit = vi.fn(async () => ({ remaining: 4, resetAt: new Date() }));
-const mockCreateUser = vi.fn(async () => ({ uid: "new-uid-1" }));
-const mockUpdateUser = vi.fn(async () => ({}));
-const mockDeleteUser = vi.fn(async () => {});
-const mockRevokeRefreshTokens = vi.fn(async () => {});
-const mockIssueOtp = vi.fn(async () => "123456");
-const mockVerifyOtp = vi.fn(async () => {});
-const mockEnforceOtpRateLimits = vi.fn(async () => {});
-const mockSendOtpEmail = vi.fn(async () => {});
-const mockSetStudentClaims = vi.fn(async () => {});
-const mockRequireUser = vi.fn(async () => ({
+const mockRateLimit = vi.fn(async (..._args: unknown[]) => ({ remaining: 4, resetAt: new Date() }));
+const mockCreateUser = vi.fn(async (..._args: unknown[]) => ({ uid: "new-uid-1" }));
+const mockUpdateUser = vi.fn(async (..._args: unknown[]) => ({}));
+const mockDeleteUser = vi.fn(async (..._args: unknown[]) => {});
+const mockRevokeRefreshTokens = vi.fn(async (..._args: unknown[]) => {});
+const mockIssueOtp = vi.fn(async (..._args: unknown[]) => "123456");
+const mockVerifyOtp = vi.fn(async (..._args: unknown[]) => {});
+const mockEnforceOtpRateLimits = vi.fn(async (..._args: unknown[]) => {});
+const mockSendOtpEmail = vi.fn(async (..._args: unknown[]) => {});
+const mockSetStudentClaims = vi.fn(async (..._args: unknown[]) => {});
+const mockRequireUser = vi.fn(async (..._args: unknown[]) => ({
   uid: "stu-uid-1",
   role: "student" as const,
   indexNo: "22CIS0275",
