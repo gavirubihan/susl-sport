@@ -1,0 +1,18 @@
+[
+  {
+    "collectionGroup": "adminAssignments",
+    "queryScope": "COLLECTION",
+    "fields": [
+      { "fieldPath": "sportId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" }
+    ]
+  },
+  {
+    "collectionGroup": "adminAssignments",
+    "queryScope": "COLLECTION",
+    "fields": [
+      { "fieldPath": "indexNo", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" }
+    ]
+  }
+]

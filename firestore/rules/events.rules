@@ -1,0 +1,14 @@
+match /{path=**}/events/{eventId} {
+  allow read: if true;
+}
+
+match /sports/{sportId}/events/{eventId} {
+  allow read: if true;
+  allow create: if isAdminOf(sportId)
+    && request.resource.data.sportId == sportId
+    && request.resource.data.createdBy == request.auth.uid;
+  allow update: if isAdminOf(sportId)
+    && request.resource.data.sportId == resource.data.sportId
+    && request.resource.data.createdBy == resource.data.createdBy;
+  allow delete: if isAdminOf(sportId);
+}
