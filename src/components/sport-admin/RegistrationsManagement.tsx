@@ -2,12 +2,8 @@
 
 import { useState } from "react";
 import Button from "../ui/Button";
-<<<<<<< HEAD
-import Drawer from "../ui/Drawer";
 import Dropdown from "../ui/Dropdown";
-=======
 import Modal from "../ui/Modal";
->>>>>>> origin/main
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
 import type { SportRegistrationRecord } from "../../types/registration";
@@ -323,12 +319,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   ariaLabelledBy="changeStatusLabel"
                   fullWidth
                   id="changeStatusSelect"
-<<<<<<< HEAD
                   onChange={(value) =>
-=======
-                  className="h-10 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  onChange={(event) =>
->>>>>>> origin/main
                     updateStatus(
                       selectedRegistration.id,
                       value as SportRegistrationRecord["status"],
