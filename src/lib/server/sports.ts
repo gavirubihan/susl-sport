@@ -1,8 +1,12 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { FieldValue, Timestamp } from "firebase-admin/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 import { adminDb } from "./firebaseAdmin";
 import { syncSportIds } from "./claims";
+import { countActiveBySport, deleteRegistrationsBySportBounded } from "./registrations";
+import { deleteHistoryBySportBounded } from "./teamHistory";
+import { revokeAllForSport } from "./assignments";
+import { logActivityServer, type ServerActivityEntry } from "./activity";
 import type { Caller } from "./auth";
 import { Errors } from "@/lib/api/errors";
 import {
@@ -51,25 +55,9 @@ export interface ListPublicSportsDeps {
   countActiveBySport?: (sportIds: string[]) => Promise<Record<string, number>>;
 }
 
-async function defaultCountActiveBySport(sportIds: string[]): Promise<Record<string, number>> {
-  const entries = await Promise.all(
-    sportIds.map(async (sportId) => {
-      const agg = await adminDb
-        .collection("registrations")
-        .where("sportId", "==", sportId)
-        .where("status", "==", "active")
-        .count()
-        .get();
-      const count = agg.data().count;
-      return [sportId, typeof count === "number" ? count : 0] as const;
-    })
-  );
-  return Object.fromEntries(entries);
-}
-
 /**
- * Public catalog list (`GET /api/sports`). Uses parallel Firestore `count()`
- * aggregation queries instead of stored counters (§6.2 & §14.3).
+ * Public catalog list (`GET /api/sports`). Uses M4's `countActiveBySport`
+ * aggregation helper instead of stored counters (§6.2 & §9).
  */
 export async function listPublicSports(
   query: ListSportsQuery,
@@ -101,7 +89,7 @@ export async function listPublicSports(
     return [];
   }
 
-  const counter = deps.countActiveBySport ?? defaultCountActiveBySport;
+  const counter = deps.countActiveBySport ?? countActiveBySport;
   const counts = await counter(filtered.map((item) => item.id));
 
   const items = filtered.map(({ id, data }) => toPublicSportListItem(id, data, counts[id] ?? 0));
@@ -203,64 +191,13 @@ export type DeleteCascadeResult =
 
 export interface DeleteCascadeOptions {
   budgetMs?: number;
+  ipAddress?: string | null;
   revokeAllForSport?: (sportId: string) => Promise<string[]>;
   syncSportIds?: (indexNo: string) => Promise<string[]>;
   deleteRegistrationsBySport?: (sportId: string) => Promise<number>;
   deleteHistoryBySport?: (sportId: string) => Promise<number>;
   deleteCloudinaryAsset?: (publicId: string) => Promise<boolean>;
-  logActivityServer?: (entry: Record<string, unknown>) => Promise<void>;
-}
-
-async function defaultRevokeAllForSport(sportId: string): Promise<string[]> {
-  const snap = await adminDb
-    .collection("adminAssignments")
-    .where("sportId", "==", sportId)
-    .where("status", "==", "active")
-    .get();
-  if (snap.empty) return [];
-
-  const affected = new Set<string>();
-  const batch = adminDb.batch();
-  for (const doc of snap.docs) {
-    const indexNo = doc.get("indexNo");
-    if (typeof indexNo === "string" && indexNo) {
-      affected.add(indexNo);
-    }
-    batch.update(doc.ref, {
-      status: "revoked",
-      revokedAt: FieldValue.serverTimestamp(),
-    });
-  }
-  await batch.commit();
-  return [...affected];
-}
-
-async function deleteQueryInChunks(
-  collectionName: string,
-  sportId: string,
-  deadline: number
-): Promise<{ deleted: number; complete: boolean }> {
-  let deleted = 0;
-  while (Date.now() < deadline) {
-    const snap = await adminDb
-      .collection(collectionName)
-      .where("sportId", "==", sportId)
-      .limit(DELETE_BATCH_SIZE)
-      .get();
-    if (snap.empty) {
-      return { deleted, complete: true };
-    }
-    const batch = adminDb.batch();
-    for (const doc of snap.docs) {
-      batch.delete(doc.ref);
-    }
-    await batch.commit();
-    deleted += snap.docs.length;
-    if (snap.docs.length < DELETE_BATCH_SIZE) {
-      return { deleted, complete: true };
-    }
-  }
-  return { deleted, complete: false };
+  logActivityServer?: (entry: ServerActivityEntry) => Promise<unknown>;
 }
 
 async function deleteSportSubcollections(
@@ -321,13 +258,6 @@ async function defaultDeleteCloudinaryAsset(publicId: string): Promise<boolean> 
   return json?.result === "ok" || json?.result === "not found";
 }
 
-async function defaultLogActivityServer(entry: Record<string, unknown>): Promise<void> {
-  await adminDb.collection("activityLog").add({
-    ...entry,
-    timestamp: Timestamp.now(),
-  });
-}
-
 /**
  * Resumable, time-budgeted sport delete cascade (`DELETE /api/sports/[sportId]`).
  * Each step is idempotent so the UI can retry whenever HTTP 202 is returned (§6.4).
@@ -381,7 +311,7 @@ export async function deleteSportCascade(
   if (outOfBudget()) return { deleted: false, remaining, counts };
 
   // 2. Revoke active admin assignments and resync claims.
-  const revokeFn = opts.revokeAllForSport ?? defaultRevokeAllForSport;
+  const revokeFn = opts.revokeAllForSport ?? revokeAllForSport;
   const syncFn = opts.syncSportIds ?? syncSportIds;
   const affectedIndexNos = await revokeFn(sportId);
   counts.assignmentsRevoked = affectedIndexNos.length;
@@ -391,24 +321,28 @@ export async function deleteSportCascade(
   markDone("assignments");
   if (outOfBudget()) return { deleted: false, remaining, counts };
 
-  // 3. Delete registrations for this sport.
+  // 3. Delete registrations for this sport (via M4 owner helper).
   if (opts.deleteRegistrationsBySport) {
     counts.registrationsDeleted = await opts.deleteRegistrationsBySport(sportId);
     markDone("registrations");
   } else {
-    const regResult = await deleteQueryInChunks("registrations", sportId, deadline);
+    const regResult = await deleteRegistrationsBySportBounded(
+      sportId,
+      deadline,
+      DELETE_BATCH_SIZE
+    );
     counts.registrationsDeleted = regResult.deleted;
     if (!regResult.complete) return { deleted: false, remaining, counts };
     markDone("registrations");
   }
   if (outOfBudget()) return { deleted: false, remaining, counts };
 
-  // 4. Delete season history records for this sport.
+  // 4. Delete season history records for this sport (via M5 owner helper).
   if (opts.deleteHistoryBySport) {
     counts.historyDeleted = await opts.deleteHistoryBySport(sportId);
     markDone("history");
   } else {
-    const histResult = await deleteQueryInChunks("team_history", sportId, deadline);
+    const histResult = await deleteHistoryBySportBounded(sportId, deadline, DELETE_BATCH_SIZE);
     counts.historyDeleted = histResult.deleted;
     if (!histResult.complete) return { deleted: false, remaining, counts };
     markDone("history");
@@ -430,9 +364,9 @@ export async function deleteSportCascade(
   markDone("cloudinary");
   if (outOfBudget()) return { deleted: false, remaining, counts };
 
-  // 7. Delete sport document itself and record authoritative activity log entry.
+  // 7. Delete sport document itself and record authoritative activity log entry (via M6 helper).
   await sportRef.delete();
-  const logFn = opts.logActivityServer ?? defaultLogActivityServer;
+  const logFn = opts.logActivityServer ?? logActivityServer;
   await logFn({
     actorUid: actor.uid,
     actorName: "Super Admin",
@@ -441,7 +375,7 @@ export async function deleteSportCascade(
     targetId: sportId,
     previousValue: { name: sportName },
     newValue: null,
-    ipAddress: null,
+    ipAddress: opts.ipAddress ?? null,
   });
   markDone("finalize");
 

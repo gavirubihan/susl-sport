@@ -4,11 +4,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { Errors } from "@/lib/api/errors";
 
-const mockRequireUser = vi.fn();
-const mockRequireAdminOf = vi.fn();
+const mockRequireActiveStudent = vi.fn(async (..._args: unknown[]) => ({
+  uid: "u1",
+  role: "student" as const,
+  indexNo: "22CIS0275",
+  sportIds: [] as string[],
+}));
+const mockRequireAdminOf = vi.fn(async (..._args: unknown[]) => ({
+  uid: "u1",
+  role: "student" as const,
+  indexNo: "22CIS0275",
+  sportIds: ["football"],
+}));
 
 vi.mock("@/lib/server/auth", () => ({
-  requireUser: (...args: unknown[]) => mockRequireUser(...args),
+  requireActiveStudent: (...args: unknown[]) => mockRequireActiveStudent(...args),
   requireAdminOf: (...args: unknown[]) => mockRequireAdminOf(...args),
 }));
 
@@ -28,7 +38,7 @@ describe("POST /api/upload-signature", () => {
   const originalEnv = { ...process.env };
 
   beforeEach(() => {
-    mockRequireUser.mockReset();
+    mockRequireActiveStudent.mockReset();
     mockRequireAdminOf.mockReset();
     process.env.CLOUDINARY_CLOUD_NAME = "demo-cloud";
     process.env.CLOUDINARY_API_KEY = "123456";
@@ -41,7 +51,7 @@ describe("POST /api/upload-signature", () => {
   });
 
   it("signs profile-photo uploads into profiles/{indexNo} with deterministic SHA-1 signature", async () => {
-    mockRequireUser.mockResolvedValueOnce({
+    mockRequireActiveStudent.mockResolvedValueOnce({
       uid: "u1",
       role: "student",
       indexNo: "22CIS0275",
@@ -61,10 +71,11 @@ describe("POST /api/upload-signature", () => {
       )
       .digest("hex");
     expect(json.data.signature).toBe(expectedSig);
-    expect(mockRequireUser).toHaveBeenCalledWith(expect.any(Request), {
-      role: "student",
-      checkRevoked: true,
-    });
+    expect(mockRequireActiveStudent).toHaveBeenCalledWith(expect.any(Request));
+
+    mockRequireActiveStudent.mockRejectedValueOnce(Errors.forbidden());
+    const suspendedRes = await POST(makeReq({ purpose: "profile-photo" }), emptyCtx);
+    expect(suspendedRes.status).toBe(403);
   });
 
   it("requires sportId for sport uploads and rejects invalid slugs", async () => {

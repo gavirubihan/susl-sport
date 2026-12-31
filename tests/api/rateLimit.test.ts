@@ -71,7 +71,19 @@ describe("lib/api/rateLimit", () => {
     expect(result.remaining).toBe(1);
   });
 
-  it("extracts client IP from x-forwarded-for, x-real-ip, or falls back to unknown", () => {
+  it("extracts client IP preferring x-vercel-forwarded-for, then x-real-ip, then x-forwarded-for", () => {
+    expect(
+      getClientIp(
+        new Request("http://localhost", {
+          headers: {
+            "x-vercel-forwarded-for": "192.0.2.5, 10.0.0.1",
+            "x-real-ip": "198.51.100.7",
+            "x-forwarded-for": "203.0.113.10, 10.0.0.1",
+          },
+        })
+      )
+    ).toBe("192.0.2.5");
+
     expect(
       getClientIp(
         new Request("http://localhost", {

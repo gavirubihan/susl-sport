@@ -453,5 +453,3 @@ export default function ProfilePage() {
     </div>
   );
 }
-
-export { ProfilePage };

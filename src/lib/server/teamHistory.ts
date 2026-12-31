@@ -38,11 +38,16 @@ export async function listPublicTeamHistory(
 }
 
 /**
- * Cross-member export (§9): deletes all `team_history` documents for a sport in batches.
+ * Cross-member export (§9): deletes `team_history` documents for a sport in batches
+ * up to `deadlineMs`, supporting resumable delete cascades.
  */
-export async function deleteHistoryBySport(sportId: string, batchSize = 400): Promise<number> {
+export async function deleteHistoryBySportBounded(
+  sportId: string,
+  deadlineMs: number,
+  batchSize = 400
+): Promise<{ deleted: number; complete: boolean }> {
   let deleted = 0;
-  for (;;) {
+  while (Date.now() < deadlineMs) {
     const snap = await adminDb
       .collection("team_history")
       .where("sportId", "==", sportId)
@@ -50,7 +55,7 @@ export async function deleteHistoryBySport(sportId: string, batchSize = 400): Pr
       .get();
 
     if (snap.empty) {
-      break;
+      return { deleted, complete: true };
     }
 
     const batch = adminDb.batch();
@@ -61,8 +66,16 @@ export async function deleteHistoryBySport(sportId: string, batchSize = 400): Pr
     deleted += snap.docs.length;
 
     if (snap.docs.length < batchSize) {
-      break;
+      return { deleted, complete: true };
     }
   }
-  return deleted;
+  return { deleted, complete: false };
+}
+
+/**
+ * Cross-member export (§9): deletes all `team_history` documents for a sport in batches.
+ */
+export async function deleteHistoryBySport(sportId: string, batchSize = 400): Promise<number> {
+  const result = await deleteHistoryBySportBounded(sportId, Number.POSITIVE_INFINITY, batchSize);
+  return result.deleted;
 }

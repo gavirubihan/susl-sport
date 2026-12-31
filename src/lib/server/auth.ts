@@ -64,7 +64,23 @@ export async function requireSuperAdmin(req: Request): Promise<Caller> {
 }
 
 /**
- * Allows either an active Super Admin or a student who currently holds an active
+ * Requires a verified student whose `students/{indexNo}` document is currently `active`
+ * (blocks suspended students even before their ID token expires).
+ */
+export async function requireActiveStudent(req: Request): Promise<Caller> {
+  const caller = await requireUser(req, { role: "student", checkRevoked: true });
+  if (!caller.indexNo) {
+    throw Errors.forbidden();
+  }
+  const studentSnap = await adminDb.doc(`students/${caller.indexNo}`).get();
+  if (!studentSnap.exists || studentSnap.get("status") !== "active") {
+    throw Errors.forbidden();
+  }
+  return caller;
+}
+
+/**
+ * Allows either an active Super Admin or an active student who currently holds an active
  * `adminAssignments/{indexNo}_{sportId}` record and matching `sportIds` claim.
  */
 export async function requireAdminOf(req: Request, sportId: string): Promise<Caller> {
@@ -82,8 +98,16 @@ export async function requireAdminOf(req: Request, sportId: string): Promise<Cal
     throw Errors.forbidden();
   }
 
-  const assignment = await adminDb.doc(`adminAssignments/${caller.indexNo}_${sportId}`).get();
-  if (!assignment.exists || assignment.get("status") !== "active") {
+  const [studentSnap, assignment] = await Promise.all([
+    adminDb.doc(`students/${caller.indexNo}`).get(),
+    adminDb.doc(`adminAssignments/${caller.indexNo}_${sportId}`).get(),
+  ]);
+  if (
+    !studentSnap.exists ||
+    studentSnap.get("status") !== "active" ||
+    !assignment.exists ||
+    assignment.get("status") !== "active"
+  ) {
     throw Errors.forbidden();
   }
 

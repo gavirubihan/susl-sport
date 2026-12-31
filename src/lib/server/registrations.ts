@@ -154,14 +154,16 @@ export async function countActiveBySport(sportIds: string[]): Promise<Record<str
 }
 
 /**
- * Cross-member export (§9): deletes all registration documents for a sport in batches.
+ * Cross-member export (§9): deletes registration documents for a sport in batches
+ * up to `deadlineMs`, supporting resumable delete cascades.
  */
-export async function deleteRegistrationsBySport(
+export async function deleteRegistrationsBySportBounded(
   sportId: string,
+  deadlineMs: number,
   batchSize = 400
-): Promise<number> {
+): Promise<{ deleted: number; complete: boolean }> {
   let deleted = 0;
-  for (;;) {
+  while (Date.now() < deadlineMs) {
     const snap = await adminDb
       .collection("registrations")
       .where("sportId", "==", sportId)
@@ -169,7 +171,7 @@ export async function deleteRegistrationsBySport(
       .get();
 
     if (snap.empty) {
-      break;
+      return { deleted, complete: true };
     }
 
     const batch = adminDb.batch();
@@ -180,8 +182,23 @@ export async function deleteRegistrationsBySport(
     deleted += snap.docs.length;
 
     if (snap.docs.length < batchSize) {
-      break;
+      return { deleted, complete: true };
     }
   }
-  return deleted;
+  return { deleted, complete: false };
+}
+
+/**
+ * Cross-member export (§9): deletes all registration documents for a sport in batches.
+ */
+export async function deleteRegistrationsBySport(
+  sportId: string,
+  batchSize = 400
+): Promise<number> {
+  const result = await deleteRegistrationsBySportBounded(
+    sportId,
+    Number.POSITIVE_INFINITY,
+    batchSize
+  );
+  return result.deleted;
 }

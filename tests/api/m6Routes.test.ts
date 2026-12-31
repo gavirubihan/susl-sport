@@ -53,7 +53,8 @@ type Filter = [string, string, unknown];
 function runQuery(
   entries: Array<[string, Record<string, unknown>]>,
   filters: Filter[] = [],
-  orderSpec?: { field: string; dir: "asc" | "desc" }
+  orderSpec?: { field: string; dir: "asc" | "desc" },
+  maxResults?: number
 ) {
   const getDocs = () => {
     const matched = entries.filter(([, data]) =>
@@ -79,7 +80,8 @@ function runQuery(
       });
     }
 
-    return matched.map(([path, data]) => ({
+    const sliced = maxResults !== undefined ? matched.slice(0, maxResults) : matched;
+    return sliced.map(([path, data]) => ({
       id: path.split("/").pop()!,
       ref: makeDocRef(path),
       data: () => data,
@@ -89,9 +91,10 @@ function runQuery(
 
   return {
     where: (field: string, op: string, val: unknown) =>
-      runQuery(entries, [...filters, [field, op, val]], orderSpec),
+      runQuery(entries, [...filters, [field, op, val]], orderSpec, maxResults),
     orderBy: (field: string, dir: "asc" | "desc" = "asc") =>
-      runQuery(entries, filters, { field, dir }),
+      runQuery(entries, filters, { field, dir }, maxResults),
+    limit: (n: number) => runQuery(entries, filters, orderSpec, n),
     get: async () => {
       const docs = getDocs();
       return { docs, empty: docs.length === 0 };
@@ -343,6 +346,12 @@ describe("M6 API routes & cross-member helpers", () => {
     );
     const pastJson = await pastRes.json();
     expect(pastJson.data.map((e: { id: string }) => e.id)).toEqual(["past-1"]);
+
+    const fbRes = await eventsGET(
+      new NextRequest("http://localhost:4000/api/events?scope=upcoming&sportId=football"),
+      emptyCtx
+    );
+    expect((await fbRes.json()).data.map((e: { id: string }) => e.id)).toEqual(["up-late"]);
 
     const inactiveRes = await eventsGET(
       new NextRequest("http://localhost:4000/api/events?sportId=chess"),

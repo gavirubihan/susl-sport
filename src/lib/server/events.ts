@@ -1,5 +1,5 @@
 import "server-only";
-import { Timestamp } from "firebase-admin/firestore";
+import { Timestamp, type Query } from "firebase-admin/firestore";
 import { adminDb } from "./firebaseAdmin";
 import { listActiveSportIds } from "./sports";
 import {
@@ -22,19 +22,26 @@ export async function listPublicEvents(query: ListEventsQuery): Promise<PublicEv
   }
 
   const now = Timestamp.now();
-  const baseQuery =
+  const fetchLimit = query.sportId ? query.limit : Math.min(query.limit * 3, 150);
+
+  let baseQuery: Query = adminDb.collectionGroup("events");
+  if (query.sportId) {
+    baseQuery = baseQuery.where("sportId", "==", query.sportId);
+  }
+
+  const snap =
     query.scope === "upcoming"
-      ? adminDb
-          .collectionGroup("events")
+      ? await baseQuery
           .where("status", "==", "Scheduled")
           .where("date", ">=", now)
           .orderBy("date", "asc")
-      : adminDb
-          .collectionGroup("events")
+          .limit(fetchLimit)
+          .get()
+      : await baseQuery
           .where("status", "==", "Completed")
-          .orderBy("date", "desc");
-
-  const snap = await baseQuery.get();
+          .orderBy("date", "desc")
+          .limit(fetchLimit)
+          .get();
 
   const items: PublicEventFeedItem[] = [];
   for (const doc of snap.docs) {

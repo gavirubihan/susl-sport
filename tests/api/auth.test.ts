@@ -16,7 +16,12 @@ vi.mock("@/lib/server/firebaseAdmin", () => ({
   },
 }));
 
-import { requireAdminOf, requireSuperAdmin, requireUser } from "@/lib/server/auth";
+import {
+  requireActiveStudent,
+  requireAdminOf,
+  requireSuperAdmin,
+  requireUser,
+} from "@/lib/server/auth";
 
 function makeReq(authHeader?: string) {
   return new Request("http://localhost:4000/api/test", {
@@ -118,6 +123,31 @@ describe("lib/server/auth", () => {
     expect(caller.role).toBe("superAdmin");
   });
 
+  it("requireActiveStudent allows active student and denies suspended student", async () => {
+    mockVerifyIdToken.mockResolvedValueOnce({
+      uid: "u1",
+      role: "student",
+      indexNo: "22CIS0275",
+      sportIds: [],
+    });
+    mockGetDoc.mockResolvedValueOnce(snap({ status: "active" }));
+    const ok = await requireActiveStudent(makeReq("Bearer tok"));
+    expect(ok.indexNo).toBe("22CIS0275");
+    expect(mockDoc).toHaveBeenCalledWith("students/22CIS0275");
+
+    mockVerifyIdToken.mockResolvedValueOnce({
+      uid: "u1",
+      role: "student",
+      indexNo: "22CIS0275",
+      sportIds: [],
+    });
+    mockGetDoc.mockResolvedValueOnce(snap({ status: "suspended" }));
+    await expect(requireActiveStudent(makeReq("Bearer tok"))).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN",
+    });
+  });
+
   it("requireAdminOf denies revoked sportAdmin even when token still carries claim", async () => {
     mockVerifyIdToken.mockResolvedValueOnce({
       uid: "u1",
@@ -125,12 +155,34 @@ describe("lib/server/auth", () => {
       indexNo: "22CIS0275",
       sportIds: ["football"],
     });
-    mockGetDoc.mockResolvedValueOnce(snap({ status: "revoked" }));
+    mockGetDoc.mockImplementation(async (path: string) => {
+      if (path === "students/22CIS0275") return snap({ status: "active" });
+      if (path === "adminAssignments/22CIS0275_football") return snap({ status: "revoked" });
+      return snap(undefined);
+    });
     await expect(requireAdminOf(makeReq("Bearer tok"), "football")).rejects.toMatchObject({
       status: 403,
       code: "FORBIDDEN",
     });
     expect(mockDoc).toHaveBeenCalledWith("adminAssignments/22CIS0275_football");
+  });
+
+  it("requireAdminOf denies suspended student even when assignment is active", async () => {
+    mockVerifyIdToken.mockResolvedValueOnce({
+      uid: "u1",
+      role: "student",
+      indexNo: "22CIS0275",
+      sportIds: ["football"],
+    });
+    mockGetDoc.mockImplementation(async (path: string) => {
+      if (path === "students/22CIS0275") return snap({ status: "suspended" });
+      if (path === "adminAssignments/22CIS0275_football") return snap({ status: "active" });
+      return snap(undefined);
+    });
+    await expect(requireAdminOf(makeReq("Bearer tok"), "football")).rejects.toMatchObject({
+      status: 403,
+      code: "FORBIDDEN",
+    });
   });
 
   it("requireAdminOf allows active sportAdmin for assigned sport", async () => {
@@ -140,7 +192,11 @@ describe("lib/server/auth", () => {
       indexNo: "22CIS0275",
       sportIds: ["football"],
     });
-    mockGetDoc.mockResolvedValueOnce(snap({ status: "active" }));
+    mockGetDoc.mockImplementation(async (path: string) => {
+      if (path === "students/22CIS0275") return snap({ status: "active" });
+      if (path === "adminAssignments/22CIS0275_football") return snap({ status: "active" });
+      return snap(undefined);
+    });
     const caller = await requireAdminOf(makeReq("Bearer tok"), "football");
     expect(caller.indexNo).toBe("22CIS0275");
   });

@@ -18,8 +18,12 @@ export const POST = route(async (req) => {
   }
 
   const uid = studentSnap.get("uid") as string;
+  const status = studentSnap.get("status");
 
   if (body.purpose === "email_verification") {
+    if (status !== "pending_verification") {
+      throw Errors.forbidden("Account cannot be verified in its current status");
+    }
     await studentRef.update({
       status: "active",
       emailVerified: true,
@@ -27,6 +31,9 @@ export const POST = route(async (req) => {
     });
     await setStudentClaims(uid, body.indexNo, []);
   } else {
+    if (status !== "active") {
+      throw Errors.forbidden("Account is not active");
+    }
     await adminAuth.updateUser(uid, { password: body.newPassword! });
     await adminAuth.revokeRefreshTokens(uid);
   }

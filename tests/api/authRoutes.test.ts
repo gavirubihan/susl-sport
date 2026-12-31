@@ -295,6 +295,33 @@ describe("Auth API routes", () => {
     expect(mockRevokeRefreshTokens).toHaveBeenCalledWith("u1");
   });
 
+  it("POST /api/auth/verify-otp blocks suspended or invalid status transitions", async () => {
+    students.set("students/22CIS0275", {
+      uid: "u1",
+      status: "suspended",
+    });
+    const verifyRes = await verifyOtpPOST(
+      makeReq("http://localhost:4000/api/auth/verify-otp", {
+        indexNo: "22CIS0275",
+        purpose: "email_verification",
+        code: "123456",
+      }),
+      emptyCtx
+    );
+    expect(verifyRes.status).toBe(403);
+
+    const resetRes = await verifyOtpPOST(
+      makeReq("http://localhost:4000/api/auth/verify-otp", {
+        indexNo: "22CIS0275",
+        purpose: "password_reset",
+        code: "123456",
+        newPassword: "NewPassword1",
+      }),
+      emptyCtx
+    );
+    expect(resetRes.status).toBe(403);
+  });
+
   it("POST /api/auth/logout-all revokes refresh tokens for caller", async () => {
     const res = await logoutAllPOST(
       makeReq("http://localhost:4000/api/auth/logout-all"),

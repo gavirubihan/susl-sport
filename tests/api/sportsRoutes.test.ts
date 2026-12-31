@@ -326,7 +326,10 @@ describe("Sports API routes & server helpers", () => {
 
     const okReq = new NextRequest("http://localhost:4000/api/sports/football", {
       method: "DELETE",
-      headers: { "content-type": "application/json" },
+      headers: {
+        "content-type": "application/json",
+        "x-vercel-forwarded-for": "203.0.113.42",
+      },
       body: JSON.stringify({ confirmName: "Football" }),
     });
     const okRes = await deleteSportDELETE(okReq, {
@@ -343,6 +346,9 @@ describe("Sports API routes & server helpers", () => {
     expect(mockSyncSportIds).toHaveBeenCalledWith("22CIS0275");
     expect(dbStore.has("sports/football")).toBe(false);
     expect(dbStore.get("adminAssignments/22CIS0275_football")?.status).toBe("revoked");
+    const logEntries = [...dbStore.entries()].filter(([k]) => k.startsWith("activityLog/"));
+    expect(logEntries).toHaveLength(1);
+    expect(logEntries[0][1].ipAddress).toBe("203.0.113.42");
   });
 
   it("deleteSportCascade stops early and returns remaining steps when budget is exhausted", async () => {

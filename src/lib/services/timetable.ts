@@ -65,8 +65,20 @@ export async function updatePracticeSession(
   const ref = doc(db, `sports/${slug}/practiceSessions`, sessionId);
 
   const payload: Record<string, unknown> = { ...parsed };
-  if (parsed.startTime) {
-    payload.startMinutes = timeToMinutes(parsed.startTime);
+
+  if (parsed.startTime !== undefined || parsed.endTime !== undefined) {
+    const existing = await getDoc(ref);
+    if (!existing.exists()) {
+      throw new Error("Practice session not found.");
+    }
+    const nextStart = parsed.startTime ?? String(existing.data()?.startTime ?? "00:00");
+    const nextEnd = parsed.endTime ?? String(existing.data()?.endTime ?? "00:00");
+    if (timeToMinutes(nextEnd) <= timeToMinutes(nextStart)) {
+      throw new Error("End time must be after start time.");
+    }
+    if (parsed.startTime) {
+      payload.startMinutes = timeToMinutes(parsed.startTime);
+    }
   }
 
   await updateDoc(ref, payload);

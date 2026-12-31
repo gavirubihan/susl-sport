@@ -26,7 +26,7 @@ function toSessionUser(user: User, claims: ParsedToken): SessionUser | null {
 
 export type LoginResult =
   | { ok: true; user: SessionUser }
-  | { ok: false; code: "NOT_VERIFIED" };
+  | { ok: false; code: "NOT_VERIFIED" | "NOT_SUPER_ADMIN" };
 
 export async function loginWithIndex(indexNo: string, password: string): Promise<LoginResult> {
   const cred = await signInWithEmailAndPassword(auth, toSyntheticEmail(indexNo), password);
@@ -36,6 +36,22 @@ export async function loginWithIndex(indexNo: string, password: string): Promise
   if (!sessionUser) {
     await signOut(auth);
     return { ok: false, code: "NOT_VERIFIED" };
+  }
+
+  return { ok: true, user: sessionUser };
+}
+
+/**
+ * Staff login for Super Admin accounts (uses real staff email, not synthetic student email).
+ */
+export async function loginWithStaffEmail(email: string, password: string): Promise<LoginResult> {
+  const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+  const tokenResult = await cred.user.getIdTokenResult(true);
+  const sessionUser = toSessionUser(cred.user, tokenResult.claims);
+
+  if (!sessionUser || sessionUser.role !== "superAdmin") {
+    await signOut(auth);
+    return { ok: false, code: "NOT_SUPER_ADMIN" };
   }
 
   return { ok: true, user: sessionUser };

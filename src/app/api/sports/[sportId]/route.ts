@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { ZodError } from "zod";
 import { route, parseBody } from "@/lib/api/handler";
 import { ApiError, Errors } from "@/lib/api/errors";
+import { getClientIp } from "@/lib/api/rateLimit";
 import { requireSuperAdmin } from "@/lib/server/auth";
 import { deleteSportRequestSchema, sportSlugSchema } from "@/lib/contracts/sports";
 import { deleteSportCascade, getPublicSportBundle } from "@/lib/server/sports";
@@ -30,7 +31,9 @@ export async function DELETE(
     const sportId = sportSlugSchema.parse(rawSportId);
     const body = await parseBody(req, deleteSportRequestSchema);
 
-    const result = await deleteSportCascade(sportId, body.confirmName, actor);
+    const result = await deleteSportCascade(sportId, body.confirmName, actor, {
+      ipAddress: getClientIp(req),
+    });
     return NextResponse.json(
       { ok: true, data: result },
       { status: result.deleted ? 200 : 202 }

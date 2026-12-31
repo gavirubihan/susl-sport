@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { route, parseBody } from "@/lib/api/handler";
 import { Errors } from "@/lib/api/errors";
-import { requireAdminOf, requireUser } from "@/lib/server/auth";
+import { requireActiveStudent, requireAdminOf } from "@/lib/server/auth";
 import {
   ALLOWED_UPLOAD_FORMATS,
   uploadSignatureRequestSchema,
@@ -27,10 +27,7 @@ export const POST = route(async (req) => {
 
   let folder: string;
   if (body.purpose === "profile-photo") {
-    const caller = await requireUser(req, { role: "student", checkRevoked: true });
-    if (!caller.indexNo) {
-      throw Errors.forbidden();
-    }
+    const caller = await requireActiveStudent(req);
     folder = `profiles/${caller.indexNo}`;
   } else {
     const sportId = body.sportId!;
