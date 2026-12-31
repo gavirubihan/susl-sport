@@ -1,0 +1,3 @@
+match /sports/{sportId}/teamPrivate/{memberId} {
+  allow read, create, update, delete: if isAdminOf(sportId);
+}

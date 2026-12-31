@@ -1,0 +1,116 @@
+import { afterAll, beforeAll, beforeEach, describe, it } from "vitest";
+import {
+  assertFails,
+  assertSucceeds,
+  type RulesTestEnvironment,
+} from "@firebase/rules-unit-testing";
+import { deleteDoc, doc, getDoc, setDoc, Timestamp, updateDoc } from "firebase/firestore";
+import {
+  cleanupTestEnv,
+  clearFirestore,
+  initTestEnv,
+  studentDb,
+  superAdminDb,
+  unauthedDb,
+} from "./_setup";
+
+describe("Firestore rules: sports/{id}/team", () => {
+  let env: RulesTestEnvironment;
+
+  beforeAll(async () => {
+    env = await initTestEnv();
+  });
+
+  afterAll(async () => {
+    await cleanupTestEnv();
+  });
+
+  beforeEach(async () => {
+    await clearFirestore(env);
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "superAdmins", "sa-1"), { status: "active" });
+      await setDoc(doc(db, "adminAssignments", "22CIS0001_football"), {
+        indexNo: "22CIS0001",
+        sportId: "football",
+        status: "active",
+      });
+      await setDoc(doc(db, "adminAssignments", "22CIS0002_football"), {
+        indexNo: "22CIS0002",
+        sportId: "football",
+        status: "revoked",
+      });
+      await setDoc(doc(db, "sports/football/team", "m1"), {
+        fullName: "Kasun Perera",
+        position: "Forward",
+        role: "Captain",
+        status: "active",
+        addedBy: "sa-1",
+      });
+      await setDoc(doc(db, "sports/football/team", "m2"), {
+        fullName: "Inactive Member",
+        position: "Defender",
+        role: "Member",
+        status: "inactive",
+        addedBy: "sa-1",
+      });
+    });
+  });
+
+  it("allows public reads for active members only; admins can read inactive members", async () => {
+    await assertSucceeds(getDoc(doc(unauthedDb(env), "sports/football/team", "m1")));
+    await assertFails(getDoc(doc(unauthedDb(env), "sports/football/team", "m2")));
+    await assertSucceeds(
+      getDoc(doc(studentDb(env, "adm-fb", "22CIS0001", ["football"]), "sports/football/team", "m2"))
+    );
+  });
+
+  it("allows sport admin create/update/delete and denies public, cross-sport, and revoked admins", async () => {
+    const fbAdmin = studentDb(env, "adm-fb", "22CIS0001", ["football"]);
+    await assertSucceeds(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3"), {
+        fullName: "New Player",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m4"), {
+        fullName: "Bad Role",
+        position: "Goalie",
+        role: "Owner",
+        status: "active",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        position: "Midfielder",
+        role: "Captain",
+        status: "active",
+      })
+    );
+    await assertSucceeds(deleteDoc(doc(fbAdmin, "sports/football/team", "m2")));
+
+    await assertFails(
+      deleteDoc(doc(studentDb(env, "adm-rev", "22CIS0002", ["football"]), "sports/football/team", "m1"))
+    );
+    await assertFails(
+      updateDoc(doc(studentDb(env, "adm-badm", "22CIS0003", ["badminton"]), "sports/football/team", "m1"), {
+        position: "Hacked",
+        role: "Captain",
+        status: "active",
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(superAdminDb(env, "sa-1"), "sports/football/team", "m1"), {
+        position: "Striker",
+        role: "Captain",
+        status: "active",
+        updatedAt: Timestamp.now(),
+      })
+    );
+  });
+});

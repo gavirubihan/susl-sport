@@ -1,0 +1,10 @@
+match /team_history/{docId} {
+  allow read: if isAdminOf(resource.data.sportId);
+  allow create: if isAdminOf(request.resource.data.sportId)
+    && request.resource.data.sportId is string
+    && request.resource.data.yearSlug is string
+    && request.resource.data.yearSlug.matches('^[0-9]{4}-[0-9]{4}$')
+    && docId == request.resource.data.sportId + '_' + request.resource.data.yearSlug
+    && !exists(/databases/$(database)/documents/team_history/$(docId));
+  allow update, delete: if false; // immutable season snapshot
+}

@@ -1,0 +1,11 @@
+match /sports/{sportId}/team/{memberId} {
+  allow read: if resource.data.status == 'active' || isAdminOf(sportId);
+  allow create: if isAdminOf(sportId)
+    && request.resource.data.addedBy == request.auth.uid
+    && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
+    && request.resource.data.status in ['active', 'inactive'];
+  allow update: if isAdminOf(sportId)
+    && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
+    && request.resource.data.status in ['active', 'inactive'];
+  allow delete: if isAdminOf(sportId);
+}
