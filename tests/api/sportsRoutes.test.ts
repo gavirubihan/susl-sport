@@ -3,8 +3,8 @@ import { NextRequest } from "next/server";
 import { Timestamp } from "firebase-admin/firestore";
 
 const dbStore = new Map<string, Record<string, unknown>>();
-const mockSyncSportIds = vi.fn(async () => []);
-const mockRequireSuperAdmin = vi.fn(async () => ({
+const mockSyncSportIds = vi.fn(async (..._args: unknown[]) => []);
+const mockRequireSuperAdmin = vi.fn(async (..._args: unknown[]) => ({
   uid: "sa-1",
   role: "superAdmin" as const,
   sportIds: [],

@@ -6,7 +6,7 @@ import { Errors } from "@/lib/api/errors";
 const dbStore = new Map<string, Record<string, unknown>>();
 let txChain: Promise<unknown> = Promise.resolve();
 
-const mockRequireUser = vi.fn(async () => ({
+const mockRequireUser = vi.fn(async (..._args: unknown[]) => ({
   uid: "stu-1",
   role: "student" as const,
   indexNo: "22CIS0275",
