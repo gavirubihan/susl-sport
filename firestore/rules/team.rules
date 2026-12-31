@@ -5,6 +5,7 @@ match /sports/{sportId}/team/{memberId} {
     && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
     && request.resource.data.status in ['active', 'inactive'];
   allow update: if isAdminOf(sportId)
+    && request.resource.data.addedBy == resource.data.addedBy
     && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
     && request.resource.data.status in ['active', 'inactive'];
   allow delete: if isAdminOf(sportId);

@@ -4,6 +4,7 @@ match /students/{indexNo} {
   allow update: if (
       isStudent()
       && myIndexNo() == indexNo
+      && resource.data.status == 'active'
       && changedOnly([
         'fullName',
         'otherEmail',
@@ -22,6 +23,6 @@ match /students/{indexNo} {
     || (
       isSuperAdmin()
       && changedOnly(['status', 'updatedAt'])
-      && request.resource.data.status in ['pending_verification', 'active', 'suspended']
+      && request.resource.data.status in ['active', 'suspended']
     );
 }

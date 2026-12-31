@@ -2,7 +2,7 @@ match /activityLog/{logId} {
   allow read: if isSuperAdmin();
   allow create: if (
       isSuperAdmin()
-      || (isStudent() && 'sportIds' in request.auth.token && request.auth.token.sportIds.size() > 0)
+      || (request.resource.data.sportId is string && isSportAdmin(request.resource.data.sportId))
     )
     && request.resource.data.actorUid == request.auth.uid
     && request.resource.data.timestamp == request.time;

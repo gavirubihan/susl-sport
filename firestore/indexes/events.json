@@ -14,5 +14,23 @@
       { "fieldPath": "status", "order": "ASCENDING" },
       { "fieldPath": "date", "order": "DESCENDING" }
     ]
+  },
+  {
+    "collectionGroup": "events",
+    "queryScope": "COLLECTION_GROUP",
+    "fields": [
+      { "fieldPath": "sportId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "date", "order": "ASCENDING" }
+    ]
+  },
+  {
+    "collectionGroup": "events",
+    "queryScope": "COLLECTION_GROUP",
+    "fields": [
+      { "fieldPath": "sportId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "date", "order": "DESCENDING" }
+    ]
   }
 ]

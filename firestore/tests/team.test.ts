@@ -90,6 +90,15 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Captain",
         status: "active",
+        addedBy: "sa-1",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        position: "Midfielder",
+        role: "Captain",
+        status: "active",
+        addedBy: "forged-uid",
       })
     );
     await assertSucceeds(deleteDoc(doc(fbAdmin, "sports/football/team", "m2")));
@@ -102,6 +111,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Hacked",
         role: "Captain",
         status: "active",
+        addedBy: "sa-1",
       })
     );
     await assertSucceeds(
@@ -109,6 +119,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Striker",
         role: "Captain",
         status: "active",
+        addedBy: "sa-1",
         updatedAt: Timestamp.now(),
       })
     );

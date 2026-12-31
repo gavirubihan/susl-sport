@@ -38,6 +38,16 @@ describe("Firestore rules: activityLog", () => {
     await env.withSecurityRulesDisabled(async (ctx) => {
       const db = ctx.firestore();
       await setDoc(doc(db, "superAdmins", "sa-1"), { status: "active" });
+      await setDoc(doc(db, "adminAssignments", "22CIS0001_football"), {
+        indexNo: "22CIS0001",
+        sportId: "football",
+        status: "active",
+      });
+      await setDoc(doc(db, "adminAssignments", "22CIS0002_football"), {
+        indexNo: "22CIS0002",
+        sportId: "football",
+        status: "revoked",
+      });
       await setDoc(doc(db, "activityLog", "log-1"), {
         actorUid: "sa-1",
         actorName: "Super Admin",
@@ -73,6 +83,25 @@ describe("Firestore rules: activityLog", () => {
         action: "roster.update",
         timestamp: serverTimestamp(),
       })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "activityLog", "log-cross-sport"), {
+        actorUid: "adm-fb",
+        action: "roster.update",
+        sportId: "badminton",
+        timestamp: serverTimestamp(),
+      })
+    );
+    await assertFails(
+      setDoc(
+        doc(studentDb(env, "adm-rev", "22CIS0002", ["football"]), "activityLog", "log-revoked"),
+        {
+          actorUid: "adm-rev",
+          action: "roster.update",
+          sportId: "football",
+          timestamp: serverTimestamp(),
+        }
+      )
     );
     await assertFails(
       setDoc(doc(studentDb(env, "stu-1", "22CIS0999", []), "activityLog", "log-stu"), {

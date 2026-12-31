@@ -121,7 +121,20 @@ describe("Firestore rules: students", () => {
     );
     await assertFails(
       updateDoc(doc(saDb, "students", studentIndex), {
+        status: "pending_verification",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(saDb, "students", studentIndex), {
         fullName: "Edited by Admin",
+      })
+    );
+
+    // Suspended student cannot edit own profile
+    await assertFails(
+      updateDoc(doc(studentDb(env, "stu-1", studentIndex), "students", studentIndex), {
+        phone: "700000000",
+        updatedAt: Timestamp.now(),
       })
     );
   });

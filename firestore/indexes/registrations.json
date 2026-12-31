@@ -30,5 +30,39 @@
       { "fieldPath": "sportId", "order": "ASCENDING" },
       { "fieldPath": "indexNo", "order": "ASCENDING" }
     ]
+  },
+  {
+    "collectionGroup": "registrations",
+    "queryScope": "COLLECTION",
+    "fields": [
+      { "fieldPath": "sportId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "registeredAt", "order": "DESCENDING" }
+    ]
+  },
+  {
+    "collectionGroup": "registrations",
+    "queryScope": "COLLECTION",
+    "fields": [
+      { "fieldPath": "sportId", "order": "ASCENDING" },
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "indexNo", "order": "ASCENDING" }
+    ]
+  },
+  {
+    "collectionGroup": "registrations",
+    "queryScope": "COLLECTION",
+    "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "registeredAt", "order": "DESCENDING" }
+    ]
+  },
+  {
+    "collectionGroup": "registrations",
+    "queryScope": "COLLECTION",
+    "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "indexNo", "order": "ASCENDING" }
+    ]
   }
 ]
