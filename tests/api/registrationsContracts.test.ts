@@ -41,6 +41,7 @@ describe("lib/contracts/registrations", () => {
         studentUid: "u1",
         status: "active",
         fullName: '=HYPERLINK("http://evil")',
+        faculty: "Faculty of Computing",
         universityEmail: "22cis0275@ms.sab.ac.lk",
         phone: "771234567",
         registeredAt: "2026-01-10T10:00:00.000Z",
@@ -53,6 +54,7 @@ describe("lib/contracts/registrations", () => {
         studentUid: "u2",
         status: "cancelled",
         fullName: "Perera, Kasun",
+        faculty: null,
         universityEmail: "22cis0276@ms.sab.ac.lk",
         phone: "770000000",
         registeredAt: "2026-01-11T10:00:00.000Z",
@@ -62,9 +64,9 @@ describe("lib/contracts/registrations", () => {
 
     const lines = csv.trim().split("\r\n");
     expect(lines[0]).toBe(
-      "Index No,Full Name,University Email,Phone,Sport ID,Status,Registered At,Cancelled At"
+      "Index No,Full Name,Faculty,University Email,Phone,Sport ID,Status,Registered At,Cancelled At"
     );
-    expect(lines[1]).toContain(`"'=HYPERLINK(""http://evil"")"`);
-    expect(lines[2]).toContain(`"Perera, Kasun"`);
+    expect(lines[1]).toContain(`"'=HYPERLINK(""http://evil"")",Faculty of Computing`);
+    expect(lines[2]).toContain(`"Perera, Kasun",,22cis0276@ms.sab.ac.lk`);
   });
 });

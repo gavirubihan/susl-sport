@@ -46,6 +46,7 @@ export interface RegistrationRecord {
   studentUid: string;
   status: RegistrationStatus;
   fullName: string;
+  faculty: string | null;
   universityEmail: string;
   phone: string;
   registeredAt: string | null;
@@ -71,6 +72,8 @@ export function toRegistrationRecord(
     studentUid: String(data.studentUid ?? ""),
     status,
     fullName: String(data.fullName ?? ""),
+    faculty:
+      typeof data.faculty === "string" && data.faculty.trim() ? data.faculty.trim() : null,
     universityEmail: String(data.universityEmail ?? ""),
     phone: String(data.phone ?? ""),
     registeredAt: toIsoString(data.registeredAt),
@@ -93,6 +96,7 @@ export function formatRegistrationsCsv(rows: RegistrationRecord[]): string {
   const header = [
     "Index No",
     "Full Name",
+    "Faculty",
     "University Email",
     "Phone",
     "Sport ID",
@@ -106,6 +110,7 @@ export function formatRegistrationsCsv(rows: RegistrationRecord[]): string {
       [
         row.indexNo,
         row.fullName,
+        row.faculty ?? "",
         row.universityEmail,
         row.phone,
         row.sportId,

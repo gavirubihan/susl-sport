@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Icon from "../icons/Icon";
 import AppImage from "../ui/AppImage";
@@ -9,14 +9,9 @@ import { heroSlides } from "../../data/heroSlides";
 export type HeroProps = {
   activeStudentsCount?: number;
   totalSportsCount?: number;
-  statsSummary?: ReactNode;
 };
 
-export default function Hero({
-  activeStudentsCount = 0,
-  totalSportsCount = 0,
-  statsSummary,
-}: HeroProps = {}) {
+export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: HeroProps = {}) {
   const [activeSlide, setActiveSlide] = useState(0);
   const [hoverPaused, setHoverPaused] = useState(false);
   const [userPaused, setUserPaused] = useState(false);
@@ -115,9 +110,7 @@ export default function Hero({
               </span>
             </div>
             <p className="text-xs text-slate-200">
-              {statsSummary !== undefined ? (
-                statsSummary
-              ) : activeStudentsCount > 0 ? (
+              {activeStudentsCount > 0 ? (
                 <>
                   <strong className="font-semibold text-white">
                     {activeStudentsCount.toLocaleString()} student

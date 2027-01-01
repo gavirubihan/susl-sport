@@ -304,6 +304,7 @@ export default function AllRegistrationsManagement() {
             headers={[
               "Index Number",
               "Name",
+              "Faculty",
               "Sport",
               "Registered Date",
               "Status",
@@ -325,9 +326,14 @@ export default function AllRegistrationsManagement() {
                         <strong className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
                           {registration.fullName}
                         </strong>
-                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <span className="block truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                           {registration.indexNo}
                         </span>
+                        {registration.faculty && (
+                          <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                            {registration.faculty}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <Dropdown
@@ -372,11 +378,12 @@ export default function AllRegistrationsManagement() {
 
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+              <table className="w-full min-w-[780px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
                     <th className="px-6 py-3.5">Index Number</th>
                     <th className="px-6 py-3.5">Name</th>
+                    <th className="px-6 py-3.5">Faculty</th>
                     <th className="px-6 py-3.5">Sport</th>
                     <th className="px-6 py-3.5">Registered Date</th>
                     <th className="px-6 py-3.5">Status</th>
@@ -402,6 +409,9 @@ export default function AllRegistrationsManagement() {
                             {registration.fullName}
                           </span>
                         </div>
+                      </td>
+                      <td className="px-6 py-4 text-slate-600 dark:text-slate-300">
+                        {registration.faculty || "—"}
                       </td>
                       <td className="px-6 py-4">
                         <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
@@ -530,6 +540,12 @@ export default function AllRegistrationsManagement() {
               </div>
 
               <div className="divide-y divide-slate-100 rounded-xl border border-slate-200/70 bg-slate-50/50 px-4 py-1 text-xs dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <span className="shrink-0 text-slate-500 dark:text-slate-400">Faculty</span>
+                  <span className="text-right font-semibold text-slate-900 dark:text-white">
+                    {selectedRegistration.faculty || "Not specified"}
+                  </span>
+                </div>
                 <div className="flex items-center justify-between py-2.5">
                   <span className="text-slate-500 dark:text-slate-400">Sport</span>
                   <span className="font-semibold text-slate-900 dark:text-white">

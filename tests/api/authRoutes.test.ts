@@ -115,6 +115,7 @@ const validRegisterBody = {
   fullName: "Kasun Perera",
   indexNo: "22cis0275",
   dob: "2002-05-10",
+  faculty: "Faculty of Computing",
   gender: "Male",
   universityEmail: "22cis0275@ms.sab.ac.lk",
   phone: "771234567",
@@ -162,6 +163,7 @@ describe("Auth API routes", () => {
       "email_verification"
     );
     expect(students.get("students/22CIS0275")?.status).toBe("pending_verification");
+    expect(students.get("students/22CIS0275")?.faculty).toBe("Faculty of Computing");
   });
 
   it("POST /api/auth/register rolls back Auth user if Firestore write fails", async () => {
@@ -213,11 +215,15 @@ describe("Auth API routes", () => {
       universityEmail: "22cis0275@ms.sab.ac.lk",
     });
     const res = await registerPOST(
-      makeReq("http://localhost:4000/api/auth/register", validRegisterBody),
+      makeReq("http://localhost:4000/api/auth/register", {
+        ...validRegisterBody,
+        faculty: "Faculty of Applied Sciences",
+      }),
       emptyCtx
     );
     expect(res.status).toBe(201);
     expect(mockCreateUser).not.toHaveBeenCalled();
+    expect(students.get("students/22CIS0275")?.faculty).toBe("Faculty of Applied Sciences");
     expect(mockUpdateUser).toHaveBeenCalledWith("pending-uid-1", {
       email: "22cis0275@students.portal.internal",
       password: "Password1",

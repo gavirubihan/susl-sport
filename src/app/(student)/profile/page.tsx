@@ -6,6 +6,7 @@ import Link from "next/link";
 import ProfileNav from "@/components/layout/ProfileNav";
 import StudentAvatar from "@/components/ui/StudentAvatar";
 import FloatingField from "@/components/ui/FloatingField";
+import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
 import StatusPill from "@/components/ui/StatusPill";
 import EmptyState from "@/components/ui/EmptyState";
@@ -19,7 +20,7 @@ import { cancelMyRegistration, listMyRegistrations } from "@/lib/services/regist
 import { uploadImage } from "@/lib/services/cloudinary";
 import { getSportCounts, type SportCounts } from "@/lib/services/sportsAdmin";
 import { formatIsoDate } from "@/lib/utils/sportIcon";
-import { PHONE_9_DIGIT_REGEX, type StudentProfile } from "@/lib/contracts/auth";
+import { PHONE_9_DIGIT_REGEX, SUSL_FACULTIES, type StudentProfile } from "@/lib/contracts/auth";
 import type { StudentRegistrationItem } from "@/lib/contracts/registrations";
 import type { PublicSportListItem } from "@/lib/contracts/sports";
 
@@ -606,12 +607,20 @@ export default function ProfilePage() {
                     type="tel"
                     value={phone}
                   />
-                  <FloatingField
+                  <Dropdown
+                    fullWidth
                     id="profileFaculty"
                     label="Faculty"
-                    onChange={(e) => setFaculty(e.target.value)}
-                    placeholder="e.g. Faculty of Computing"
-                    type="text"
+                    onChange={(val) => setFaculty(val)}
+                    options={[
+                      ...(faculty &&
+                      !(SUSL_FACULTIES as readonly string[]).includes(faculty)
+                        ? [{ value: faculty, label: faculty }]
+                        : []),
+                      ...SUSL_FACULTIES.map((f) => ({ value: f, label: f })),
+                    ]}
+                    placeholder="Select your faculty"
+                    size="lg"
                     value={faculty}
                   />
                   <FloatingField

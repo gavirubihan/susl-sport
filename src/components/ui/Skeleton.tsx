@@ -1,8 +1,14 @@
 import type { ReactNode } from "react";
-import Icon, { type IconName } from "@/components/icons/Icon";
+import Icon from "@/components/icons/Icon";
 
-export function Skeleton({ className = "" }: { className?: string }) {
-  return <div aria-hidden="true" className={`skeleton-shimmer rounded-lg ${className}`} />;
+export function Skeleton({
+  className = "",
+  as: Tag = "div",
+}: {
+  className?: string;
+  as?: "div" | "span";
+}) {
+  return <Tag aria-hidden="true" className={`skeleton-shimmer rounded-lg ${className}`} />;
 }
 
 function SkeletonRegion({ label, children }: { label: string; children: ReactNode }) {
@@ -20,99 +26,6 @@ function formatSlugTitle(slug: string): string {
     .filter(Boolean)
     .map((part) => part[0].toUpperCase() + part.slice(1))
     .join(" ");
-}
-
-/**
- * Matches the 4 featured sport cards fetched from the database on `/`.
- * Section headings and links render directly as real UI outside Suspense.
- */
-export function FeaturedSportsGridSkeleton({ count = 4 }: { count?: number }) {
-  return (
-    <SkeletonRegion label="Loading featured sports">
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {Array.from({ length: count }).map((_, i) => (
-          <div
-            key={i}
-            className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900"
-          >
-            <Skeleton className="h-48 w-full rounded-none" />
-            <div className="flex items-center justify-between gap-3 p-5">
-              <div className="flex items-center gap-3">
-                <Skeleton className="size-10 shrink-0 rounded-lg" />
-                <div className="space-y-1.5">
-                  <Skeleton className="h-4 w-24" />
-                  <Skeleton className="h-3 w-20" />
-                </div>
-              </div>
-              <Skeleton className="size-10 shrink-0 rounded-full" />
-            </div>
-          </div>
-        ))}
-      </div>
-    </SkeletonRegion>
-  );
-}
-
-/**
- * Matches the upcoming events grid fetched from the database on `/`.
- */
-export function HomeEventsGridSkeleton({ count = 3 }: { count?: number }) {
-  return (
-    <SkeletonRegion label="Loading upcoming events">
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: count }).map((_, i) => (
-          <div
-            key={i}
-            className="flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-white p-4.5 shadow-xs sm:gap-4.5 sm:p-5 dark:border-slate-800 dark:bg-slate-900"
-          >
-            <Skeleton className="size-14 shrink-0 rounded-xl" />
-            <div className="min-w-0 flex-1 space-y-2">
-              <Skeleton className="h-3 w-20" />
-              <Skeleton className="h-4 w-4/5" />
-              <Skeleton className="h-3 w-28" />
-            </div>
-            <Skeleton className="size-9 shrink-0 rounded-full sm:size-10" />
-          </div>
-        ))}
-      </div>
-    </SkeletonRegion>
-  );
-}
-
-const HOME_STAT_ITEMS: Array<[string, IconName]> = [
-  ["Total sports", "trophy"],
-  ["Active students", "people"],
-  ["Upcoming events", "calendar"],
-  ["Varsity squad members", "shield"],
-];
-
-/**
- * Home stats band: renders real icons and real labels immediately;
- * shimmers only the 4 numeric counts fetched from the database.
- */
-export function HomeStatsBandSkeleton() {
-  return (
-    <SkeletonRegion label="Loading portal statistics">
-      <div className="page-container grid grid-cols-2 gap-4 sm:gap-8 lg:grid-cols-4">
-        {HOME_STAT_ITEMS.map(([label, icon]) => (
-          <div
-            className="flex min-w-0 flex-col items-start gap-2.5 rounded-xl border border-slate-100 bg-slate-50/60 p-3.5 sm:flex-row sm:items-center sm:gap-4 sm:border-0 sm:bg-transparent sm:p-0 dark:border-slate-800 dark:bg-slate-800/40 sm:dark:bg-transparent"
-            key={label}
-          >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary-50 text-primary-700 sm:h-12 sm:w-12 dark:bg-primary-950/60 dark:text-primary-300">
-              <Icon name={icon} size={20} />
-            </span>
-            <div className="min-w-0">
-              <Skeleton className="h-6 w-12 sm:h-7 sm:w-14" />
-              <span className="mt-1 block truncate text-xs text-slate-500 dark:text-slate-400">
-                {label}
-              </span>
-            </div>
-          </div>
-        ))}
-      </div>
-    </SkeletonRegion>
-  );
 }
 
 /**

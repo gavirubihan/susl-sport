@@ -184,7 +184,7 @@ export default function BrowseSportsPage() {
                 <span className="text-slate-500 dark:text-slate-400">
                   <strong className="font-bold tabular-nums text-slate-900 dark:text-slate-100">
                     {loading ? (
-                      <Skeleton className="inline-block h-3.5 w-6 align-middle" />
+                      <Skeleton as="span" className="inline-block h-3.5 w-6 align-middle" />
                     ) : (
                       filteredSports.length
                     )}

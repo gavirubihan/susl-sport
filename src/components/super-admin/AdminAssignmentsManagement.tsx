@@ -538,6 +538,7 @@ export default function AdminAssignmentsManagement() {
                                 </span>
                               </strong>
                               <small className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                                {student.faculty ? `${student.faculty} · ` : ""}
                                 {student.universityEmail}
                               </small>
                             </div>

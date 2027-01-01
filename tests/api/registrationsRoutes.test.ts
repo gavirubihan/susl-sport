@@ -163,6 +163,7 @@ describe("/api/registrations & server helpers", () => {
       uid: "stu-1",
       status: "active",
       fullName: "Kasun Perera",
+      faculty: "Faculty of Computing",
       universityEmail: "22cis0275@ms.sab.ac.lk",
       phone: "771234567",
     });
@@ -183,6 +184,7 @@ describe("/api/registrations & server helpers", () => {
       studentUid: "stu-1",
       status: "active",
       fullName: "Kasun Perera",
+      faculty: "Faculty of Computing",
       universityEmail: "22cis0275@ms.sab.ac.lk",
       phone: "771234567",
       cancelledAt: null,
