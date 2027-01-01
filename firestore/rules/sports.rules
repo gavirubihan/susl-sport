@@ -18,6 +18,8 @@ match /sports/{sportId} {
         'contactPhone',
         'coverImageUrl',
         'coverImagePublicId',
+        'logoUrl',
+        'logoPublicId',
         'updatedAt'
       ])
     );

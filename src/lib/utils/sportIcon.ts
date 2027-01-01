@@ -1,18 +1,20 @@
 import type { IconName } from "@/types/icon";
+export {
+  SPORT_ICON_KEYS,
+  SPORT_ICON_CATALOG,
+  resolveSportIconKey,
+  type SportIconKey,
+} from "@/components/icons/SportsIconLibrary";
 
 const SPORT_ICON_MAP: Record<string, IconName> = {
   football: "football",
   soccer: "football",
-  rugby: "football",
   basketball: "basketball",
-  netball: "basketball",
   cricket: "cricket",
   badminton: "badminton",
-  tennis: "badminton",
   swimming: "swimming",
   athletics: "athletics",
   track: "athletics",
-  karate: "athletics",
 };
 
 const FALLBACK_SPORT_COVERS: Record<string, string> = {
@@ -34,6 +36,14 @@ const FALLBACK_SPORT_COVERS: Record<string, string> = {
     "https://images.unsplash.com/photo-1534158914592-062992fbe900?auto=format&fit=crop&w=1200&q=80",
   rugby:
     "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=1200&q=80",
+  tennis:
+    "https://images.unsplash.com/photo-1595435934249-5df7ed86e1c0?auto=format&fit=crop&w=1200&q=80",
+  netball:
+    "https://images.unsplash.com/photo-1519861531473-9200262188bf?auto=format&fit=crop&w=1200&q=80",
+  hockey:
+    "https://images.unsplash.com/photo-1580748141549-71748dbe0bdc?auto=format&fit=crop&w=1200&q=80",
+  chess:
+    "https://images.unsplash.com/photo-1529699211952-734e80c4d42b?auto=format&fit=crop&w=1200&q=80",
 };
 
 const DEFAULT_SPORT_COVER =

@@ -156,8 +156,10 @@ describe("Sports API routes & server helpers", () => {
       participationType: "Team Sports",
       venueType: "Outdoor",
       status: "active",
-      coverImageUrl: "https://example.com/fb.jpg",
+      coverImageUrl: "https://example.com/fb.webp",
       coverImagePublicId: "",
+      logoUrl: "https://example.com/fb-logo.webp",
+      logoPublicId: "",
       coachName: "Coach A",
       contactEmail: "football@sab.ac.lk",
       contactPhone: "0452280000",
@@ -276,7 +278,10 @@ describe("Sports API routes & server helpers", () => {
     expect(json.ok).toBe(true);
     expect(json.data.map((s: { slug: string }) => s.slug)).toEqual(["football", "badminton"]);
     expect(json.data[0].memberCount).toBe(2);
+    expect(json.data[0].logoUrl).toBe("https://example.com/fb-logo.webp");
+    expect("logoPublicId" in json.data[0]).toBe(false);
     expect(json.data[1].memberCount).toBe(1);
+    expect(json.data[1].logoUrl).toBe("");
     expect(findForbiddenKeys(json.data)).toEqual([]);
   });
 
@@ -289,6 +294,8 @@ describe("Sports API routes & server helpers", () => {
     const json = await res.json();
     expect(json.ok).toBe(true);
     expect(findForbiddenKeys(json.data)).toEqual([]);
+    expect(json.data.sport.logoUrl).toBe("https://example.com/fb-logo.webp");
+    expect("logoPublicId" in json.data.sport).toBe(false);
 
     expect(json.data.team).toHaveLength(1);
     expect(json.data.team[0].publicContactEmail).toBe("captain@sab.ac.lk");
@@ -364,5 +371,30 @@ describe("Sports API routes & server helpers", () => {
       expect(res.remaining).not.toContain("archive");
     }
     expect(dbStore.get("sports/football")?.status).toBe("inactive");
+  });
+
+  it("deleteSportCascade deletes both cover and logo media assets when present", async () => {
+    dbStore.set("sports/football", {
+      ...dbStore.get("sports/football"),
+      coverImagePublicId: "sports/football/cover/banner",
+      logoPublicId: "sports/football/logo/emblem",
+    });
+
+    const deletedIds: string[] = [];
+    const res = await deleteSportCascade(
+      "football",
+      "Football",
+      { uid: "sa-1", role: "superAdmin", sportIds: [] },
+      {
+        deleteCloudinaryAsset: async (publicId) => {
+          deletedIds.push(publicId);
+          return true;
+        },
+      }
+    );
+
+    expect(res.deleted).toBe(true);
+    expect(res.counts.cloudinaryDeleted).toBe(true);
+    expect(deletedIds).toEqual(["sports/football/cover/banner", "sports/football/logo/emblem"]);
   });
 });

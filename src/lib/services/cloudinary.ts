@@ -1,11 +1,11 @@
 import { auth } from "@/lib/firebase/client";
 import {
-  ALLOWED_UPLOAD_MIME_TYPES,
   MAX_UPLOAD_BYTES,
   type UploadedImage,
   type UploadPurpose,
   type UploadSignatureResponse,
 } from "@/lib/contracts/uploads";
+import { convertImageToWebp } from "@/lib/utils/imageToWebp";
 
 interface ApiEnvelope<T> {
   ok: boolean;
@@ -17,19 +17,21 @@ interface ApiEnvelope<T> {
 }
 
 /**
- * Uploads an image directly to Cloudinary using a server-signed payload.
- * The server chooses the target folder; the browser never sees the API secret.
+ * Converts the selected image to WebP in the browser and uploads it using a
+ * server-signed payload. The server enforces folder scope and WebP output format;
+ * the browser never sees the signing secret.
  */
 export async function uploadImage(
   file: File,
   purpose: UploadPurpose,
   sportId?: string
 ): Promise<UploadedImage> {
-  if (!(ALLOWED_UPLOAD_MIME_TYPES as readonly string[]).includes(file.type)) {
-    throw new Error("Only JPG, PNG, and WebP images are allowed.");
+  const webpFile = await convertImageToWebp(file, purpose);
+  if (webpFile.type !== "image/webp") {
+    throw new Error("Image must be converted to WebP before uploading.");
   }
-  if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error("Image must be 5 MB or smaller.");
+  if (webpFile.size > MAX_UPLOAD_BYTES) {
+    throw new Error("Image must be 5 MB or smaller after WebP optimization.");
   }
 
   const user = auth.currentUser;
@@ -60,11 +62,12 @@ export async function uploadImage(
 
   const sig = sigBody.data;
   const formData = new FormData();
-  formData.append("file", file);
+  formData.append("file", webpFile);
   formData.append("api_key", sig.apiKey);
   formData.append("timestamp", String(sig.timestamp));
   formData.append("signature", sig.signature);
   formData.append("folder", sig.folder);
+  formData.append("format", sig.format);
   formData.append("allowed_formats", sig.allowedFormats.join(","));
   if (sig.uploadPreset) {
     formData.append("upload_preset", sig.uploadPreset);
