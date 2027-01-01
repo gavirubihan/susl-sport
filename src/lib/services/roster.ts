@@ -3,8 +3,11 @@ import {
   doc,
   getDoc,
   getDocs,
+  limit,
+  query,
   serverTimestamp,
   Timestamp,
+  where,
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
@@ -73,6 +76,26 @@ export async function addMember(
   const slug = sportSlugSchema.parse(sportId);
   const parsed = rosterMemberInputSchema.parse(input);
   const { contactNumber, joinDate, ...publicFields } = parsed;
+
+  // Verify the student has an active registration for this sport.
+  const regSnap = await getDoc(doc(db, "registrations", `${parsed.linkedIndexNo}_${slug}`));
+  if (!regSnap.exists() || regSnap.data()?.status !== "active") {
+    throw new Error(
+      "Only students with an active registration for this sport can be added to the team roster."
+    );
+  }
+
+  // Prevent adding the same registered student twice.
+  const dupSnap = await getDocs(
+    query(
+      collection(db, `sports/${slug}/team`),
+      where("linkedIndexNo", "==", parsed.linkedIndexNo),
+      limit(1)
+    )
+  );
+  if (!dupSnap.empty) {
+    throw new Error("This student is already on the team roster.");
+  }
 
   const teamRef = doc(collection(db, `sports/${slug}/team`));
   const privateRef = doc(db, `sports/${slug}/teamPrivate`, teamRef.id);

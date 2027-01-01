@@ -3,10 +3,15 @@ match /sports/{sportId}/team/{memberId} {
   allow create: if isAdminOf(sportId)
     && request.resource.data.addedBy == request.auth.uid
     && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
-    && request.resource.data.status in ['active', 'inactive'];
+    && request.resource.data.status in ['active', 'inactive']
+    && request.resource.data.linkedIndexNo is string
+    && request.resource.data.linkedIndexNo.matches('^[0-9]{2}[A-Z]{2,4}[0-9]{4}$')
+    && exists(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId))
+    && get(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId)).data.status == 'active';
   allow update: if isAdminOf(sportId)
     && request.resource.data.addedBy == resource.data.addedBy
     && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
-    && request.resource.data.status in ['active', 'inactive'];
+    && request.resource.data.status in ['active', 'inactive']
+    && request.resource.data.get('linkedIndexNo', null) == resource.data.get('linkedIndexNo', null);
   allow delete: if isAdminOf(sportId);
 }

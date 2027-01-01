@@ -27,7 +27,10 @@ describe("lib/contracts/roster", () => {
     expect(parsed.linkedIndexNo).toBe("22CIS0275");
     expect(parsed.status).toBe("active");
 
-    expect(rosterMemberInputSchema.safeParse({ fullName: "X", position: "GK", role: "Owner" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "X", position: "GK", role: "Owner", linkedIndexNo: "22CIS0275" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", linkedIndexNo: "" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", linkedIndexNo: "INVALID" }).success).toBe(false);
     expect(rosterMemberUpdateSchema.safeParse({ position: "Midfielder" }).success).toBe(true);
     expect(rosterMemberUpdateSchema.safeParse({ addedBy: "forged" }).success).toBe(false);
   });

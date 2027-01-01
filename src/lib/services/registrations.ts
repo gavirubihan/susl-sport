@@ -176,6 +176,33 @@ export async function listAllRegistrations(
 }
 
 /**
+ * Lists all active registrations for a single sport (backed by the existing
+ * composite index `registrations (sportId ASC, status ASC)`) for roster selection.
+ */
+export async function listActiveRegisteredStudentsForSport(
+  sportId: string
+): Promise<RegistrationRecord[]> {
+  const slug = sportSlugSchema.parse(sportId);
+  const snap = await getDocs(
+    query(
+      collection(db, "registrations"),
+      where("sportId", "==", slug),
+      where("status", "==", "active")
+    )
+  );
+
+  const items = snap.docs.map((d) =>
+    toRegistrationRecord(d.id, (d.data() ?? {}) as Record<string, unknown>)
+  );
+
+  items.sort(
+    (a, b) => a.fullName.localeCompare(b.fullName) || a.indexNo.localeCompare(b.indexNo)
+  );
+
+  return items;
+}
+
+/**
  * Admin direct-SDK status update (rules restrict writes to `status` and `cancelledAt`).
  */
 export async function setRegistrationStatus(

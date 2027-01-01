@@ -40,11 +40,24 @@ describe("Firestore rules: sports/{id}/team", () => {
         sportId: "football",
         status: "revoked",
       });
+      await setDoc(doc(db, "registrations", "22CIS0275_football"), {
+        indexNo: "22CIS0275",
+        sportId: "football",
+        studentUid: "stu-22cis0275",
+        status: "active",
+      });
+      await setDoc(doc(db, "registrations", "22CIS0276_football"), {
+        indexNo: "22CIS0276",
+        sportId: "football",
+        studentUid: "stu-22cis0276",
+        status: "cancelled",
+      });
       await setDoc(doc(db, "sports/football/team", "m1"), {
         fullName: "Kasun Perera",
         position: "Forward",
         role: "Captain",
         status: "active",
+        linkedIndexNo: "22CIS0275",
         addedBy: "sa-1",
       });
       await setDoc(doc(db, "sports/football/team", "m2"), {
@@ -73,6 +86,36 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Member",
         status: "active",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-missing"), {
+        fullName: "Missing Index",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-unreg"), {
+        fullName: "Unregistered Student",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        linkedIndexNo: "22CIS9999",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-cancelled"), {
+        fullName: "Cancelled Student",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        linkedIndexNo: "22CIS0276",
         addedBy: "adm-fb",
       })
     );
@@ -82,6 +125,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Goalie",
         role: "Owner",
         status: "active",
+        linkedIndexNo: "22CIS0275",
         addedBy: "adm-fb",
       })
     );
@@ -90,6 +134,16 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Captain",
         status: "active",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "sa-1",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        position: "Midfielder",
+        role: "Captain",
+        status: "active",
+        linkedIndexNo: "22CIS9999",
         addedBy: "sa-1",
       })
     );
