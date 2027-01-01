@@ -81,7 +81,7 @@ const DEFAULT_SPORTS = [
     name: "Cricket",
     participationType: "Team Sports",
     venueType: "Outdoor",
-    description: "Join a proud campus tradition on the Sabaragamuwa cricket grounds.",
+    description: "Join a proud university tradition on the Sabaragamuwa cricket grounds.",
     coverImageUrl: "",
   },
   {
@@ -89,7 +89,7 @@ const DEFAULT_SPORTS = [
     name: "Volleyball",
     participationType: "Team Sports",
     venueType: "Indoor",
-    description: "Train and compete with an energetic campus volleyball squad.",
+    description: "Train and compete with an energetic university volleyball squad.",
     coverImageUrl: "",
   },
   {

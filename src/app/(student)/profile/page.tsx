@@ -786,7 +786,7 @@ export default function ProfilePage() {
                   <EmptyState
                     icon="trophy"
                     title="You haven't registered for any sport yet"
-                    description="Explore campus sports and find the right team or activity for you."
+                    description="Explore university sports and find the right team or activity for you."
                     action={
                       <Link href="/sports">
                         <Button variant="primary" size="sm">
@@ -807,7 +807,7 @@ export default function ProfilePage() {
                         Explore More Sports
                       </h2>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Discover another way to get active on campus.
+                        Discover another way to get active at the university.
                       </p>
                     </div>
                     <Link href="/sports">

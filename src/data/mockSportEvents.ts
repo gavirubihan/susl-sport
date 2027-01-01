@@ -78,7 +78,7 @@ export const sportEventsDatabase: Record<string, SportEvent[]> = {
       location: "University Grounds · Main Pitch",
       status: "Upcoming",
       description:
-        "The grand finale of the collegiate football championship. The two top faculty powerhouses battle under the stadium lights for campus supremacy.",
+        "The grand finale of the collegiate football championship. The two top faculty powerhouses battle under the stadium lights for university supremacy.",
       flyerImage:
         "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=800&h=800&q=80",
       admissionFee: "Free Entry · Gates Open 03:00 PM",
@@ -110,7 +110,7 @@ export const sportEventsDatabase: Record<string, SportEvent[]> = {
       location: "University Grounds",
       status: "Completed",
       description:
-        "Knockout tournament welcoming new students to competitive campus football and identifying promising talent for the varsity first team.",
+        "Knockout tournament welcoming new students to competitive university football and identifying promising talent for the varsity first team.",
       flyerImage:
         "https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=800&h=800&q=80",
       admissionFee: "Completed · Faculty of Tech Champions",
@@ -262,7 +262,7 @@ export const sportEventsDatabase: Record<string, SportEvent[]> = {
       location: "University Cricket Stadium",
       status: "Upcoming",
       description:
-        "The grand finale of the collegiate T20 season. Big hits, fiery pace bowling, and roaring student fans at the campus cricket grounds.",
+        "The grand finale of the collegiate T20 season. Big hits, fiery pace bowling, and roaring student fans at the university cricket grounds.",
       flyerImage:
         "https://images.unsplash.com/photo-1540747913346-19e32dc3e97e?auto=format&fit=crop&w=800&h=800&q=80",
       admissionFee: "Free Entry · Pavilions Open",

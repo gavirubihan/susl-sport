@@ -130,7 +130,7 @@ export default function SuperAdminDashboardPage() {
       loading ? "—" : upcomingEventsCount.toLocaleString(),
       "Upcoming Events",
       "calendar",
-      "Across campus",
+      "Across the university",
     ],
   ];
 

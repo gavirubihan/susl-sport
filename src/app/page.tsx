@@ -183,7 +183,7 @@ export default async function HomePage() {
               <SectionHeading
                 eyebrow="On the calendar"
                 title="Upcoming events"
-                copy="Mark your calendar and show up for the moments that bring our campus together."
+                copy="Mark your calendar and show up for the moments that bring our university together."
               />
               <Link
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-primary-700 transition-colors hover:text-primary-800 dark:text-primary-400 dark:hover:text-primary-300"

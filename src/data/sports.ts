@@ -83,7 +83,7 @@ export const sportsCatalog: SportCatalogItem[] = [
   },
   {
     name: "Cricket",
-    description: "Join a proud campus tradition on the cricket field.",
+    description: "Join a proud university tradition on the cricket field.",
     category: "Team Sports",
     filters: ["Team Sports", "Outdoor"],
     members: 172,
@@ -91,7 +91,7 @@ export const sportsCatalog: SportCatalogItem[] = [
   },
   {
     name: "Volleyball",
-    description: "Train and compete with an energetic campus team.",
+    description: "Train and compete with an energetic university team.",
     category: "Team Sports",
     filters: ["Team Sports", "Indoor"],
     members: 128,
@@ -123,7 +123,7 @@ export const sportsCatalog: SportCatalogItem[] = [
   },
   {
     name: "Netball",
-    description: "A welcoming, competitive team community on campus.",
+    description: "A welcoming, competitive team community at the university.",
     category: "Team Sports",
     filters: ["Team Sports", "Outdoor"],
     members: 104,

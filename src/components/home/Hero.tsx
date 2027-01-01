@@ -61,7 +61,7 @@ export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: 
         <div className="flex flex-col">
           <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-white">
             <span className="h-2 w-2 rounded-full bg-emerald-500 shadow-[0_0_0_4px_rgba(16,185,129,0.2)]" />
-            Your campus. Your sport.
+            Your university. Your sport.
           </span>
 
           <h1 className="my-5 text-4xl font-extrabold tracking-tight text-white sm:text-5xl md:text-6xl lg:text-7xl leading-[1.05]">
@@ -69,8 +69,7 @@ export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: 
           </h1>
 
           <p className="max-w-lg text-base text-slate-200 sm:text-lg leading-relaxed">
-            One place to explore university sports, join a team, and never miss the next big event
-            on campus.
+            One place to explore university sports, join a team, and never miss the next big event.
           </p>
 
           <div className="mt-8 flex flex-wrap gap-3">
@@ -109,13 +108,13 @@ export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: 
                     {activeStudentsCount.toLocaleString()} student
                     {activeStudentsCount === 1 ? "" : "s"}
                   </strong>{" "}
-                  across {totalSportsCount} campus sport{totalSportsCount === 1 ? "" : "s"}
+                  across {totalSportsCount} university sport{totalSportsCount === 1 ? "" : "s"}
                 </>
               ) : (
                 <>
                   Explore{" "}
                   <strong className="font-semibold text-white">
-                    {totalSportsCount > 0 ? `${totalSportsCount} campus sports` : "university sports"}
+                    {totalSportsCount > 0 ? `${totalSportsCount} university sports` : "university sports"}
                   </strong>{" "}
                   at SUSL
                 </>
@@ -137,7 +136,7 @@ export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: 
 
           <div className="my-auto py-6">
             <span className="text-xs font-bold uppercase tracking-wider text-primary-300">
-              Campus sport
+              University sport
             </span>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
               {heroSlides[activeSlide].title}
