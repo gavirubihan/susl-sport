@@ -16,6 +16,7 @@ import { auth, db } from "@/lib/firebase/client";
 import {
   formatRegistrationsCsv,
   listRegistrationsFilterSchema,
+  syncRegistrationGenderSchema,
   toRegistrationRecord,
   updateRegistrationStatusSchema,
   type ListRegistrationsFilter,
@@ -24,6 +25,7 @@ import {
   type RegistrationStatus,
   type StudentRegistrationItem,
 } from "@/lib/contracts/registrations";
+import type { Faculty, Gender } from "@/lib/contracts/auth";
 import { sportSlugSchema } from "@/lib/contracts/sports";
 
 interface ApiEnvelope<T> {
@@ -218,4 +220,22 @@ export async function setRegistrationStatus(
 
 export function exportRegistrationsCsv(rows: RegistrationRecord[]): string {
   return formatRegistrationsCsv(rows);
+}
+
+/**
+ * Resolves a registered student's `gender`, `faculty`, and `otherEmail` from `students/{indexNo}`
+ * via the admin server route (and syncs `gender`/`faculty` onto `registrations/{indexNo}_{sportId}`).
+ */
+export async function syncRegistrationGender(
+  sportId: string,
+  indexNo: string
+): Promise<{ gender: Gender | null; faculty: Faculty | null; otherEmail: string | null }> {
+  const parsed = syncRegistrationGenderSchema.parse({ sportId, indexNo });
+  return authedApi<{ gender: Gender | null; faculty: Faculty | null; otherEmail: string | null }>(
+    "/api/registrations/gender",
+    {
+      method: "POST",
+      body: JSON.stringify(parsed),
+    }
+  );
 }

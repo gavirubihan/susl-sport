@@ -5,6 +5,7 @@ import {
   saveSeasonSnapshotSchema,
   toHistoryDocId,
   toPublicHistoricalTeamRecord,
+  toRosterMemberRecord,
   toYearSlug,
 } from "@/lib/contracts/roster";
 
@@ -21,18 +22,49 @@ describe("lib/contracts/roster", () => {
       fullName: "Kasun Perera",
       position: "Forward",
       role: "Captain",
+      gender: "Male",
       linkedIndexNo: "22cis0275",
       contactNumber: "0771234567",
     });
     expect(parsed.linkedIndexNo).toBe("22CIS0275");
     expect(parsed.status).toBe("active");
+    expect(parsed.gender).toBe("Male");
 
-    expect(rosterMemberInputSchema.safeParse({ fullName: "X", position: "GK", role: "Owner", linkedIndexNo: "22CIS0275" }).success).toBe(false);
-    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member" }).success).toBe(false);
-    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", linkedIndexNo: "" }).success).toBe(false);
-    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", linkedIndexNo: "INVALID" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "X", position: "GK", role: "Owner", gender: "Male", linkedIndexNo: "22CIS0275" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", gender: "Male" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", linkedIndexNo: "22CIS0275" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", gender: "Other", linkedIndexNo: "22CIS0275" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", gender: "Male", linkedIndexNo: "" }).success).toBe(false);
+    expect(rosterMemberInputSchema.safeParse({ fullName: "Kasun Perera", position: "Forward", role: "Member", gender: "Male", linkedIndexNo: "INVALID" }).success).toBe(false);
     expect(rosterMemberUpdateSchema.safeParse({ position: "Midfielder" }).success).toBe(true);
+    expect(rosterMemberUpdateSchema.safeParse({ gender: "Female" }).success).toBe(true);
+    expect(rosterMemberUpdateSchema.safeParse({ gender: "Other" }).success).toBe(false);
     expect(rosterMemberUpdateSchema.safeParse({ addedBy: "forged" }).success).toBe(false);
+  });
+
+  it("maps legacy roster members without gender to null in toRosterMemberRecord", () => {
+    const legacy = toRosterMemberRecord("m1", {
+      fullName: "Legacy Player",
+      position: "Defender",
+      role: "Member",
+      status: "active",
+      addedBy: "admin-1",
+    });
+    expect(legacy.gender).toBeNull();
+
+    const invalid = toRosterMemberRecord("m2", {
+      fullName: "Invalid Gender Player",
+      position: "Defender",
+      gender: "Unknown",
+    });
+    expect(invalid.gender).toBeNull();
+
+    const valid = toRosterMemberRecord("m3", {
+      fullName: "Nethmi Silva",
+      position: "Guard",
+      gender: "Female",
+    });
+    expect(valid.gender).toBe("Female");
   });
 
   it("strips private fields in toPublicHistoricalTeamRecord", () => {
@@ -42,7 +74,7 @@ describe("lib/contracts/roster", () => {
       sport: "Football",
       year: "2024/2025",
       savedBy: "admin-uid",
-      memberCount: 1,
+      memberCount: 2,
       members: [
         {
           id: 1,
@@ -51,9 +83,21 @@ describe("lib/contracts/roster", () => {
           position: "Midfielder",
           category: "Captain",
           jerseyNumber: "10",
+          gender: "Male",
           faculty: "Computing",
           batch: "3rd Year",
           contactNumber: "0771234567",
+        },
+        {
+          id: 2,
+          name: "Legacy Player",
+          studentId: "21CIS0001",
+          position: "Defender",
+          category: "Member",
+          jerseyNumber: "4",
+          faculty: "Computing",
+          batch: "4th Year",
+          contactNumber: "0770000000",
         },
       ],
     });
@@ -62,13 +106,21 @@ describe("lib/contracts/roster", () => {
       id: "football_2024-2025",
       sport: "Football",
       year: "2024/2025",
-      memberCount: 1,
+      memberCount: 2,
       members: [
         {
           name: "Kasun Perera",
           position: "Midfielder",
           category: "Captain",
           jerseyNumber: "10",
+          gender: "Male",
+        },
+        {
+          name: "Legacy Player",
+          position: "Defender",
+          category: "Member",
+          jerseyNumber: "4",
+          gender: null,
         },
       ],
     });

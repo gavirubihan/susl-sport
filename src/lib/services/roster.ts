@@ -11,6 +11,7 @@ import {
   writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { GENDERS, type Gender } from "@/lib/contracts/auth";
 import {
   rosterMemberInputSchema,
   rosterMemberUpdateSchema,
@@ -82,6 +83,18 @@ export async function addMember(
   if (!regSnap.exists() || regSnap.data()?.status !== "active") {
     throw new Error(
       "Only students with an active registration for this sport can be added to the team roster."
+    );
+  }
+
+  // If the registration has a gender, the roster member's gender must match it.
+  const rawRegGender = regSnap.data()?.gender;
+  const regGender: Gender | null =
+    typeof rawRegGender === "string" && (GENDERS as readonly string[]).includes(rawRegGender)
+      ? (rawRegGender as Gender)
+      : null;
+  if (regGender !== null && regGender !== parsed.gender) {
+    throw new Error(
+      `Selected student is registered as ${regGender} and cannot be added to the ${parsed.gender} team.`
     );
   }
 

@@ -4,6 +4,7 @@ import {
   formatRegistrationsCsv,
   listRegistrationsFilterSchema,
   registerSportRequestSchema,
+  toRegistrationRecord,
   updateRegistrationStatusSchema,
 } from "@/lib/contracts/registrations";
 
@@ -32,6 +33,39 @@ describe("lib/contracts/registrations", () => {
     expect(parsed.pageSize).toBe(25);
   });
 
+  it("parses gender in toRegistrationRecord without defaulting missing or invalid values", () => {
+    expect(
+      toRegistrationRecord("22CIS0275_football", {
+        indexNo: "22CIS0275",
+        sportId: "football",
+        gender: "Male",
+      }).gender
+    ).toBe("Male");
+
+    expect(
+      toRegistrationRecord("22CIS0276_football", {
+        indexNo: "22CIS0276",
+        sportId: "football",
+        gender: "Female",
+      }).gender
+    ).toBe("Female");
+
+    expect(
+      toRegistrationRecord("22CIS0277_football", {
+        indexNo: "22CIS0277",
+        sportId: "football",
+      }).gender
+    ).toBeNull();
+
+    expect(
+      toRegistrationRecord("22CIS0278_football", {
+        indexNo: "22CIS0278",
+        sportId: "football",
+        gender: "Other",
+      }).gender
+    ).toBeNull();
+  });
+
   it("escapes CSV cells and guards against spreadsheet formula injection", () => {
     const csv = formatRegistrationsCsv([
       {
@@ -42,6 +76,7 @@ describe("lib/contracts/registrations", () => {
         status: "active",
         fullName: '=HYPERLINK("http://evil")',
         faculty: "Faculty of Computing",
+        gender: "Male",
         universityEmail: "22cis0275@ms.sab.ac.lk",
         phone: "771234567",
         registeredAt: "2026-01-10T10:00:00.000Z",
@@ -55,6 +90,7 @@ describe("lib/contracts/registrations", () => {
         status: "cancelled",
         fullName: "Perera, Kasun",
         faculty: null,
+        gender: null,
         universityEmail: "22cis0276@ms.sab.ac.lk",
         phone: "770000000",
         registeredAt: "2026-01-11T10:00:00.000Z",
@@ -64,9 +100,9 @@ describe("lib/contracts/registrations", () => {
 
     const lines = csv.trim().split("\r\n");
     expect(lines[0]).toBe(
-      "Index No,Full Name,Faculty,University Email,Phone,Sport ID,Status,Registered At,Cancelled At"
+      "Index No,Full Name,Gender,Faculty,University Email,Phone,Sport ID,Status,Registered At,Cancelled At"
     );
-    expect(lines[1]).toContain(`"'=HYPERLINK(""http://evil"")",Faculty of Computing`);
-    expect(lines[2]).toContain(`"Perera, Kasun",,22cis0276@ms.sab.ac.lk`);
+    expect(lines[1]).toContain(`"'=HYPERLINK(""http://evil"")",Male,Faculty of Computing`);
+    expect(lines[2]).toContain(`"Perera, Kasun",,,22cis0276@ms.sab.ac.lk`);
   });
 });

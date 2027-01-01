@@ -87,6 +87,7 @@ describe("lib/contracts/sports", () => {
       fullName: "Kasun Perera",
       position: "Midfielder",
       role: "Captain",
+      gender: "Male",
       jerseyNumber: "10",
       publicContactEmail: "captain@sab.ac.lk",
       linkedIndexNo: "22CIS0275",
@@ -95,9 +96,17 @@ describe("lib/contracts/sports", () => {
       batch: "3rd Year",
       contactNumber: "0771234567",
     });
+    expect(captain.gender).toBe("Male");
     expect(captain.publicContactEmail).toBe("captain@sab.ac.lk");
     expect("linkedIndexNo" in captain).toBe(false);
     expect("addedBy" in captain).toBe(false);
+
+    const legacy = toPublicTeamMember("m2", {
+      fullName: "Legacy Player",
+      position: "Defender",
+      role: "Member",
+    });
+    expect(legacy.gender).toBeNull();
     expect("faculty" in captain).toBe(false);
     expect("batch" in captain).toBe(false);
     expect("contactNumber" in captain).toBe(false);

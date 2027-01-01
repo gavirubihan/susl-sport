@@ -9,6 +9,7 @@ import {
   where,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { GENDERS, type Gender } from "@/lib/contracts/auth";
 import {
   saveSeasonSnapshotSchema,
   toHistoryDocId,
@@ -70,6 +71,10 @@ export async function saveSeasonSnapshot(
 
   const members: HistoryMemberSnapshot[] = teamSnap.docs.map((d, idx) => {
     const data = d.data() ?? {};
+    const gender: Gender | null =
+      typeof data.gender === "string" && (GENDERS as readonly string[]).includes(data.gender)
+        ? (data.gender as Gender)
+        : null;
     return {
       id: idx + 1,
       name: String(data.fullName ?? ""),
@@ -77,6 +82,7 @@ export async function saveSeasonSnapshot(
       position: String(data.position ?? ""),
       category: typeof data.role === "string" ? data.role : null,
       jerseyNumber: typeof data.jerseyNumber === "string" ? data.jerseyNumber : null,
+      gender,
       faculty: typeof data.faculty === "string" ? data.faculty : null,
       batch: typeof data.batch === "string" ? data.batch : null,
       contactNumber: privateMap.get(d.id) ?? null,

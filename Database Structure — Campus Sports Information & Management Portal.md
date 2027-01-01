@@ -176,6 +176,7 @@ Keeping a single `team` subcollection preserves the 1:1 `teamPrivate/{memberId}`
 | `preferredFoot` | string \| null | sport-specific optional field |
 | `publicContactEmail` | string \| null | typically captain only |
 | `linkedIndexNo` | string \| null | optional cross-reference if this member is also a registered student |
+| `gender` | `"Male" \| "Female" \| null` | `null` only on legacy records created before Revision 3 |
 | `addedBy` | uid |  |
 
 ### `sports/{sportId}/teamPrivate/{memberId}` — subcollection
@@ -407,7 +408,14 @@ The plan was updated to match the database analysis report of 2026-10-17. Code f
 
 ---
 
-## 9. Revision 3 — Multi-roster support (Male, Female & future squads)
+## 9. Revision 3 — Boys' & Girls' team separation (`gender` field)
+
+To separate each sport's team into a Boys' Team and a Girls' Team without changing collection paths:
+
+- **`registrations/{regId}`**: added `gender` (`"Male" | "Female" | null`), snapshotted from `students/{indexNo}.gender` at registration time (`null` if missing or invalid).
+- **`sports/{sportId}/team/{memberId}`**: added `gender` (`"Male" | "Female" | null`), required on new roster entries and nullable on legacy records.
+- **Deferred**: `rosterId` and a `rosters` subcollection are deferred; teams are partitioned by `gender` on `sports/{sportId}/team`.
+## 9.1. Revision 3 — Multi-roster support (Male, Female & future squads)
 
 Added first-class support for Male and Female rosters — and future multi-squad splits such as Team A, Team B, or Freshers — without breaking existing `team` / `teamPrivate` paths, counters, or authorization claims.
 
