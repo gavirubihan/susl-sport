@@ -37,12 +37,17 @@ export async function registerStudent(
       throw Errors.conflict("ALREADY_REGISTERED", "You are already registered for this sport");
     }
 
+    const rawFaculty = student.get("faculty");
+    const faculty =
+      typeof rawFaculty === "string" && rawFaculty.trim() ? rawFaculty.trim() : null;
+
     tx.set(regRef, {
       indexNo,
       sportId,
       studentUid: caller.uid,
       status: "active",
       fullName: String(student.get("fullName") ?? ""),
+      faculty,
       universityEmail: String(student.get("universityEmail") ?? ""),
       phone: String(student.get("phone") ?? ""),
       registeredAt: FieldValue.serverTimestamp(),

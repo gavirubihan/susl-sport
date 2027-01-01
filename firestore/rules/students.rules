@@ -19,6 +19,15 @@ match /students/{indexNo} {
         'emergencyContact',
         'updatedAt'
       ])
+      && (
+        !('gender' in request.resource.data)
+        || request.resource.data.gender in ['Male', 'Female']
+      )
+      && (
+        !('faculty' in request.resource.data)
+        || request.resource.data.faculty == null
+        || (request.resource.data.faculty is string && request.resource.data.faculty.size() <= 120)
+      )
     )
     || (
       isSuperAdmin()

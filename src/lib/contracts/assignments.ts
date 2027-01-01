@@ -44,6 +44,7 @@ export interface StudentSearchHit {
   indexNo: string;
   uid: string;
   fullName: string;
+  faculty: string | null;
   universityEmail: string;
   status: string;
 }

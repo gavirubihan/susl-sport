@@ -86,7 +86,13 @@ describe("Firestore rules: students", () => {
       updateDoc(doc(selfDb, "students", studentIndex), {
         phone: "712345678",
         faculty: "Applied Sciences",
+        gender: "Female",
         updatedAt: Timestamp.now(),
+      })
+    );
+    await assertFails(
+      updateDoc(doc(selfDb, "students", studentIndex), {
+        gender: "Other",
       })
     );
     await assertFails(

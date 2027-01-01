@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SUSL_FACULTIES,
   maskEmail,
   registerRequestSchema,
   sendOtpRequestSchema,
@@ -13,6 +14,7 @@ describe("lib/contracts/auth", () => {
     fullName: "Kasun Perera",
     indexNo: "22cis0275",
     dob: "2002-05-10",
+    faculty: "Faculty of Computing",
     gender: "Male",
     universityEmail: "22CIS0275@MS.SAB.AC.LK",
     otherEmail: "",
@@ -23,9 +25,40 @@ describe("lib/contracts/auth", () => {
   it("normalizes indexNo, emails, phone, and accepts matching @ms.sab.ac.lk email", () => {
     const parsed = registerRequestSchema.parse(validRegister);
     expect(parsed.indexNo).toBe("22CIS0275");
+    expect(parsed.faculty).toBe("Faculty of Computing");
     expect(parsed.universityEmail).toBe("22cis0275@ms.sab.ac.lk");
     expect(parsed.otherEmail).toBeNull();
     expect(parsed.phone).toBe("771234567");
+  });
+
+  it("allows only Male and Female genders in registration and profile updates", () => {
+    expect(registerRequestSchema.safeParse({ ...validRegister, gender: "Male" }).success).toBe(
+      true
+    );
+    expect(
+      registerRequestSchema.safeParse({ ...validRegister, gender: "Female" }).success
+    ).toBe(true);
+    expect(
+      registerRequestSchema.safeParse({ ...validRegister, gender: "Other" }).success
+    ).toBe(false);
+    expect(registerRequestSchema.safeParse({ ...validRegister, gender: "" }).success).toBe(false);
+    expect(studentProfilePatchSchema.safeParse({ gender: "Male" }).success).toBe(true);
+    expect(studentProfilePatchSchema.safeParse({ gender: "Female" }).success).toBe(true);
+    expect(studentProfilePatchSchema.safeParse({ gender: "Other" }).success).toBe(false);
+  });
+
+  it("requires a valid SUSL faculty on registration", () => {
+    const { faculty: _omitted, ...withoutFaculty } = validRegister;
+    expect(registerRequestSchema.safeParse(withoutFaculty).success).toBe(false);
+    expect(
+      registerRequestSchema.safeParse({ ...validRegister, faculty: "" }).success
+    ).toBe(false);
+    expect(
+      registerRequestSchema.safeParse({ ...validRegister, faculty: "Unknown Faculty" }).success
+    ).toBe(false);
+    for (const faculty of SUSL_FACULTIES) {
+      expect(registerRequestSchema.safeParse({ ...validRegister, faculty }).success).toBe(true);
+    }
   });
 
   it("rejects mismatched @ms.sab.ac.lk local-part (anti-squatting rule)", () => {

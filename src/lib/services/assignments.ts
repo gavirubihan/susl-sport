@@ -124,6 +124,8 @@ export async function searchStudents(
       indexNo: d.id,
       uid: String(data.uid ?? ""),
       fullName: String(data.fullName ?? ""),
+      faculty:
+        typeof data.faculty === "string" && data.faculty.trim() ? data.faculty.trim() : null,
       universityEmail: String(data.universityEmail ?? ""),
       status: String(data.status ?? "pending_verification"),
     };

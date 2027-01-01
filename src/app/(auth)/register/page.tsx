@@ -9,6 +9,33 @@ import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Icon from "@/components/icons/Icon";
+import {
+  GENDERS,
+  INDEX_NO_REGEX,
+  PHONE_9_DIGIT_REGEX,
+  SUSL_FACULTIES,
+  UNIVERSITY_EMAIL_REGEX,
+} from "@/lib/contracts/auth";
+
+interface ApiEnvelope<T> {
+  ok: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    fields?: Record<string, string>;
+  };
+}
+
+const FACULTY_OPTIONS = SUSL_FACULTIES.map((faculty) => ({
+  value: faculty,
+  label: faculty,
+}));
+
+const GENDER_OPTIONS = GENDERS.map((gender) => ({
+  value: gender,
+  label: gender,
+}));
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -16,6 +43,7 @@ export default function RegisterPage() {
     fullName: "",
     index: "",
     dob: "",
+    faculty: "",
     gender: "",
     universityEmail: "",
     otherEmail: "",
@@ -25,42 +53,112 @@ export default function RegisterPage() {
     terms: false,
   });
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
   const maxDobDate = useMemo(() => new Date(), []);
 
-  const indexValid = /^\d{2}[A-Za-z]{2,4}\d{4}$/.test(form.index);
-  const universityEmailValid = /^[A-Za-z0-9._%+-]+@ms\.sab\.ac\.lk$/i.test(form.universityEmail);
+  const normalizedIndex = form.index.trim().toUpperCase();
+  const normalizedEmail = form.universityEmail.trim().toLowerCase();
+  const indexValid = INDEX_NO_REGEX.test(normalizedIndex);
+  const msLocalMismatch =
+    normalizedEmail.endsWith("@ms.sab.ac.lk") &&
+    indexValid &&
+    normalizedEmail.split("@")[0] !== normalizedIndex.toLowerCase();
+  const universityEmailValid =
+    UNIVERSITY_EMAIL_REGEX.test(normalizedEmail) && !msLocalMismatch;
+  const phoneValid = PHONE_9_DIGIT_REGEX.test(form.phone);
   const passwordRules = [
     { key: "length", label: "8+ characters", met: form.password.length >= 8 },
     { key: "uppercase", label: "Uppercase letter", met: /[A-Z]/.test(form.password) },
     { key: "number", label: "Number (0-9)", met: /\d/.test(form.password) },
     { key: "symbol", label: "Special symbol", met: /[^A-Za-z0-9]/.test(form.password) },
   ];
-  const passwordStrength = passwordRules.filter((rule) => rule.met).length;
-  const passwordValid = passwordStrength >= 3;
+  const passwordStrength =
+    (/[A-Z]/.test(form.password) ? 1 : 0) +
+    (/[a-z]/.test(form.password) ? 1 : 0) +
+    (/\d/.test(form.password) ? 1 : 0) +
+    (/[^A-Za-z0-9]/.test(form.password) ? 1 : 0);
+  const passwordValid =
+    form.password.length >= 8 && form.password.length <= 128 && passwordStrength >= 3;
   const showPasswordFeedback = passwordFocused;
 
   const update = (field: keyof typeof form, value: string | boolean) => {
     setForm((current) => ({ ...current, [field]: value }));
+    setServerError("");
+    const errorKey = field === "index" ? "indexNo" : field;
+    setFieldErrors((prev) => {
+      if (!prev[errorKey]) return prev;
+      const next = { ...prev };
+      delete next[errorKey];
+      return next;
+    });
   };
 
-  const handleSubmit = (event: FormEvent) => {
+  const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
+    setServerError("");
+    setFieldErrors({});
+
     const valid =
-      form.fullName.trim().length > 2 &&
+      form.fullName.trim().length >= 3 &&
       indexValid &&
-      form.dob &&
-      form.gender &&
+      Boolean(form.dob) &&
+      Boolean(form.faculty) &&
+      (form.gender === "Male" || form.gender === "Female") &&
       universityEmailValid &&
-      /^\d{9}$/.test(form.phone) &&
+      phoneValid &&
       passwordValid &&
       form.password === form.confirmPassword &&
       form.terms;
 
-    if (valid) {
-      router.push(`/verify?email=${encodeURIComponent(form.universityEmail)}`);
+    if (!valid) return;
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: form.fullName.trim(),
+          indexNo: normalizedIndex,
+          dob: form.dob,
+          faculty: form.faculty,
+          gender: form.gender,
+          universityEmail: normalizedEmail,
+          otherEmail: form.otherEmail.trim() || null,
+          phone: form.phone,
+          password: form.password,
+        }),
+      });
+
+      const json = (await res.json().catch(() => null)) as ApiEnvelope<{
+        indexNo: string;
+        maskedEmail: string;
+      }> | null;
+
+      if (!res.ok || !json?.ok || !json.data) {
+        if (json?.error?.fields) {
+          setFieldErrors(json.error.fields);
+        }
+        setServerError(
+          json?.error?.message ?? "Registration failed. Please check your details and try again."
+        );
+        return;
+      }
+
+      router.push(
+        `/verify?indexNo=${encodeURIComponent(json.data.indexNo)}&email=${encodeURIComponent(
+          json.data.maskedEmail
+        )}`
+      );
+    } catch {
+      setServerError("Network error while creating your account. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -78,17 +176,29 @@ export default function RegisterPage() {
         </p>
       </div>
 
+      {serverError && (
+        <div
+          role="alert"
+          className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {serverError}
+        </div>
+      )}
+
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <FloatingField
           autoComplete="name"
-          error={submitted && form.fullName.trim().length <= 2 ? "Please enter your full name" : ""}
+          error={
+            fieldErrors.fullName ||
+            (submitted && form.fullName.trim().length < 3 ? "Please enter your full name" : "")
+          }
           id="fullName"
           label="Full Name"
           onChange={(event) => update("fullName", event.target.value)}
           placeholder="Kasun Perera"
           required
           type="text"
-          valid={form.fullName.trim().length > 2}
+          valid={form.fullName.trim().length >= 3 && !fieldErrors.fullName}
           value={form.fullName}
         />
 
@@ -96,7 +206,9 @@ export default function RegisterPage() {
           <FloatingField
             autoCapitalize="characters"
             autoCorrect="off"
-            error={submitted && !indexValid ? "Format: 22CIS0275" : ""}
+            error={
+              fieldErrors.indexNo || (submitted && !indexValid ? "Format: 22CIS0275" : "")
+            }
             helper="University index number"
             id="indexNumber"
             label="Index Number"
@@ -105,35 +217,50 @@ export default function RegisterPage() {
             required
             spellCheck={false}
             type="text"
-            valid={indexValid}
+            valid={indexValid && !fieldErrors.indexNo}
             value={form.index}
           />
 
           <DatePickerField
             autoComplete="bday"
-            error={submitted && !form.dob ? "Date of birth is required" : ""}
+            error={
+              fieldErrors.dob || (submitted && !form.dob ? "Date of birth is required" : "")
+            }
             id="dob"
             label="Date of Birth"
             maxDate={maxDobDate}
             onChange={(value) => update("dob", value)}
             required
-            valid={Boolean(form.dob)}
+            valid={Boolean(form.dob) && !fieldErrors.dob}
             value={form.dob}
             view="years"
           />
         </div>
 
         <Dropdown
-          error={submitted && !form.gender ? "Please select your gender" : ""}
+          error={
+            fieldErrors.faculty || (submitted && !form.faculty ? "Please select your faculty" : "")
+          }
+          fullWidth
+          id="faculty"
+          label="Faculty"
+          onChange={(value) => update("faculty", value)}
+          options={FACULTY_OPTIONS}
+          placeholder="Select your faculty"
+          required
+          size="lg"
+          value={form.faculty}
+        />
+
+        <Dropdown
+          error={
+            fieldErrors.gender || (submitted && !form.gender ? "Please select your gender" : "")
+          }
           fullWidth
           id="gender"
           label="Gender"
           onChange={(value) => update("gender", value)}
-          options={[
-            { value: "Male", label: "Male" },
-            { value: "Female", label: "Female" },
-            { value: "Other", label: "Other" },
-          ]}
+          options={GENDER_OPTIONS}
           placeholder="Select gender"
           required
           size="lg"
@@ -142,7 +269,14 @@ export default function RegisterPage() {
 
         <FloatingField
           autoComplete="email"
-          error={submitted && !universityEmailValid ? "Must end in @ms.sab.ac.lk" : ""}
+          error={
+            fieldErrors.universityEmail ||
+            (submitted && !universityEmailValid
+              ? msLocalMismatch
+                ? "For @ms.sab.ac.lk addresses, the part before @ must match your index number"
+                : "Must be a valid sab.ac.lk university email"
+              : "")
+          }
           helper="Your official university email"
           id="universityEmail"
           label="University Email"
@@ -150,13 +284,14 @@ export default function RegisterPage() {
           placeholder="22cis0275@ms.sab.ac.lk"
           required
           type="email"
-          valid={universityEmailValid}
+          valid={universityEmailValid && !fieldErrors.universityEmail}
           value={form.universityEmail}
         />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FloatingField
             autoComplete="email"
+            error={fieldErrors.otherEmail || ""}
             helper="Optional backup email"
             id="otherEmail"
             label="Personal Email"
@@ -168,7 +303,10 @@ export default function RegisterPage() {
 
           <FloatingField
             autoComplete="tel"
-            error={submitted && !/^\d{9}$/.test(form.phone) ? "9 digits (e.g. 771234567)" : ""}
+            error={
+              fieldErrors.phone ||
+              (submitted && !phoneValid ? "9 digits (e.g. 771234567)" : "")
+            }
             id="phone"
             inputMode="tel"
             label="Mobile Number"
@@ -177,7 +315,7 @@ export default function RegisterPage() {
             prefix="+94"
             required
             type="tel"
-            valid={/^\d{9}$/.test(form.phone)}
+            valid={phoneValid && !fieldErrors.phone}
             value={form.phone}
           />
         </div>
@@ -194,7 +332,10 @@ export default function RegisterPage() {
             }
             aria-describedby="password-requirements"
             autoComplete="new-password"
-            error={submitted && !passwordValid ? "Min 8 chars with uppercase & number" : ""}
+            error={
+              fieldErrors.password ||
+              (submitted && !passwordValid ? "Min 8 chars with at least 3 requirements" : "")
+            }
             helper={showPasswordFeedback ? undefined : "Meet at least 3 of 4 requirements"}
             id="password"
             label="Password"
@@ -203,7 +344,7 @@ export default function RegisterPage() {
             onFocus={() => setPasswordFocused(true)}
             required
             type={showPassword ? "text" : "password"}
-            valid={passwordValid}
+            valid={passwordValid && !fieldErrors.password}
             value={form.password}
           />
 
@@ -261,7 +402,7 @@ export default function RegisterPage() {
           value={form.confirmPassword}
         />
 
-        <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer dark:text-slate-400 mt-1">
+        <label className="mt-1 flex cursor-pointer items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
           <input
             checked={form.terms}
             className="mt-0.5 rounded border-slate-300 text-primary-700 focus:ring-primary-700"
@@ -274,9 +415,14 @@ export default function RegisterPage() {
           </span>
         </label>
 
-        <Button variant="primary" type="submit" className="mt-3 w-full justify-center">
-          <span>Register &amp; Send Code</span>
-          <Icon name="arrow" size={17} />
+        <Button
+          variant="primary"
+          type="submit"
+          disabled={submitting}
+          className="mt-3 w-full justify-center"
+        >
+          <span>{submitting ? "Creating Account..." : "Register & Send Code"}</span>
+          {!submitting && <Icon name="arrow" size={17} />}
         </Button>
       </form>
 

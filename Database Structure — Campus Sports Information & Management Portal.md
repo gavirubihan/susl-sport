@@ -74,7 +74,7 @@ Doc ID = index number, uppercase (e.g. `22CIS0275`). Using the index number as t
 | `universityEmail` | string | real `sab.ac.lk` address — used for OTP only, not login |
 | `otherEmail` | string \| null |  |
 | `phone` | string |  |
-| `faculty` | string \| null |  |
+| `faculty` | string \| null | required at registration; one of the 8 SUSL faculties |
 | `department` | string \| null |  |
 | `academicYear` | string \| null | e.g. `"2nd Year"`; shown on the profile page |
 | `enrollmentYear` | number \| null | intake year, e.g. `2022` |
@@ -236,6 +236,7 @@ Doc ID = `{indexNo}_{sportId}` composite. This structure is what makes Security 
 | `studentUid` | string | lets rules check `resource.data.studentUid == request.auth.uid` |
 | `status` | `"active" \| "waitlisted" \| "cancelled"` | `waitlisted` = registered but not yet confirmed; an admin promotes it to `active` |
 | `fullName`, `universityEmail`, `phone` | string | **denormalized snapshot** at registration time — avoids N+1 reads when rendering a Sport Admin's registration table; accept that it won't reflect later profile edits |
+| `faculty` | string \| null | **denormalized snapshot** from `students/{indexNo}` at registration time |
 | `registeredAt` | Timestamp |  |
 | `cancelledAt` | Timestamp \| null |  |
 

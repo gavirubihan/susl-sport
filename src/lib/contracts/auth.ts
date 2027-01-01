@@ -3,6 +3,18 @@ import { z } from "zod";
 export const OTP_PURPOSES = ["email_verification", "password_reset"] as const;
 export const GENDERS = ["Male", "Female"] as const;
 export const STUDENT_STATUSES = ["pending_verification", "active", "suspended"] as const;
+export const SUSL_FACULTIES = [
+  "Faculty of Agricultural Sciences",
+  "Faculty of Applied Sciences",
+  "Faculty of Computing",
+  "Faculty of Geomatics",
+  "Faculty of Management Studies",
+  "Faculty of Medicine",
+  "Faculty of Social Sciences and Languages",
+  "Faculty of Technology",
+] as const;
+
+export const facultySchema = z.enum(SUSL_FACULTIES);
 
 export const INDEX_NO_REGEX = /^\d{2}[A-Z]{2,4}\d{4}$/;
 export const UNIVERSITY_EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)?sab\.ac\.lk$/i;
@@ -103,6 +115,7 @@ export const registerRequestSchema = z
       .max(100, "Full name must be at most 100 characters"),
     indexNo: indexNoSchema,
     dob: dobSchema,
+    faculty: facultySchema,
     gender: z.enum(GENDERS),
     universityEmail: universityEmailSchema,
     otherEmail: optionalEmailSchema,
@@ -167,6 +180,7 @@ export const studentProfilePatchSchema = z
 
 export type OtpPurpose = (typeof OTP_PURPOSES)[number];
 export type Gender = (typeof GENDERS)[number];
+export type Faculty = (typeof SUSL_FACULTIES)[number];
 export type StudentStatus = (typeof STUDENT_STATUSES)[number];
 export type EmergencyContact = z.infer<typeof emergencyContactSchema>;
 export type RegisterRequest = z.infer<typeof registerRequestSchema>;

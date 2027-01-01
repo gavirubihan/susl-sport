@@ -206,6 +206,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
             headers={[
               "Index Number",
               "Name",
+              "Faculty",
               "Email",
               "Mobile",
               "Registered Date",
@@ -228,9 +229,14 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                         <strong className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
                           {registration.fullName}
                         </strong>
-                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                        <span className="block truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                           {registration.indexNo}
                         </span>
+                        {registration.faculty && (
+                          <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                            {registration.faculty}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <Dropdown
@@ -273,11 +279,12 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
 
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[680px] text-left text-sm">
+              <table className="w-full min-w-[780px] text-left text-sm">
                 <thead className="border-b border-slate-100 bg-slate-50/30 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
                   <tr>
                     <th className="px-6 py-3.5">Index Number</th>
                     <th className="px-6 py-3.5">Name</th>
+                    <th className="px-6 py-3.5">Faculty</th>
                     <th className="px-6 py-3.5">Email</th>
                     <th className="px-6 py-3.5">Mobile</th>
                     <th className="px-6 py-3.5">Registered Date</th>
@@ -306,6 +313,9 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                             {registration.fullName}
                           </span>
                         </div>
+                      </td>
+                      <td className="px-6 py-3.5 text-slate-600 dark:text-slate-300">
+                        {registration.faculty || "—"}
                       </td>
                       <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
                         {registration.universityEmail}
@@ -443,6 +453,12 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
               </div>
 
               <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                <div>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Faculty</span>
+                  <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                    {selectedRegistration.faculty || "Not specified"}
+                  </strong>
+                </div>
                 <div>
                   <span className="block text-xs text-slate-500 dark:text-slate-400">University email</span>
                   <a

@@ -24,6 +24,7 @@ import {
 } from "@/lib/services/roster";
 import { listHistory, saveSeasonSnapshot } from "@/lib/services/history";
 import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
+import { SUSL_FACULTIES } from "@/lib/contracts/auth";
 import {
   SEASON_YEAR_REGEX,
   TEAM_MEMBER_STATUSES,
@@ -37,17 +38,6 @@ import {
 export type TeamRosterManagementProps = {
   sport: string;
 };
-
-const FACULTIES = [
-  "Faculty of Agricultural Sciences",
-  "Faculty of Applied Sciences",
-  "Faculty of Computing",
-  "Faculty of Geomatics",
-  "Faculty of Management Studies",
-  "Faculty of Medicine",
-  "Faculty of Social Sciences and Languages",
-  "Faculty of Technology",
-];
 
 const BATCHES = ["1st Year", "2nd Year", "3rd Year", "4th Year"];
 
@@ -95,7 +85,7 @@ const EMPTY_DRAFT: MemberDraft = {
   status: "active",
   jerseyNumber: "",
   linkedIndexNo: "",
-  faculty: FACULTIES[2],
+  faculty: SUSL_FACULTIES[2],
   batch: BATCHES[0],
   contactNumber: "",
   publicContactEmail: "",
@@ -804,7 +794,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
                 options={[
                   { value: "", label: "Not specified" },
-                  ...FACULTIES.map((f) => ({ value: f, label: f })),
+                  ...SUSL_FACULTIES.map((f) => ({ value: f, label: f })),
                 ]}
                 size="lg"
                 value={draft.faculty}

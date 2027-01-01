@@ -139,7 +139,8 @@ async function runRegistrationQuery(
       (row) =>
         row.fullName.toLowerCase().includes(needle) ||
         row.universityEmail.toLowerCase().includes(needle) ||
-        row.indexNo.toLowerCase().includes(needle)
+        row.indexNo.toLowerCase().includes(needle) ||
+        (row.faculty ?? "").toLowerCase().includes(needle)
     );
   }
 
