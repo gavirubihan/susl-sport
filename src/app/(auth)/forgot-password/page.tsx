@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import FloatingField from "@/components/ui/FloatingField";
 import Button from "@/components/ui/Button";
+import IconButton from "@/components/ui/IconButton";
 import Icon from "@/components/icons/Icon";
 import { INDEX_NO_REGEX } from "@/lib/contracts/auth";
 
@@ -210,14 +211,12 @@ export default function ForgotPasswordPage() {
 
           <FloatingField
             action={
-              <button
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              <IconButton
+                label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((visible) => !visible)}
-                type="button"
               >
                 <Icon name={showPassword ? "eye-off" : "eye"} size={17} />
-              </button>
+              </IconButton>
             }
             autoComplete="new-password"
             helper="Min 8 chars with 3 of: uppercase, lowercase, number, symbol"

@@ -7,9 +7,35 @@
   --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+@theme {
+  --breakpoint-xs: 30rem;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-body-sm: 0.875rem;
+  --text-body-sm--line-height: 1.25rem;
+}
+
+@utility page-container {
+  margin-inline: auto;
+  width: min(75rem, 100% - 2rem);
+  @media (width >= 40rem) {
+    width: min(75rem, 100% - 3rem);
+  }
+}
+
 :root {
+  color-scheme: light;
   --maroon: #7a1e2b;
   --maroon-dark: #621722;
+  --z-sticky: 30;
+  --z-drawer: 50;
+  --z-modal: 1000;
+  --z-popover: 1100;
+  --z-toast: 1200;
+}
+
+.dark {
+  color-scheme: dark;
 }
 
 @layer base {
@@ -38,8 +64,8 @@ input::-ms-clear {
   --adp-font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --adp-font-size: 13px;
   --adp-padding: 6px;
-  --adp-z-index: 10050;
-  --adp-overlay-z-index: 10040;
+  --adp-z-index: 1100;
+  --adp-overlay-z-index: 1090;
   font-variant-numeric: tabular-nums;
   box-shadow:
     0 20px 25px -5px rgb(15 23 42 / 0.14),
@@ -132,10 +158,9 @@ input::-ms-clear {
 }
 
 /* ==========================================================================
-   Smooth Animations: Modals & Sidebars
+   Smooth Animations: Modals, Bottom Sheets, Toasts & Sidebars
    ========================================================================== */
 
-/* Modal Backdrop animations */
 @keyframes modalBackdropIn {
   from {
     opacity: 0;
@@ -154,30 +179,50 @@ input::-ms-clear {
   }
 }
 
-/* Modal Content animations (subtle scale + vertical slide with Apple-style cubic easing) */
 @keyframes modalContentIn {
   from {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 14px)) scale(0.96);
+    transform: translateY(14px) scale(0.97);
   }
   to {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes modalContentOut {
   from {
     opacity: 1;
-    transform: translate(-50%, -50%) scale(1);
+    transform: translateY(0) scale(1);
   }
   to {
     opacity: 0;
-    transform: translate(-50%, calc(-50% + 8px)) scale(0.97);
+    transform: translateY(10px) scale(0.97);
   }
 }
 
-/* Sidebar Drawer animations */
+@keyframes sheetSlideIn {
+  from {
+    opacity: 0.6;
+    transform: translateY(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheetSlideOut {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
 @keyframes sidebarSlideIn {
   from {
     transform: translateX(-100%);
@@ -196,27 +241,37 @@ input::-ms-clear {
   }
 }
 
-@keyframes sidebarBackdropIn {
+@keyframes sidebarSlideInRight {
   from {
-    opacity: 0;
+    transform: translateX(100%);
   }
   to {
-    opacity: 1;
+    transform: translateX(0);
   }
 }
 
-@keyframes sidebarBackdropOut {
+@keyframes sidebarSlideOutRight {
   from {
-    opacity: 1;
+    transform: translateX(0);
   }
   to {
-    opacity: 0;
+    transform: translateX(100%);
   }
 }
 
-/* Utility classes */
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 .animate-modal-backdrop-in {
-  animation: modalBackdropIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalBackdropIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: opacity;
 }
 
@@ -226,46 +281,110 @@ input::-ms-clear {
 }
 
 .animate-modal-content-in {
-  animation: modalContentIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: sheetSlideIn 260ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform, opacity;
 }
 
 .animate-modal-content-out {
-  animation: modalContentOut 180ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: sheetSlideOut 180ms ease-in forwards;
   will-change: transform, opacity;
 }
 
+@media (width >= 40rem) {
+  .animate-modal-content-in {
+    animation: modalContentIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-modal-content-out {
+    animation: modalContentOut 180ms ease-in forwards;
+  }
+}
+
 .animate-sidebar-slide-in {
-  animation: sidebarSlideIn 300ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: sidebarSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: transform;
 }
 
 .animate-sidebar-slide-out {
-  animation: sidebarSlideOut 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: sidebarSlideOut 220ms ease-in forwards;
+  will-change: transform;
+}
+
+.animate-sidebar-slide-in-right {
+  animation: sidebarSlideInRight 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform;
+}
+
+.animate-sidebar-slide-out-right {
+  animation: sidebarSlideOutRight 220ms ease-in forwards;
   will-change: transform;
 }
 
 .animate-sidebar-backdrop-in {
-  animation: sidebarBackdropIn 280ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: modalBackdropIn 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
   will-change: opacity;
 }
 
 .animate-sidebar-backdrop-out {
-  animation: sidebarBackdropOut 240ms ease-in forwards;
+  animation: modalBackdropOut 200ms ease-in forwards;
   will-change: opacity;
 }
 
+.animate-toast-in {
+  animation: toastIn 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
+}
+
+@keyframes skeletonShimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.skeleton-shimmer {
+  position: relative;
+  overflow: hidden;
+  background-color: rgb(226 232 240 / 0.78);
+}
+
+.dark .skeleton-shimmer {
+  background-color: rgb(30 41 59 / 0.92);
+}
+
+.skeleton-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  transform: translateX(-100%);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.65) 50%,
+    transparent 100%
+  );
+  animation: skeletonShimmer 1.6s ease-in-out infinite;
+  will-change: transform;
+}
+
+.dark .skeleton-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgb(255 255 255 / 0.08) 50%,
+    transparent 100%
+  );
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-modal-backdrop-in,
-  .animate-modal-backdrop-out,
-  .animate-modal-content-in,
-  .animate-modal-content-out,
-  .animate-sidebar-slide-in,
-  .animate-sidebar-slide-out,
-  .animate-sidebar-backdrop-in,
-  .animate-sidebar-backdrop-out {
+  *,
+  *::before,
+  *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

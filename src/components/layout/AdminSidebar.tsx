@@ -80,10 +80,10 @@ export default function AdminSidebar({
     <nav aria-label={navAriaLabel} className="flex flex-col gap-1">
       {navItems.map((item) => {
         const isActive = activeSection === item.label;
-        const commonClasses = `flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 ${
+        const commonClasses = `flex min-h-11 items-center gap-3 rounded-xl px-3.5 text-sm font-semibold transition-colors cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 ${
           isActive
             ? "bg-primary-50 text-primary-700 font-bold shadow-xs dark:bg-primary-950/60 dark:text-primary-300"
-            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
+            : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800/60 dark:hover:text-slate-100"
         }`;
 
         if (item.href) {
@@ -142,9 +142,9 @@ export default function AdminSidebar({
 
   return (
     <>
-      {/* Desktop Sidebar — top brand rail matches AdminHeader h-[68px] */}
+      {/* Desktop Sidebar — permanent rail starts at lg (1024px) so tablets aren't squeezed */}
       <aside
-        className={`sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white transition-colors md:flex dark:border-slate-800/80 dark:bg-slate-900 ${className}`}
+        className={`sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white transition-colors lg:flex dark:border-slate-800/80 dark:bg-slate-900 ${className}`}
       >
         <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-5 dark:border-slate-800/80">
           <Brand />
@@ -159,9 +159,14 @@ export default function AdminSidebar({
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile & Tablet Drawer */}
       {shouldRenderMobile && (
-        <div className="fixed inset-0 z-50 md:hidden" aria-modal="true" role="dialog">
+        <div
+          className="fixed inset-0 z-[50] lg:hidden"
+          aria-modal="true"
+          aria-label="Navigation menu"
+          role="dialog"
+        >
           <div
             className={`fixed inset-0 bg-slate-950/60 backdrop-blur-xs ${
               isClosingMobile ? "animate-sidebar-backdrop-out" : "animate-sidebar-backdrop-in"
@@ -182,14 +187,14 @@ export default function AdminSidebar({
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200 text-slate-600 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 pointer-coarse:size-11 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                 aria-label="Close navigation"
               >
                 <Icon name="x" size={18} />
               </button>
             </div>
 
-            <div className="flex flex-1 flex-col overflow-hidden p-4">
+            <div className="flex flex-1 flex-col overflow-hidden p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {headerSlot && <div className="mb-4">{headerSlot}</div>}
 
               <div className="flex-1 overflow-y-auto">{renderNavLinks(true)}</div>

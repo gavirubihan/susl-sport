@@ -6,6 +6,8 @@ import Dropdown from "../ui/Dropdown";
 import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
 import EmptyState from "../ui/EmptyState";
+import { ResponsiveTableSkeleton } from "../ui/Skeleton";
+import { useAdminReady } from "../layout/AdminAuthContext";
 import Icon from "../icons/Icon";
 import {
   assignAdmin,
@@ -53,6 +55,7 @@ function groupAssignments(records: AdminAssignmentRecord[]): GroupedAssignment[]
 }
 
 export default function AdminAssignmentsManagement() {
+  const adminReady = useAdminReady();
   const [rawAssignments, setRawAssignments] = useState<AdminAssignmentRecord[]>([]);
   const [sports, setSports] = useState<ManagedSport[]>([]);
   const [loading, setLoading] = useState(true);
@@ -96,8 +99,9 @@ export default function AdminAssignmentsManagement() {
   }, []);
 
   useEffect(() => {
+    if (!adminReady) return;
     void loadData();
-  }, [loadData]);
+  }, [adminReady, loadData]);
 
   // Debounced student index-number prefix search
   useEffect(() => {
@@ -304,11 +308,16 @@ export default function AdminAssignmentsManagement() {
         </div>
 
         {loading ? (
-          <div className="space-y-3 p-6">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            ))}
-          </div>
+          <ResponsiveTableSkeleton
+            rows={4}
+            headers={[
+              "Admin Name / Index",
+              "Assigned Sport(s)",
+              "Assigned Date",
+              "Status",
+              { label: "Actions", align: "right" },
+            ]}
+          />
         ) : grouped.length === 0 ? (
           <div className="p-8">
             <EmptyState
@@ -323,73 +332,125 @@ export default function AdminAssignmentsManagement() {
             />
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[620px] text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50/30 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
-                <tr>
-                  <th className="px-6 py-3.5">Admin Name / Index</th>
-                  <th className="px-6 py-3.5">Assigned Sport(s)</th>
-                  <th className="px-6 py-3.5">Assigned Date</th>
-                  <th className="px-6 py-3.5">Status</th>
-                  <th className="px-6 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                {grouped.map((assignment) => (
-                  <tr
-                    key={assignment.indexNo}
-                    className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="px-6 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-[11px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                          {getInitials(assignment.adminName)}
+          <>
+            {/* Mobile card list */}
+            <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+              {grouped.map((assignment) => (
+                <li key={assignment.indexNo} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                        {getInitials(assignment.adminName)}
+                      </span>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {assignment.adminName}
+                        </strong>
+                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                          {assignment.indexNo}
                         </span>
-                        <div>
-                          <strong className="block font-bold text-slate-900 dark:text-slate-100">
-                            {assignment.adminName}
-                          </strong>
-                          <small className="font-mono text-[11px] text-slate-400">
-                            {assignment.indexNo}
-                          </small>
-                        </div>
                       </div>
-                    </td>
-                    <td className="px-6 py-3.5">
-                      <div className="flex flex-wrap gap-1.5">
-                        {assignment.sports.map((s) => (
-                          <span
-                            key={s.sportId}
-                            className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                          >
-                            {s.sportName}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
-                      {formatIsoDate(assignment.assignedAt)}
-                    </td>
-                    <td className="px-6 py-3.5">
-                      <StatusPill tone="success" size="sm">
-                        Active
-                      </StatusPill>
-                    </td>
-                    <td className="px-6 py-3.5 text-right">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openRevoke(assignment)}
-                        className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                    </div>
+                    <StatusPill tone="success" size="sm">
+                      Active
+                    </StatusPill>
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {assignment.sports.map((s) => (
+                      <span
+                        key={s.sportId}
+                        className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
                       >
-                        <Icon name="trash" size={14} /> Revoke
-                      </Button>
-                    </td>
+                        {s.sportName}
+                      </span>
+                    ))}
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                      Assigned {formatIsoDate(assignment.assignedAt)}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => openRevoke(assignment)}
+                      className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                    >
+                      <Icon name="trash" size={14} /> Revoke
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[620px] text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/30 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+                  <tr>
+                    <th className="px-6 py-3.5">Admin Name / Index</th>
+                    <th className="px-6 py-3.5">Assigned Sport(s)</th>
+                    <th className="px-6 py-3.5">Assigned Date</th>
+                    <th className="px-6 py-3.5">Status</th>
+                    <th className="px-6 py-3.5 text-right">Actions</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                  {grouped.map((assignment) => (
+                    <tr
+                      key={assignment.indexNo}
+                      className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="px-6 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                            {getInitials(assignment.adminName)}
+                          </span>
+                          <div>
+                            <strong className="block font-bold text-slate-900 dark:text-slate-100">
+                              {assignment.adminName}
+                            </strong>
+                            <small className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                              {assignment.indexNo}
+                            </small>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <div className="flex flex-wrap gap-1.5">
+                          {assignment.sports.map((s) => (
+                            <span
+                              key={s.sportId}
+                              className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                            >
+                              {s.sportName}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
+                        {formatIsoDate(assignment.assignedAt)}
+                      </td>
+                      <td className="px-6 py-3.5">
+                        <StatusPill tone="success" size="sm">
+                          Active
+                        </StatusPill>
+                      </td>
+                      <td className="px-6 py-3.5 text-right">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => openRevoke(assignment)}
+                          className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                        >
+                          <Icon name="trash" size={14} /> Revoke
+                        </Button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </section>
 
@@ -402,7 +463,7 @@ export default function AdminAssignmentsManagement() {
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               Sport administration
             </span>
             <h2 id="assign-admin-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -411,7 +472,7 @@ export default function AdminAssignmentsManagement() {
           </div>
           <button
             aria-label="Close assignment form"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeAssignModal}
             type="button"
           >
@@ -422,11 +483,11 @@ export default function AdminAssignmentsManagement() {
         <form onSubmit={handleAssignSubmit} className="py-4">
           <div className="flex flex-col gap-5">
             <div className="relative">
-              <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
+              <label className="text-xs font-semibold text-slate-600 dark:text-slate-400">
                 Search Student by Index Number
               </label>
               <div className="relative mt-1">
-                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400">
                   <Icon name="search" size={16} />
                 </span>
                 <input
@@ -449,7 +510,7 @@ export default function AdminAssignmentsManagement() {
               {studentPrefix.trim() && !selectedStudent && (
                 <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
                   {searching ? (
-                    <p className="p-3 text-center text-xs text-slate-400">Searching students...</p>
+                    <p className="p-3 text-center text-xs text-slate-500 dark:text-slate-400">Searching students...</p>
                   ) : searchResults.length ? (
                     searchResults.map((student) => {
                       const isActiveStudent = student.status === "active";
@@ -466,23 +527,23 @@ export default function AdminAssignmentsManagement() {
                           type="button"
                         >
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-100 text-[10px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
                               {getInitials(student.fullName || student.indexNo)}
                             </span>
                             <div className="min-w-0">
                               <strong className="block truncate text-xs text-slate-900 dark:text-slate-100">
                                 {student.fullName}{" "}
-                                <span className="font-mono font-normal text-slate-400">
+                                <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
                                   ({student.indexNo})
                                 </span>
                               </strong>
-                              <small className="block truncate text-[10px] text-slate-400">
+                              <small className="block truncate text-xs text-slate-500 dark:text-slate-400">
                                 {student.universityEmail}
                               </small>
                             </div>
                           </div>
                           {!isActiveStudent && (
-                            <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                            <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
                               Not verified
                             </span>
                           )}
@@ -490,7 +551,7 @@ export default function AdminAssignmentsManagement() {
                       );
                     })
                   ) : (
-                    <p className="p-3 text-center text-xs text-slate-400">
+                    <p className="p-3 text-center text-xs text-slate-500 dark:text-slate-400">
                       No matching student index numbers
                     </p>
                   )}
@@ -500,7 +561,7 @@ export default function AdminAssignmentsManagement() {
 
             <div className="flex flex-col gap-1.5">
               <span
-                className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-400"
                 id="assignSportsLabel"
               >
                 Assign Sport(s)
@@ -549,7 +610,7 @@ export default function AdminAssignmentsManagement() {
                 selectedStudent &&
                 !loadingRegisteredSports &&
                 registeredSports.length === 0 && (
-                  <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                  <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
                     This student is not registered for any sport yet. A student must have an
                     active registration for a sport before being assigned as its Sport Admin.
                   </p>
@@ -560,7 +621,7 @@ export default function AdminAssignmentsManagement() {
                 !loadingRegisteredSports &&
                 registeredSports.length > 0 &&
                 !hasAssignableSports && (
-                  <p className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                  <p className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                     This student is already assigned as a Sport Admin for all of their registered
                     sports.
                   </p>
@@ -580,7 +641,7 @@ export default function AdminAssignmentsManagement() {
               )}
             </div>
 
-            <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               <Icon name="shield" size={16} className="shrink-0" />
               <p>
                 Only students with an active registration for a sport can be assigned as its Sport
@@ -675,7 +736,7 @@ export default function AdminAssignmentsManagement() {
               </strong>
               ?
             </p>
-            <small className="mt-1 text-[11px] text-slate-400">
+            <small className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               They will lose access to this sport&apos;s private administration data.
             </small>
 

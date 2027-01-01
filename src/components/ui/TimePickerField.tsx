@@ -190,8 +190,8 @@ export default function TimePickerField({
     const rect = input.getBoundingClientRect();
     const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
     const viewportHeight = window.innerHeight;
-    const width = is24h ? 224 : 264;
-    const height = popupRef.current?.offsetHeight || 292;
+    const width = Math.min(is24h ? 224 : 264, viewportWidth - VIEWPORT_EDGE * 2);
+    const height = popupRef.current?.offsetHeight || 308;
 
     const spaceBelow = viewportHeight - rect.bottom - POPUP_GAP - VIEWPORT_EDGE;
     const spaceAbove = rect.top - POPUP_GAP - VIEWPORT_EDGE;
@@ -352,7 +352,7 @@ export default function TimePickerField({
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={`Choose ${label.toLowerCase()}`}
-            className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 transition-colors hover:text-slate-700 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:text-slate-200"
+            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
             disabled={disabled}
             onClick={toggleOpen}
             onMouseDown={(event) => event.preventDefault()}
@@ -389,7 +389,7 @@ export default function TimePickerField({
             style={
               {
                 position: "fixed",
-                zIndex: 10050,
+                zIndex: 1100,
                 visibility: popupPos ? "visible" : "hidden",
                 top: popupPos?.top ?? 0,
                 left: popupPos?.left ?? 0,
@@ -399,12 +399,12 @@ export default function TimePickerField({
           >
             {/* Header with exact-time input */}
             <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 dark:border-slate-700/80">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 {label}
               </span>
               <input
                 aria-label={`Type ${label.toLowerCase()}`}
-                className="w-24 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-right font-mono text-xs font-bold tabular-nums text-slate-900 transition-colors focus:border-primary-700 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:focus:border-primary-500 dark:focus:bg-slate-900"
+                className="w-24 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-right font-mono text-base font-bold tabular-nums text-slate-900 transition-colors focus:border-primary-700 focus:bg-white focus:outline-none sm:text-xs dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:focus:border-primary-500 dark:focus:bg-slate-900"
                 onBlur={commitManualInput}
                 onChange={(event) => setManualInput(event.target.value)}
                 onKeyDown={(event) => {
@@ -430,7 +430,7 @@ export default function TimePickerField({
             >
               {/* Hours */}
               <div className="flex flex-col">
-                <span className="mb-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <span className="mb-1 text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   HR
                 </span>
                 <div className="no-scrollbar flex h-48 flex-col gap-0.5 overflow-y-auto rounded-lg bg-slate-50/70 p-1 dark:bg-slate-900/40">
@@ -446,7 +446,7 @@ export default function TimePickerField({
                     return (
                       <button
                         aria-pressed={isSelected}
-                        className={`flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md font-mono text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                        className={`flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-md font-mono text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-35 pointer-coarse:h-11 ${
                           isSelected
                             ? "bg-primary-700 text-white shadow-xs dark:bg-primary-600"
                             : "text-slate-700 hover:bg-primary-50 hover:text-primary-800 dark:text-slate-200 dark:hover:bg-primary-950/50 dark:hover:text-primary-300"
@@ -466,7 +466,7 @@ export default function TimePickerField({
 
               {/* Minutes */}
               <div className="flex flex-col">
-                <span className="mb-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                <span className="mb-1 text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   MIN
                 </span>
                 <div className="no-scrollbar flex h-48 flex-col gap-0.5 overflow-y-auto rounded-lg bg-slate-50/70 p-1 dark:bg-slate-900/40">
@@ -476,7 +476,7 @@ export default function TimePickerField({
                     return (
                       <button
                         aria-pressed={isSelected}
-                        className={`flex h-8 shrink-0 cursor-pointer items-center justify-center rounded-md font-mono text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                        className={`flex h-9 shrink-0 cursor-pointer items-center justify-center rounded-md font-mono text-xs font-semibold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-35 pointer-coarse:h-11 ${
                           isSelected
                             ? "bg-primary-700 text-white shadow-xs dark:bg-primary-600"
                             : "text-slate-700 hover:bg-primary-50 hover:text-primary-800 dark:text-slate-200 dark:hover:bg-primary-950/50 dark:hover:text-primary-300"
@@ -497,7 +497,7 @@ export default function TimePickerField({
               {/* AM / PM */}
               {!is24h && (
                 <div className="flex flex-col">
-                  <span className="mb-1 text-center text-[10px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                  <span className="mb-1 text-center text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                     AM/PM
                   </span>
                   <div className="flex h-48 flex-col gap-1.5 rounded-lg bg-slate-50/70 p-1 dark:bg-slate-900/40">
@@ -507,7 +507,7 @@ export default function TimePickerField({
                       return (
                         <button
                           aria-pressed={isSelected}
-                          className={`flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-xs font-bold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                          className={`flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-md text-xs font-bold tracking-wide transition-colors disabled:cursor-not-allowed disabled:opacity-35 pointer-coarse:h-11 ${
                             isSelected
                               ? "bg-primary-700 text-white shadow-xs dark:bg-primary-600"
                               : "text-slate-700 hover:bg-primary-50 hover:text-primary-800 dark:text-slate-200 dark:hover:bg-primary-950/50 dark:hover:text-primary-300"

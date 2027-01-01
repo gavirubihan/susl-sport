@@ -5,8 +5,16 @@ import FloatingField from "../ui/FloatingField";
 import TimePickerField from "../ui/TimePickerField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
+import IconButton from "../ui/IconButton";
 import Modal from "../ui/Modal";
+import ConfirmDialog from "../ui/ConfirmDialog";
 import EmptyState from "../ui/EmptyState";
+import {
+  ResponsiveTableSkeleton,
+  TimetableCalendarSkeleton,
+} from "../ui/Skeleton";
+import { useToast } from "../ui/ToastProvider";
+import { useAdminReady } from "../layout/AdminAuthContext";
 import Icon from "../icons/Icon";
 import {
   createPracticeSession,
@@ -49,11 +57,15 @@ function formatTime(time: string): string {
 }
 
 export default function PracticeTimetableManagement({ sport }: PracticeTimetableManagementProps) {
+  const adminReady = useAdminReady();
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
+  const toast = useToast();
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<PracticeSessionRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [sessionModal, setSessionModal] = useState<"add" | "edit" | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -75,8 +87,9 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
   }, [sportId]);
 
   useEffect(() => {
+    if (!adminReady) return;
     void loadSessions();
-  }, [loadSessions]);
+  }, [adminReady, loadSessions]);
 
   const openAddSession = () => {
     setDraft(EMPTY_DRAFT);
@@ -142,6 +155,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
       await loadSessions();
       setSessionModal(null);
       setEditingId(null);
+      toast.success(editingId ? "Practice session updated." : "Practice session added.");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to save session.");
     } finally {
@@ -149,17 +163,24 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
     }
   };
 
-  const handleDelete = async (sessionId: string) => {
+  const handleConfirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
     setErrorMsg("");
     try {
-      await deletePracticeSession(sportId, sessionId);
-      setSessions((current) => current.filter((item) => item.id !== sessionId));
-      if (editingId === sessionId) {
+      await deletePracticeSession(sportId, pendingDelete.id);
+      setSessions((current) => current.filter((item) => item.id !== pendingDelete.id));
+      if (editingId === pendingDelete.id) {
         setSessionModal(null);
         setEditingId(null);
       }
+      toast.success(`${pendingDelete.day} session deleted.`);
+      setPendingDelete(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete session.");
+      toast.error(err instanceof Error ? err.message : "Failed to delete session.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -232,7 +253,23 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
       </div>
 
       {loading ? (
-        <div className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+        view === "calendar" ? (
+          <TimetableCalendarSkeleton />
+        ) : (
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <ResponsiveTableSkeleton
+              rows={5}
+              headers={[
+                "Day",
+                "Time",
+                "Type",
+                "Location",
+                "Notes",
+                { label: "Actions", align: "right" },
+              ]}
+            />
+          </section>
+        )
       ) : view === "calendar" ? (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
@@ -246,7 +283,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                   <header className="mb-2 flex items-center justify-between text-xs font-bold">
                     <strong className="text-slate-900 dark:text-slate-100">{day.slice(0, 3)}</strong>
                     {daySessions.length > 0 && (
-                      <span className="grid h-4 w-4 place-items-center rounded-full bg-primary-100 text-[10px] text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                      <span className="grid h-4 w-4 place-items-center rounded-full bg-primary-100 text-xs text-primary-700 dark:bg-primary-950 dark:text-primary-300">
                         {daySessions.length}
                       </span>
                     )}
@@ -260,20 +297,20 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                         onClick={() => openEditSession(session)}
                         type="button"
                       >
-                        <strong className="text-[11px] font-bold text-primary-800 dark:text-primary-300">
+                        <strong className="text-xs font-bold text-primary-800 dark:text-primary-300">
                           {formatTime(session.startTime)}
                         </strong>
-                        <span className="text-[10px] font-medium text-slate-500 dark:text-slate-300">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-300">
                           {session.sessionType}
                         </span>
-                        <span className="mt-0.5 flex items-center gap-1 truncate text-[10px] text-slate-500 dark:text-slate-400">
+                        <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400">
                           <Icon name="location" size={11} className="shrink-0" />
                           <span className="truncate">{session.location}</span>
                         </span>
                       </button>
                     ))}
                     {!daySessions.length && (
-                      <span className="my-auto text-center text-[11px] text-slate-400">
+                      <span className="my-auto text-center text-xs text-slate-500 dark:text-slate-400">
                         No session
                       </span>
                     )}
@@ -286,75 +323,122 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
       ) : (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
           {sessions.length ? (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[620px] text-left text-xs">
-                <thead className="border-b border-slate-100 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/40">
-                  <tr>
-                    <th className="px-6 py-3.5">Day</th>
-                    <th className="px-6 py-3.5">Time</th>
-                    <th className="px-6 py-3.5">Type</th>
-                    <th className="px-6 py-3.5">Location</th>
-                    <th className="px-6 py-3.5">Notes</th>
-                    <th className="px-6 py-3.5 text-right">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                  {sessions.map((session) => (
-                    <tr
-                      key={session.id}
-                      onClick={() => openEditSession(session)}
-                      className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                    >
-                      <td className="px-6 py-3.5 font-bold text-slate-900 dark:text-slate-100">
-                        {session.day}
-                      </td>
-                      <td className="px-6 py-3.5 whitespace-nowrap">
-                        {formatTime(session.startTime)} – {formatTime(session.endTime)}
-                      </td>
-                      <td className="px-6 py-3.5">
-                        <span className="inline-flex rounded-full bg-primary-50 px-2.5 py-0.5 text-[10px] font-semibold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
-                          {session.sessionType}
-                        </span>
-                      </td>
-                      <td className="px-6 py-3.5">
-                        <span className="flex items-center gap-1.5">
-                          <Icon name="location" size={14} className="shrink-0 text-slate-400" />
-                          <span>{session.location}</span>
-                        </span>
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
-                        {session.notes || "—"}
-                      </td>
-                      <td className="px-6 py-3.5 text-right">
-                        <div
-                          className="flex items-center justify-end gap-2"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            aria-label={`Edit ${session.day} session`}
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                            onClick={() => openEditSession(session)}
-                            type="button"
-                          >
-                            <Icon name="pencil" size={15} />
-                          </button>
-                          <button
-                            aria-label={`Delete ${session.day} session`}
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                            onClick={() => void handleDelete(session.id)}
-                            type="button"
-                          >
-                            <Icon name="trash" size={15} />
-                          </button>
+            <>
+              {/* Mobile card list */}
+              <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+                {sessions.map((session) => (
+                  <li key={session.id} className="p-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <strong className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                            {session.day}
+                          </strong>
+                          <span className="inline-flex rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+                            {session.sessionType}
+                          </span>
                         </div>
-                      </td>
+                        <p className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-300">
+                          {formatTime(session.startTime)} – {formatTime(session.endTime)}
+                        </p>
+                        <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                          <Icon name="location" size={14} className="shrink-0" />
+                          <span className="truncate">{session.location}</span>
+                        </p>
+                        {session.notes && (
+                          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                            {session.notes}
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        <IconButton
+                          label={`Edit ${session.day} session`}
+                          onClick={() => openEditSession(session)}
+                        >
+                          <Icon name="pencil" size={16} />
+                        </IconButton>
+                        <IconButton
+                          label={`Delete ${session.day} session`}
+                          onClick={() => setPendingDelete(session)}
+                          variant="danger"
+                        >
+                          <Icon name="trash" size={16} />
+                        </IconButton>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+
+              {/* Desktop table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full min-w-[620px] text-left text-sm">
+                  <thead className="border-b border-slate-100 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                    <tr>
+                      <th className="px-6 py-3.5">Day</th>
+                      <th className="px-6 py-3.5">Time</th>
+                      <th className="px-6 py-3.5">Type</th>
+                      <th className="px-6 py-3.5">Location</th>
+                      <th className="px-6 py-3.5">Notes</th>
+                      <th className="px-6 py-3.5 text-right">
+                        <span className="sr-only">Actions</span>
+                      </th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                    {sessions.map((session) => (
+                      <tr
+                        key={session.id}
+                        onClick={() => openEditSession(session)}
+                        className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      >
+                        <td className="px-6 py-3.5 font-bold text-slate-900 dark:text-slate-100">
+                          {session.day}
+                        </td>
+                        <td className="whitespace-nowrap px-6 py-3.5">
+                          {formatTime(session.startTime)} – {formatTime(session.endTime)}
+                        </td>
+                        <td className="px-6 py-3.5">
+                          <span className="inline-flex rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+                            {session.sessionType}
+                          </span>
+                        </td>
+                        <td className="px-6 py-3.5">
+                          <span className="flex items-center gap-1.5">
+                            <Icon name="location" size={14} className="shrink-0 text-slate-400" />
+                            <span>{session.location}</span>
+                          </span>
+                        </td>
+                        <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
+                          {session.notes || "—"}
+                        </td>
+                        <td className="px-6 py-3.5 text-right">
+                          <div
+                            className="flex items-center justify-end gap-1"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <IconButton
+                              label={`Edit ${session.day} session`}
+                              onClick={() => openEditSession(session)}
+                            >
+                              <Icon name="pencil" size={15} />
+                            </IconButton>
+                            <IconButton
+                              label={`Delete ${session.day} session`}
+                              onClick={() => setPendingDelete(session)}
+                              variant="danger"
+                            >
+                              <Icon name="trash" size={15} />
+                            </IconButton>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <EmptyState
               icon="calendar"
@@ -379,7 +463,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               Weekly timetable
             </span>
             <h2 id="session-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -388,7 +472,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
           </div>
           <button
             aria-label="Close session form"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeSessionModal}
             type="button"
           >
@@ -457,14 +541,14 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="sessionNotes"
-                className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-400"
               >
                 Notes (optional)
               </label>
               <textarea
                 id="sessionNotes"
                 rows={3}
-                className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 placeholder="Add instructions or session details"
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, notes: event.target.value }))
@@ -474,7 +558,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
             </div>
 
             {formError && (
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+              <span className="text-base md:text-sm font-semibold text-red-600 dark:text-red-400">
                 {formError}
               </span>
             )}
@@ -486,7 +570,10 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                 variant="danger"
                 size="sm"
                 disabled={saving}
-                onClick={() => void handleDelete(editingId)}
+                onClick={() => {
+                  const target = sessions.find((item) => item.id === editingId) ?? null;
+                  if (target) setPendingDelete(target);
+                }}
                 type="button"
               >
                 <Icon name="trash" size={15} /> Delete
@@ -516,6 +603,20 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
           </footer>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title="Delete this session?"
+        description={
+          pendingDelete
+            ? `The ${pendingDelete.day} (${formatTime(pendingDelete.startTime)} – ${formatTime(pendingDelete.endTime)}) practice session will be permanently removed.`
+            : ""
+        }
+        confirmLabel="Delete session"
+        loading={deleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void handleConfirmDelete()}
+      />
     </div>
   );
 }

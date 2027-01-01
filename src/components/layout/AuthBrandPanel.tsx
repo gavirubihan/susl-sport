@@ -2,7 +2,7 @@ import Brand from "./Brand";
 
 export default function AuthBrandPanel() {
   return (
-    <aside className="sticky top-0 hidden h-screen flex-col justify-between overflow-hidden bg-primary-700 p-12 text-white lg:flex lg:w-1/2">
+    <aside className="sticky top-0 hidden h-dvh flex-col justify-between overflow-hidden bg-primary-700 p-12 text-white lg:flex lg:w-1/2">
       <div className="pointer-events-none absolute inset-0 opacity-15" aria-hidden="true">
         {Array.from({ length: 12 }).map((_, index) => (
           <i
@@ -25,7 +25,7 @@ export default function AuthBrandPanel() {
           University Sports Portal
         </span>
         <p className="text-4xl font-extrabold tracking-tight leading-tight text-white xl:text-5xl">
-          Where campus<br />comes to play.
+          Where the university<br />comes to play.
         </p>
         <p className="max-w-md text-sm text-primary-100/90 leading-relaxed">
           Discover your sport, join a team, and represent Sabaragamuwa with pride.

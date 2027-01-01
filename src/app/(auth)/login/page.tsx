@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import FloatingField from "@/components/ui/FloatingField";
 import Button from "@/components/ui/Button";
+import IconButton from "@/components/ui/IconButton";
 import Icon from "@/components/icons/Icon";
 import { loginWithIndex, loginWithStaffEmail } from "@/lib/services/auth";
 import { INDEX_NO_REGEX } from "@/lib/contracts/auth";
@@ -189,7 +190,10 @@ export default function LoginPage() {
 
       <form className="flex flex-col gap-4" onSubmit={handleLogin}>
         <FloatingField
+          autoCapitalize="characters"
           autoComplete="username"
+          autoCorrect="off"
+          enterKeyHint="next"
           id="loginIndex"
           label="Index Number or Staff Email"
           onChange={(event) => {
@@ -199,22 +203,22 @@ export default function LoginPage() {
           }}
           placeholder="22CIS0275 or admin@sab.ac.lk"
           required
+          spellCheck={false}
           type="text"
           value={identifier}
         />
 
         <FloatingField
           action={
-            <button
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+            <IconButton
+              label={showPassword ? "Hide password" : "Show password"}
               onClick={() => setShowPassword((visible) => !visible)}
-              type="button"
             >
               <Icon name={showPassword ? "eye-off" : "eye"} size={17} />
-            </button>
+            </IconButton>
           }
           autoComplete="current-password"
+          enterKeyHint="go"
           id="loginPassword"
           label="Password"
           onChange={(event) => {
@@ -258,7 +262,7 @@ export default function LoginPage() {
         <div className="absolute inset-0 flex items-center">
           <div className="w-full border-t border-slate-200 dark:border-slate-800" />
         </div>
-        <span className="relative bg-white px-3 text-xs text-slate-400 dark:bg-slate-900">
+        <span className="relative bg-white px-3 text-xs text-slate-500 dark:text-slate-400 dark:bg-slate-900">
           New here?
         </span>
       </div>

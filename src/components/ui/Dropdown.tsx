@@ -80,10 +80,10 @@ export type DropdownMultiProps = DropdownCommonProps & {
 };
 
 const SIZE_CLASSES: Record<DropdownSize, string> = {
-  xs: "h-7 px-2.5 text-[11px]",
-  sm: "h-10 px-3 text-xs",
-  md: "h-11 px-3.5 text-[13px]",
-  lg: "h-12 px-3.5 text-[13px]",
+  xs: "h-8 pointer-coarse:h-10 px-2.5 text-xs",
+  sm: "h-10 pointer-coarse:h-11 px-3 text-sm",
+  md: "h-11 px-3.5 text-base md:text-sm",
+  lg: "h-12 px-3.5 text-base md:text-sm",
 };
 
 const FOCUS_CLASSES =
@@ -470,7 +470,7 @@ export default function Dropdown(props: DropdownProps) {
         {useNotchedLabel && (
           <fieldset
             aria-hidden="true"
-            className={`pointer-events-none absolute -top-[5px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[7px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
+            className={`pointer-events-none absolute -top-[6px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[7px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
               hasError
                 ? "border-red-500 dark:border-red-500"
                 : open
@@ -480,7 +480,7 @@ export default function Dropdown(props: DropdownProps) {
                     : "border-slate-200 group-hover:border-slate-300 group-focus-within:border-primary-700 dark:border-slate-700 dark:group-hover:border-slate-600 dark:group-focus-within:border-primary-500"
             }`}
           >
-            <legend className="invisible block h-[10px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-[10px] font-semibold leading-none">
+            <legend className="invisible block h-[12px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-xs font-semibold leading-none">
               <span>{label}</span>
             </legend>
           </fieldset>
@@ -488,14 +488,14 @@ export default function Dropdown(props: DropdownProps) {
 
         {label && (
           <label
-            className={`pointer-events-none absolute z-10 px-1 text-[10px] font-semibold leading-none whitespace-nowrap transition-colors ${
+            className={`pointer-events-none absolute z-10 px-1 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
               useNotchedLabel
-                ? "-top-[7px] left-2 bg-transparent"
-                : "-top-2 left-2.5 bg-transparent"
+                ? "-top-[8px] left-2 bg-transparent"
+                : "-top-2.5 left-2.5 bg-transparent"
             } ${
               hasError
                 ? "text-red-600 dark:text-red-400"
-                : "text-slate-500 group-focus-within:text-primary-700 dark:text-slate-400 dark:group-focus-within:text-primary-400"
+                : "text-slate-600 group-focus-within:text-primary-700 dark:text-slate-300 dark:group-focus-within:text-primary-400"
             }`}
             htmlFor={triggerId}
             id={labelId}
@@ -516,7 +516,7 @@ export default function Dropdown(props: DropdownProps) {
 
       {(error || helper) && (
         <span
-          className={`mt-1 block px-1 text-[11px] leading-tight ${
+          className={`mt-1 block px-1 text-xs leading-snug ${
             hasError ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"
           }`}
           id={messageId}
@@ -542,7 +542,7 @@ export default function Dropdown(props: DropdownProps) {
             style={
               {
                 position: "fixed",
-                zIndex: 10000,
+                zIndex: 1100,
                 visibility: menuPosition ? "visible" : "hidden",
                 left: menuPosition?.left ?? 0,
                 top: menuPosition?.top,

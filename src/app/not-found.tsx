@@ -5,7 +5,7 @@ import Brand from "@/components/layout/Brand";
 
 export default function NotFound() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-slate-50 p-6 text-center dark:bg-slate-950">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-slate-50 p-6 text-center dark:bg-slate-950">
       <div className="mb-8">
         <Brand />
       </div>

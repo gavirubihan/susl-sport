@@ -21,6 +21,8 @@ export type IconName =
   | "mail-check"
   | "menu"
   | "moon"
+  | "pause"
+  | "play"
   | "sun"
   | "people"
   | "pencil"

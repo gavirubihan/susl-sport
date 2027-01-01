@@ -12,10 +12,13 @@ import {
 import FloatingField from "../ui/FloatingField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
+import AppImage from "../ui/AppImage";
 import EmptyState from "../ui/EmptyState";
+import { SportDetailsEditorSkeleton } from "../ui/Skeleton";
 import Icon from "../icons/Icon";
 import SportLogo from "../icons/SportLogo";
 import { useAuth } from "@/hooks/useAuth";
+import { useAdminReady } from "../layout/AdminAuthContext";
 import { getManagedSport, updateSportDetails } from "@/lib/services/sportsAdmin";
 import { uploadImage } from "@/lib/services/cloudinary";
 import type {
@@ -30,6 +33,7 @@ export type SportDetailsEditorProps = {
 };
 
 export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
+  const adminReady = useAdminReady();
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
   const { isSuperAdmin } = useAuth();
 
@@ -98,8 +102,9 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
   }, [sportId]);
 
   useEffect(() => {
+    if (!adminReady) return;
     void loadSport();
-  }, [loadSport]);
+  }, [adminReady, loadSport]);
 
   const {
     basicInfoDirty,
@@ -298,13 +303,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-6 pb-16">
-        <div className="h-12 w-64 animate-pulse rounded-xl bg-slate-200 dark:bg-slate-800" />
-        <div className="h-52 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
-        <div className="h-52 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
-      </div>
-    );
+    return <SportDetailsEditorSkeleton />;
   }
 
   if (loadError || !loadedSport) {
@@ -377,7 +376,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
             <div className="flex flex-wrap items-center gap-2">
               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Basic Info</h3>
               {basicInfoDirty && (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                   Modified
                 </span>
               )}
@@ -387,7 +386,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
             </p>
           </div>
           {!isSuperAdmin && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               <Icon name="shield" size={12} />
               Managed by Super Admin
             </span>
@@ -437,7 +436,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
             <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
               Public status
             </strong>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {status === "active"
                 ? "The sport is visible and accepting registrations."
                 : "The public sport page is hidden."}
@@ -488,7 +487,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Description</h3>
             {descriptionDirty && (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                 Modified
               </span>
             )}
@@ -503,10 +502,10 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           required
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 p-3 text-xs leading-relaxed text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm leading-relaxed text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           placeholder="Describe training, competitions, and how students can join..."
         />
-        <span className="mt-1.5 block text-[11px] text-slate-400">
+        <span className="mt-1.5 block text-xs text-slate-500 dark:text-slate-400">
           {description.length} / 1500 characters (minimum 10)
         </span>
       </section>
@@ -523,7 +522,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">Contact Info</h3>
             {contactDirty && (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                 Modified
               </span>
             )}
@@ -575,7 +574,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
               Sport Branding &amp; Media
             </h3>
             {mediaDirty && (
-              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+              <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                 Modified
               </span>
             )}
@@ -600,7 +599,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
                 Sport Logo
               </strong>
               <span
-                className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
+                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                   logoUrl
                     ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
                     : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
@@ -609,12 +608,12 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
                 {logoUrl ? "Custom logo" : "Default icon"}
               </span>
               {logoDirty && (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                   Unsaved
                 </span>
               )}
             </div>
-            <p className="max-w-lg text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="max-w-lg text-xs text-slate-500 dark:text-slate-400">
               Shown as the sport emblem on the public sport page and directory. Square PNG, JPG,
               or WebP (max 5 MB).
             </p>
@@ -671,14 +670,17 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           <div className="relative flex h-32 w-52 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
             {coverImageUrl ? (
               <>
-                <img
+                <AppImage
                   alt={`${loadedSport.name} cover preview`}
                   src={coverImageUrl}
-                  className="h-full w-full object-cover"
+                  fill
+                  sizes="208px"
+                  cloudinary={{ width: 420, height: 256, crop: "fill" }}
+                  className="object-cover"
                 />
                 <span
-                  className={`absolute bottom-2 left-2 rounded px-1.5 py-0.5 text-[10px] font-medium backdrop-blur-xs ${
-                    coverDirty ? "bg-amber-500/90 text-white" : "bg-black/60 text-white"
+                  className={`absolute bottom-2 left-2 rounded px-1.5 py-0.5 text-xs font-medium backdrop-blur-xs ${
+                    coverDirty ? "bg-amber-600/90 text-white" : "bg-black/65 text-white"
                   }`}
                 >
                   {coverDirty ? "Unsaved cover" : "Current cover"}
@@ -695,12 +697,12 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
                 Cover Image
               </strong>
               {coverDirty && !coverImageUrl && (
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
+                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/60 dark:text-amber-300">
                   Cover removed · unsaved
                 </span>
               )}
             </div>
-            <p className="max-w-lg text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="max-w-lg text-xs text-slate-500 dark:text-slate-400">
               Shown at the top of the public sport page and in the directory. Recommended 1600 ×
               900px, JPG, PNG, or WebP (max 5 MB).
             </p>
@@ -769,7 +771,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                   You have unsaved changes
                 </strong>
-                <span className="block truncate text-[11px] text-slate-500 dark:text-slate-400">
+                <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
                   Modified: {changedSections.join(", ")}
                 </span>
               </div>

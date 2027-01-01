@@ -77,8 +77,8 @@ export function buildOtpEmail(code: string, purpose: OtpPurpose): Omit<EmailMess
     : "SUSL Sports Portal — Verify Your Email";
   const heading = isReset ? "Reset your password" : "Verify your university email";
   const intro = isReset
-    ? "Use the one-time code below to reset your Campus Sports Portal password."
-    : "Use the one-time code below to verify your email and activate your Campus Sports Portal account.";
+    ? "Use the one-time code below to reset your University Sports Portal password."
+    : "Use the one-time code below to verify your email and activate your University Sports Portal account.";
 
   const text = `${heading}\n\n${intro}\n\nCode: ${code}\n\nThis code expires in 10 minutes. If you did not request this, you can safely ignore this email.`;
 

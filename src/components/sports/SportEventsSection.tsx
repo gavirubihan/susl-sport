@@ -2,6 +2,8 @@
 
 import { useState, useMemo } from "react";
 import Icon from "@/components/icons/Icon";
+import IconButton from "@/components/ui/IconButton";
+import AppImage from "@/components/ui/AppImage";
 import StatusPill from "@/components/ui/StatusPill";
 import Modal from "@/components/ui/Modal";
 import { formatIsoDate, getFallbackSportCover } from "@/lib/utils/sportIcon";
@@ -201,26 +203,27 @@ export default function SportEventsSection({
                 className="group flex flex-col justify-between rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs transition-all hover:border-primary-300 hover:shadow-md sm:p-4 dark:border-slate-800 dark:bg-slate-900"
               >
                 <div className="flex items-start gap-3 sm:gap-4">
-                  <div
+                  <button
+                    type="button"
                     onClick={() => setSelectedEvent(event)}
-                    className="relative aspect-square h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-slate-100 bg-slate-950 sm:h-24 sm:w-24 md:h-28 md:w-28 dark:border-slate-800"
-                    title="Click to view flyer"
+                    aria-label={`View flyer for ${event.title}`}
+                    className="group/flyer relative aspect-square h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-slate-100 bg-slate-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 sm:h-24 sm:w-24 md:h-28 md:w-28 dark:border-slate-800"
                   >
-                    <img
+                    <AppImage
                       src={event.flyerImage}
-                      alt={event.title}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.src = fallbackImage;
-                      }}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 80px, (max-width: 768px) 96px, 112px"
+                      cloudinary={{ width: 240, height: 240, crop: "fill" }}
+                      fallbackSrc={fallbackImage}
+                      className="object-cover transition-transform duration-300 group-hover/flyer:scale-105"
                     />
-                    <div className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition-opacity group-hover:opacity-100">
-                      <span className="grid h-6 w-6 place-items-center rounded-full bg-white/90 text-slate-900 shadow-xs">
-                        <Icon name="eye" size={13} />
+                    <div className="absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 transition-opacity group-hover/flyer:opacity-100 pointer-coarse:opacity-100">
+                      <span className="grid size-7 place-items-center rounded-full bg-white/90 text-slate-900 shadow-xs">
+                        <Icon name="eye" size={14} />
                       </span>
                     </div>
-                  </div>
+                  </button>
 
                   <div className="flex min-w-0 flex-1 flex-col justify-between">
                     <div>
@@ -228,19 +231,22 @@ export default function SportEventsSection({
                         <StatusPill tone={isUpcoming ? "success" : "neutral"} size="sm">
                           {event.status}
                         </StatusPill>
-                        <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400 sm:text-[11px] dark:text-slate-500">
+                        <span className="truncate text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                           {event.type}
                         </span>
                       </div>
 
-                      <h3
-                        onClick={() => setSelectedEvent(event)}
-                        className="mt-1.5 line-clamp-2 cursor-pointer text-sm font-bold leading-snug text-slate-900 transition-colors hover:text-primary-700 sm:text-base dark:text-slate-100 dark:group-hover:text-primary-400"
-                      >
-                        {event.title}
+                      <h3 className="mt-1.5 text-sm font-bold leading-snug sm:text-base">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedEvent(event)}
+                          className="line-clamp-2 cursor-pointer text-left text-slate-900 transition-colors hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 dark:text-slate-100 dark:hover:text-primary-400"
+                        >
+                          {event.title}
+                        </button>
                       </h3>
 
-                      <div className="mt-1.5 space-y-0.5 text-[11px] text-slate-500 sm:text-xs dark:text-slate-400">
+                      <div className="mt-1.5 space-y-0.5 text-xs text-slate-500 sm:text-xs dark:text-slate-400">
                         <p className="flex items-center gap-1.5 truncate font-medium text-slate-700 dark:text-slate-300">
                           <Icon
                             name="calendar"
@@ -271,7 +277,7 @@ export default function SportEventsSection({
                   <button
                     type="button"
                     onClick={() => handleAddToCalendar(event)}
-                    className="flex cursor-pointer items-center gap-1 text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                    className="flex cursor-pointer items-center gap-1 text-xs font-medium text-slate-500 transition-colors hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                     title="Add to Calendar"
                   >
                     <Icon name="calendar" size={12} />
@@ -295,7 +301,7 @@ export default function SportEventsSection({
           <div>
             <div className="mb-4 flex items-start justify-between gap-3 border-b border-slate-100 pb-3 dark:border-slate-800">
               <div className="min-w-0 flex-1">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                   {selectedEvent.type}
                 </span>
                 <h2
@@ -305,15 +311,13 @@ export default function SportEventsSection({
                   {selectedEvent.title}
                 </h2>
               </div>
-              <button
-                aria-label="Close event details"
-                autoFocus
-                className="grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              <IconButton
+                data-autofocus
+                label="Close event details"
                 onClick={() => setSelectedEvent(null)}
-                type="button"
               >
                 <Icon name="x" size={19} />
-              </button>
+              </IconButton>
             </div>
 
             <div className="flex flex-col gap-4 sm:flex-row sm:gap-6">
@@ -321,16 +325,20 @@ export default function SportEventsSection({
                 href={selectedEvent.flyerImage}
                 target="_blank"
                 rel="noreferrer"
-                title="Click to view full image"
+                title="Open full image"
                 className="group/img relative mx-auto aspect-square h-44 w-44 shrink-0 cursor-zoom-in overflow-hidden rounded-xl border border-slate-200 bg-slate-950 shadow-xs sm:mx-0 sm:h-60 sm:w-60 md:h-68 md:w-68 dark:border-slate-800"
               >
-                <img
+                <AppImage
                   src={selectedEvent.flyerImage}
                   alt={selectedEvent.title}
-                  className="h-full w-full object-cover transition-transform duration-300 group-hover/img:scale-105"
+                  fill
+                  sizes="(max-width: 640px) 176px, 272px"
+                  cloudinary={{ width: 600, height: 600, crop: "fill" }}
+                  fallbackSrc={fallbackImage}
+                  className="object-cover transition-transform duration-300 group-hover/img:scale-105"
                 />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity group-hover/img:opacity-100">
-                  <span className="rounded-full bg-black/60 px-2.5 py-1 text-[10px] font-medium text-white backdrop-blur-xs">
+                <div className="absolute inset-0 flex items-center justify-center bg-black/20 opacity-0 transition-opacity group-hover/img:opacity-100 pointer-coarse:opacity-100">
+                  <span className="rounded-full bg-black/65 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-xs">
                     Enlarge
                   </span>
                 </div>
