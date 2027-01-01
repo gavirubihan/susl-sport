@@ -56,6 +56,13 @@ export default function Icon({ name, size = 20, className = "" }: { name: IconNa
         <path d="M4 19h16" />
       </>
     ),
+    "external-link": (
+      <>
+        <path d="M15 3h6v6" />
+        <path d="M10 14 21 3" />
+        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </>
+    ),
     football: (
       <>
         <path d="m12 3 5 3 2 6-3 6H8l-3-6 2-6z" />
@@ -90,6 +97,13 @@ export default function Icon({ name, size = 20, className = "" }: { name: IconNa
       <>
         <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z" />
         <circle cx="12" cy="10" r="2.5" />
+      </>
+    ),
+    logout: (
+      <>
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <path d="m16 17 5-5-5-5" />
+        <path d="M21 12H9" />
       </>
     ),
     mail: (

@@ -5,7 +5,12 @@ import Link from "next/link";
 import Icon from "../icons/Icon";
 import { heroSlides } from "../../data/heroSlides";
 
-export default function Hero() {
+export type HeroProps = {
+  activeStudentsCount?: number;
+  totalSportsCount?: number;
+};
+
+export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: HeroProps = {}) {
   const [activeSlide, setActiveSlide] = useState(0);
   const [slideshowPaused, setSlideshowPaused] = useState(false);
 
@@ -81,7 +86,7 @@ export default function Hero() {
               href="#about"
             >
               Learn More
-              <Icon name="chevron" size={18} />
+              <Icon name="chevron" size={18} className="rotate-90" />
             </Link>
           </div>
 
@@ -98,7 +103,23 @@ export default function Hero() {
               </span>
             </div>
             <p className="text-xs text-slate-300">
-              <strong className="font-semibold text-white">1,280+ students</strong> already participate
+              {activeStudentsCount > 0 ? (
+                <>
+                  <strong className="font-semibold text-white">
+                    {activeStudentsCount.toLocaleString()} student
+                    {activeStudentsCount === 1 ? "" : "s"}
+                  </strong>{" "}
+                  across {totalSportsCount} campus sport{totalSportsCount === 1 ? "" : "s"}
+                </>
+              ) : (
+                <>
+                  Explore{" "}
+                  <strong className="font-semibold text-white">
+                    {totalSportsCount > 0 ? `${totalSportsCount} campus sports` : "university sports"}
+                  </strong>{" "}
+                  at SUSL
+                </>
+              )}
             </p>
           </div>
         </div>

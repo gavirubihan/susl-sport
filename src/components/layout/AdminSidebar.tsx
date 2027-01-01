@@ -22,6 +22,7 @@ export type AdminSidebarProps = {
     label: string;
     icon?: IconName;
   };
+  footerSlot?: ReactNode;
   className?: string;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
@@ -34,6 +35,7 @@ export default function AdminSidebar({
   onSelectSection,
   navAriaLabel = "Administration navigation",
   footerLink = { href: "/", label: "Public portal", icon: "arrow" },
+  footerSlot,
   className = "",
   mobileOpen = false,
   onCloseMobile,
@@ -41,7 +43,6 @@ export default function AdminSidebar({
   const [shouldRenderMobile, setShouldRenderMobile] = useState(mobileOpen);
   const [isClosingMobile, setIsClosingMobile] = useState(false);
 
-  // Smooth mobile drawer lifecycle
   useEffect(() => {
     if (mobileOpen) {
       setShouldRenderMobile(true);
@@ -56,7 +57,6 @@ export default function AdminSidebar({
     }
   }, [mobileOpen, shouldRenderMobile]);
 
-  // Prevent background scrolling and handle Escape key when mobile sidebar is open
   useEffect(() => {
     if (!shouldRenderMobile) return;
 
@@ -80,7 +80,7 @@ export default function AdminSidebar({
     <nav aria-label={navAriaLabel} className="flex flex-col gap-1">
       {navItems.map((item) => {
         const isActive = activeSection === item.label;
-        const commonClasses = `flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer text-left ${
+        const commonClasses = `flex min-h-[42px] items-center gap-3 rounded-xl px-3.5 text-xs font-semibold transition-all cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 ${
           isActive
             ? "bg-primary-50 text-primary-700 font-bold shadow-xs dark:bg-primary-950/60 dark:text-primary-300"
             : "text-slate-600 hover:bg-slate-50 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-slate-200"
@@ -121,39 +121,47 @@ export default function AdminSidebar({
     </nav>
   );
 
+  const renderFooter = (isMobile = false) => {
+    if (!footerSlot && !footerLink) return null;
+    return (
+      <div className="mt-auto space-y-2 border-t border-slate-200/80 pb-1 pt-3 dark:border-slate-800/80">
+        {footerSlot}
+        {footerLink && (
+          <Link
+            href={footerLink.href}
+            onClick={isMobile ? onCloseMobile : undefined}
+            className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 hover:text-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 dark:text-slate-400 dark:hover:bg-slate-800/60 dark:hover:text-primary-300"
+          >
+            <Icon name={footerLink.icon || "arrow"} size={17} />
+            <span>{footerLink.label}</span>
+          </Link>
+        )}
+      </div>
+    );
+  };
+
   return (
     <>
-      {/* Desktop Sidebar (visible on md and up) */}
+      {/* Desktop Sidebar — top brand rail matches AdminHeader h-[68px] */}
       <aside
-        className={`sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white p-5 transition-colors dark:border-slate-800 dark:bg-slate-900 md:flex ${className}`}
+        className={`sticky top-0 hidden h-screen w-64 shrink-0 flex-col border-r border-slate-200/80 bg-white transition-colors md:flex dark:border-slate-800/80 dark:bg-slate-900 ${className}`}
       >
-        <div className="mb-6 px-1">
+        <div className="flex h-16 shrink-0 items-center border-b border-slate-200/80 px-5 dark:border-slate-800/80">
           <Brand />
         </div>
 
-        {headerSlot && <div className="mb-5">{headerSlot}</div>}
+        <div className="flex flex-1 flex-col overflow-hidden p-4">
+          {headerSlot && <div className="mb-4">{headerSlot}</div>}
 
-        <div className="flex-1 overflow-y-auto">
-          {renderNavLinks(false)}
+          <div className="flex-1 overflow-y-auto">{renderNavLinks(false)}</div>
+
+          {renderFooter(false)}
         </div>
-
-        {footerLink && (
-          <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-800">
-            <Link
-              href={footerLink.href}
-              className="flex items-center gap-2 text-xs font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
-            >
-              <Icon name={footerLink.icon || "arrow"} size={17} />
-              <span>{footerLink.label}</span>
-            </Link>
-          </div>
-        )}
       </aside>
 
-      {/* Mobile Drawer (visible on mobile when mobileOpen is true or animating out) */}
+      {/* Mobile Drawer */}
       {shouldRenderMobile && (
         <div className="fixed inset-0 z-50 md:hidden" aria-modal="true" role="dialog">
-          {/* Backdrop overlay */}
           <div
             className={`fixed inset-0 bg-slate-950/60 backdrop-blur-xs ${
               isClosingMobile ? "animate-sidebar-backdrop-out" : "animate-sidebar-backdrop-in"
@@ -164,42 +172,30 @@ export default function AdminSidebar({
             aria-hidden="true"
           />
 
-          {/* Drawer container */}
           <div
-            className={`fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900 ${
+            className={`fixed inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-slate-200/80 bg-white shadow-2xl dark:border-slate-800/80 dark:bg-slate-900 ${
               isClosingMobile ? "animate-sidebar-slide-out" : "animate-sidebar-slide-in"
             }`}
           >
-            <div className="mb-6 flex items-center justify-between px-1">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-slate-200/80 px-4 dark:border-slate-800/80">
               <Brand />
               <button
                 type="button"
                 onClick={onCloseMobile}
-                className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border border-slate-200 text-slate-500 hover:bg-slate-100 cursor-pointer dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors"
+                className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200 text-slate-500 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
                 aria-label="Close navigation"
               >
                 <Icon name="x" size={18} />
               </button>
             </div>
 
-            {headerSlot && <div className="mb-5">{headerSlot}</div>}
+            <div className="flex flex-1 flex-col overflow-hidden p-4">
+              {headerSlot && <div className="mb-4">{headerSlot}</div>}
 
-            <div className="flex-1 overflow-y-auto">
-              {renderNavLinks(true)}
+              <div className="flex-1 overflow-y-auto">{renderNavLinks(true)}</div>
+
+              {renderFooter(true)}
             </div>
-
-            {footerLink && (
-              <div className="mt-auto border-t border-slate-200 pt-4 dark:border-slate-800">
-                <Link
-                  href={footerLink.href}
-                  onClick={onCloseMobile}
-                  className="flex items-center gap-2 text-xs font-medium text-slate-500 transition-colors hover:text-primary-700 dark:text-slate-400 dark:hover:text-primary-300"
-                >
-                  <Icon name={footerLink.icon || "arrow"} size={17} />
-                  <span>{footerLink.label}</span>
-                </Link>
-              </div>
-            )}
           </div>
         </div>
       )}

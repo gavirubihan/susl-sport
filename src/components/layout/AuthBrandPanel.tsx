@@ -24,9 +24,9 @@ export default function AuthBrandPanel() {
         <span className="text-xs font-semibold uppercase tracking-wider text-primary-200">
           University Sports Portal
         </span>
-        <h1 className="text-4xl font-extrabold tracking-tight leading-tight text-white xl:text-5xl">
+        <p className="text-4xl font-extrabold tracking-tight leading-tight text-white xl:text-5xl">
           Where campus<br />comes to play.
-        </h1>
+        </p>
         <p className="max-w-md text-sm text-primary-100/90 leading-relaxed">
           Discover your sport, join a team, and represent Sabaragamuwa with pride.
         </p>

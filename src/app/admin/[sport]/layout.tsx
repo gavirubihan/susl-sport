@@ -1,11 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { usePathname, useParams, useRouter } from "next/navigation";
+import Link from "next/link";
 import AdminSidebar, { type AdminNavItem } from "@/components/layout/AdminSidebar";
+import AdminHeader, { type AdminBreadcrumbItem } from "@/components/layout/AdminHeader";
 import Dropdown from "@/components/ui/Dropdown";
-import StudentAvatar from "@/components/ui/StudentAvatar";
-import Icon from "@/components/icons/Icon";
+import Button from "@/components/ui/Button";
+import EmptyState from "@/components/ui/EmptyState";
+import { useAuth } from "@/hooks/useAuth";
+import {
+  getManagedSport,
+  listAllSportsAdmin,
+  listSportsByIds,
+} from "@/lib/services/sportsAdmin";
+import { getMyProfile } from "@/lib/services/studentProfile";
+import type { ManagedSport } from "@/lib/contracts/sports";
+
+function formatSlugTitle(slug: string): string {
+  return slug
+    .split("-")
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+    .join(" ");
+}
 
 export default function SportAdminLayout({
   children,
@@ -16,9 +33,121 @@ export default function SportAdminLayout({
   const pathname = usePathname();
   const params = useParams();
   const router = useRouter();
-  const rawSport = (params?.sport as string) || "football";
-  const sport = rawSport.toLowerCase();
-  const displayName = rawSport.charAt(0).toUpperCase() + rawSport.slice(1);
+  const { user, loading, isAuthenticated, isSuperAdmin, sportIds, logout } = useAuth();
+
+  const rawSport = typeof params?.sport === "string" ? params.sport : "";
+  const sport = decodeURIComponent(rawSport).toLowerCase();
+
+  const [availableSports, setAvailableSports] = useState<ManagedSport[]>([]);
+  const [currentSport, setCurrentSport] = useState<ManagedSport | null>(null);
+  const [studentName, setStudentName] = useState<string | null>(null);
+  const [studentPhoto, setStudentPhoto] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!loading && !isAuthenticated) {
+      router.replace(`/login?next=${encodeURIComponent(`/admin/${sport}`)}`);
+    }
+  }, [loading, isAuthenticated, router, sport]);
+
+  const hasAccess = isSuperAdmin || sportIds.includes(sport);
+
+  useEffect(() => {
+    if (loading || !isAuthenticated || !hasAccess) return;
+    let mounted = true;
+
+    if (isSuperAdmin) {
+      listAllSportsAdmin()
+        .then((sports) => {
+          if (!mounted) return;
+          setAvailableSports(sports);
+          const match = sports.find((s) => s.slug === sport) ?? null;
+          setCurrentSport(match);
+          if (!match && sport) {
+            return getManagedSport(sport).then((fetched) => {
+              if (mounted) setCurrentSport(fetched);
+            });
+          }
+        })
+        .catch((err) => {
+          console.warn("Failed to load sports for admin switcher:", err);
+        });
+    } else {
+      listSportsByIds(sportIds)
+        .then((sports) => {
+          if (!mounted) return;
+          setAvailableSports(sports);
+          setCurrentSport(sports.find((s) => s.slug === sport) ?? null);
+        })
+        .catch((err) => {
+          console.warn("Failed to load assigned sports:", err);
+        });
+
+      getMyProfile()
+        .then((profile) => {
+          if (!mounted) return;
+          setStudentName(profile.fullName);
+          setStudentPhoto(profile.photoURL);
+        })
+        .catch(() => {
+          // Best-effort profile display
+        });
+    }
+
+    return () => {
+      mounted = false;
+    };
+  }, [loading, isAuthenticated, hasAccess, isSuperAdmin, sport, sportIds.join(",")]);
+
+  const handleLogout = async () => {
+    await logout();
+    router.push("/login");
+  };
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50/50 dark:bg-slate-950">
+        <div className="flex flex-col items-center gap-3 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-slate-200 border-t-primary-700 dark:border-slate-700 dark:border-t-primary-400" />
+          <span>Loading sport workspace...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return null;
+  }
+
+  if (!hasAccess) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-50/50 p-6 dark:bg-slate-950">
+        <div className="w-full max-w-md">
+          <EmptyState
+            icon="shield"
+            title="Access denied"
+            description="You are not assigned to administer this sport. Contact the University Sports Center if you need access."
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                <Link href="/profile">
+                  <Button variant="primary" size="sm">
+                    Go to My Profile
+                  </Button>
+                </Link>
+                <Link href="/sports">
+                  <Button variant="ghost" size="sm">
+                    Browse Sports
+                  </Button>
+                </Link>
+              </div>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const displayName = currentSport?.name || formatSlugTitle(sport);
+  const isActiveSport = currentSport ? currentSport.status === "active" : true;
 
   const adminNav: AdminNavItem[] = [
     { label: "Dashboard", icon: "shield", href: `/admin/${sport}` },
@@ -39,88 +168,105 @@ export default function SportAdminLayout({
     return "Dashboard";
   };
 
-  const managingSports = ["Football", "Badminton", "Basketball", "Cricket"];
-  if (!managingSports.includes(displayName)) managingSports.unshift(displayName);
+  const activeSection = getActiveSection();
+
+  const switcherOptions = availableSports.length
+    ? availableSports.some((s) => s.slug === sport)
+      ? availableSports.map((s) => ({ value: s.slug, label: s.name }))
+      : [
+          { value: sport, label: displayName },
+          ...availableSports.map((s) => ({ value: s.slug, label: s.name })),
+        ]
+    : [{ value: sport, label: displayName }];
 
   const switcherSlot = (
-    <div className="flex flex-col gap-1 rounded-xl border border-slate-200 bg-slate-50 p-2.5 dark:border-slate-800 dark:bg-slate-800/60">
-      <span className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
-        Managing sport
+    <div className="flex flex-col gap-1.5 rounded-xl border border-slate-200/80 bg-slate-50/80 p-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+      <span
+        className={`text-[9px] font-bold uppercase tracking-wider ${
+          isSuperAdmin ? "text-primary-700 dark:text-primary-400" : "text-slate-400"
+        }`}
+      >
+        {isSuperAdmin ? "Super Admin · Managing Sport" : "Managing Sport"}
       </span>
       <Dropdown
         ariaLabel="Managing sport"
         fullWidth
         onChange={(value) => {
-          router.push(`/admin/${value.toLowerCase()}`);
+          router.push(`/admin/${value}`);
         }}
-        options={managingSports.map((sportName) => ({
-          value: sportName,
-          label: sportName,
-        }))}
+        options={switcherOptions}
         size="xs"
-        value={displayName}
+        value={sport}
         variant="ghost"
       />
     </div>
   );
 
+  const actorDisplayName = isSuperAdmin
+    ? user?.displayName || "Super Admin"
+    : studentName || user?.displayName || user?.indexNo || "Sport Admin";
+
+  const breadcrumbs: AdminBreadcrumbItem[] = isSuperAdmin
+    ? [
+        { label: "Super Admin", href: "/admin" },
+        { label: displayName, href: `/admin/${sport}` },
+        ...(activeSection !== "Dashboard" ? [{ label: activeSection }] : []),
+      ]
+    : [
+        { label: "Sports Admin" },
+        { label: displayName, href: `/admin/${sport}` },
+        ...(activeSection !== "Dashboard" ? [{ label: activeSection }] : []),
+      ];
+
+  const menuLinks = isSuperAdmin
+    ? [
+        { label: "Back to Super Admin", href: "/admin", icon: "shield" as const },
+        { label: "Manage All Sports", href: "/admin/sports", icon: "trophy" as const },
+        { label: `View Public ${displayName}`, href: `/sports/${sport}`, icon: "external-link" as const },
+      ]
+    : [
+        { label: "My Student Profile", href: "/profile", icon: "people" as const },
+        { label: `View Public ${displayName}`, href: `/sports/${sport}`, icon: "external-link" as const },
+      ];
+
   return (
-    <div className="flex min-h-screen bg-slate-50/50 transition-colors dark:bg-slate-950">
+    <div className="flex min-h-screen bg-slate-50/60 transition-colors dark:bg-slate-950">
       <AdminSidebar
-        activeSection={getActiveSection()}
+        activeSection={activeSection}
         headerSlot={switcherSlot}
         navItems={adminNav}
         navAriaLabel="Sport administration"
-        footerLink={{ href: "/admin", label: "Super Admin Portal", icon: "shield" }}
+        footerLink={
+          isSuperAdmin
+            ? { href: "/admin", label: "Back to Super Admin", icon: "shield" }
+            : { href: "/profile", label: "My Student Profile", icon: "arrow" }
+        }
         mobileOpen={sidebarOpen}
         onCloseMobile={() => setSidebarOpen(false)}
       />
 
-      <main className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto p-4 sm:p-6 lg:p-10">
-        {/* Topbar */}
-        <header className="mb-6 lg:mb-8 flex flex-col gap-4 border-b border-slate-200 pb-5 dark:border-slate-800">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setSidebarOpen(true)}
-                className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 md:hidden"
-                aria-label="Open navigation menu"
-              >
-                <Icon name="menu" size={20} />
-              </button>
-              <div>
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                  Sports Administration
-                </span>
-                <div className="flex items-center gap-2.5">
-                  <h1 className="text-lg font-bold tracking-tight text-slate-900 sm:text-2xl dark:text-slate-100">
-                    {displayName}
-                  </h1>
-                  <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
-                    Active Sport
-                  </span>
-                </div>
-              </div>
-            </div>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <AdminHeader
+          breadcrumbs={breadcrumbs}
+          isSuperAdmin={isSuperAdmin}
+          menuLinks={menuLinks}
+          onLogout={handleLogout}
+          onOpenMobileMenu={() => setSidebarOpen(true)}
+          photoURL={isSuperAdmin ? null : studentPhoto}
+          quickAction={{ label: "Public Page", href: `/sports/${sport}` }}
+          roleLabel={isSuperAdmin ? "Super Administrator" : "Sport Administrator"}
+          statusBadge={{
+            label: isActiveSport ? "Active" : "Inactive",
+            tone: isActiveSport ? "success" : "neutral",
+          }}
+          userName={actorDisplayName}
+          userSubtitle={isSuperAdmin ? "University Sports Center" : user?.indexNo ?? undefined}
+        />
 
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:block text-right">
-                <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                  Kasun Perera
-                </strong>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                  Sport Administrator
-                </span>
-              </div>
-              <StudentAvatar size="small" />
-            </div>
-          </div>
-        </header>
-
-        {children}
-      </main>
+        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+          <div className="mx-auto w-full max-w-[1400px]">{children}</div>
+        </main>
+      </div>
     </div>
   );
 }
-

@@ -32,20 +32,23 @@ export default function SiteFooter() {
           <Link className="text-xs transition-colors hover:text-primary-700 dark:hover:text-primary-400" href="/#about">
             About us
           </Link>
-          <Link className="text-xs transition-colors hover:text-primary-700 dark:hover:text-primary-400" href="#footer">
-            Facilities
+          <Link className="text-xs transition-colors hover:text-primary-700 dark:hover:text-primary-400" href="/sports">
+            Sports directory
           </Link>
-          <Link className="text-xs transition-colors hover:text-primary-700 dark:hover:text-primary-400" href="#footer">
-            News &amp; results
+          <Link className="text-xs transition-colors hover:text-primary-700 dark:hover:text-primary-400" href="/register">
+            Register as student
           </Link>
         </div>
 
         <div className="flex flex-col gap-2.5">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-slate-100">Contact</h3>
-          <p className="flex items-center gap-2 text-xs">
+          <a
+            href="mailto:sports@sab.ac.lk"
+            className="flex items-center gap-2 text-xs transition-colors hover:text-primary-700 dark:hover:text-primary-400"
+          >
             <Icon name="mail" size={16} />
             <span>sports@sab.ac.lk</span>
-          </p>
+          </a>
           <p className="flex items-center gap-2 text-xs">
             <Icon name="location" size={16} />
             <span>Belihuloya, Sri Lanka</span>
@@ -54,7 +57,7 @@ export default function SiteFooter() {
       </div>
 
       <div className="mx-auto flex w-[min(1200px,calc(100%-48px))] items-center justify-between border-t border-slate-200 py-5 text-[11px] text-slate-400 dark:border-slate-800 max-[720px]:w-[min(100%-32px,1200px)] max-[520px]:flex-col max-[520px]:gap-2">
-        <span>© 2025 Sabaragamuwa University of Sri Lanka</span>
+        <span>© {new Date().getFullYear()} Sabaragamuwa University of Sri Lanka</span>
         <span>Built for the university sporting community</span>
       </div>
     </footer>
