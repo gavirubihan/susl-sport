@@ -27,6 +27,8 @@
     "air-datepicker": "^3.6.0",
     "firebase": "^12.19.0",
     "firebase-admin": "^14.7.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "next": "^16.3.7",
     "nodemailer": "^11.4.1",
     "react": "^19.0.0",

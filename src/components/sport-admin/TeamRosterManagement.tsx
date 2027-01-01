@@ -149,6 +149,8 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
   // Export PDF modal
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [selectedColumns, setSelectedColumns] = useState<Record<ColumnKey, boolean>>({
     fullName: true,
     linkedIndexNo: true,
@@ -554,85 +556,153 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     }
   };
 
-  const handleGeneratePDF = () => {
+  const handleGeneratePDF = async () => {
     const chosenColumns = AVAILABLE_COLUMNS.filter((col) => selectedColumns[col.key]);
-    if (chosenColumns.length === 0) return;
+    if (chosenColumns.length === 0 || exportingPdf) return;
 
-    const printContent = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <title>${escapeHtml(sportName)} Team Roster</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 28px; color: #1e293b; }
-            .header-bar { border-bottom: 2px solid #7a1e2b; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
-            .brand-name { font-size: 20px; font-weight: 800; color: #7a1e2b; text-transform: uppercase; }
-            .brand-sub { font-size: 11px; color: #64748b; font-weight: 600; }
-            .meta-strip { display: flex; gap: 24px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 18px; margin-bottom: 22px; font-size: 12px; }
-            table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-            thead th { background-color: #f1f5f9; color: #334155; text-align: left; padding: 9px 12px; font-weight: 800; text-transform: uppercase; font-size: 10px; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; }
-            tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
-            tbody tr:nth-child(even) td { background-color: #fafbfc; }
-            .footer-bar { margin-top: 36px; border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; }
-          </style>
-        </head>
-        <body>
-          <div class="header-bar">
-            <div>
-              <div class="brand-name">University Sports</div>
-              <div class="brand-sub">Sabaragamuwa University of Sri Lanka</div>
-            </div>
-            <div>
-              <div style="font-weight: 700; font-size: 14px;">${escapeHtml(sportName)} Official Team Roster</div>
-              <div style="font-size: 11px; color: #64748b;">Generated on: ${escapeHtml(new Date().toLocaleDateString("en-GB"))}</div>
-            </div>
-          </div>
-          <div class="meta-strip">
-            <div>Sport: <strong>${escapeHtml(sportName)}</strong></div>
-            <div>Active Squad: <strong>${activeMembers.length} Members</strong></div>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th style="width: 38px; text-align: center;">#</th>
-                ${chosenColumns.map((col) => `<th>${escapeHtml(col.label)}</th>`).join("")}
-              </tr>
-            </thead>
-            <tbody>
-              ${activeMembers
-                .map(
-                  (m, idx) => `
-                <tr>
-                  <td style="text-align: center; color: #64748b;">${idx + 1}</td>
-                  ${chosenColumns
-                    .map((col) => {
-                      const raw = m[col.key];
-                      const val = raw !== null && raw !== undefined && raw !== "" ? String(raw) : "-";
-                      return `<td>${escapeHtml(val)}</td>`;
-                    })
-                    .join("")}
-                </tr>`
-                )
-                .join("")}
-            </tbody>
-          </table>
-          <div class="footer-bar">
-            <span>Official University Sport Record · Department of Physical Education</span>
-            <span>CONFIDENTIAL &amp; AUTHORIZED</span>
-          </div>
-        </body>
-      </html>
-    `;
+    setExportingPdf(true);
+    setExportError("");
 
-    const printWindow = window.open("", "_blank");
-    if (printWindow) {
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-      printWindow.focus();
-      window.setTimeout(() => printWindow.print(), 300);
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+
+      const orientation = chosenColumns.length >= 6 ? "landscape" : "portrait";
+      const doc = new jsPDF({ orientation, unit: "mm", format: "a4" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 14;
+      const contentWidth = pageWidth - margin * 2;
+      const generatedDate = new Date();
+
+      // Header bar
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(16);
+      doc.setTextColor(122, 30, 43); // #7a1e2b SUSL maroon
+      doc.text("UNIVERSITY SPORTS", margin, 18);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139); // #64748b
+      doc.text("Sabaragamuwa University of Sri Lanka", margin, 23);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(30, 41, 59); // #1e293b
+      doc.text(`${sportName} Official Team Roster`, pageWidth - margin, 18, { align: "right" });
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Generated on: ${generatedDate.toLocaleDateString("en-GB")}`,
+        pageWidth - margin,
+        23,
+        { align: "right" }
+      );
+
+      doc.setDrawColor(122, 30, 43);
+      doc.setLineWidth(0.7);
+      doc.line(margin, 27, pageWidth - margin, 27);
+
+      // Meta strip
+      doc.setFillColor(248, 250, 252); // #f8fafc
+      doc.setDrawColor(226, 232, 240); // #e2e8f0
+      doc.setLineWidth(0.3);
+      doc.roundedRect(margin, 32, contentWidth, 10, 2, 2, "FD");
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Sport: `, margin + 4, 38.2);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 41, 59);
+      doc.text(sportName, margin + 15, 38.2);
+
+      const squadOffset = margin + Math.max(58, contentWidth * 0.32);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Active Squad: `, squadOffset, 38.2);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 41, 59);
+      doc.text(`${activeMembers.length} Members`, squadOffset + 22, 38.2);
+
+      // Roster table
+      const head = [["#", ...chosenColumns.map((col) => col.label.toUpperCase())]];
+      const body = activeMembers.map((m, idx) => [
+        String(idx + 1),
+        ...chosenColumns.map((col) => {
+          const raw = m[col.key];
+          return raw !== null && raw !== undefined && raw !== "" ? String(raw) : "-";
+        }),
+      ]);
+
+      autoTable(doc, {
+        head,
+        body,
+        startY: 47,
+        margin: { left: margin, right: margin, bottom: 18 },
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 8.5,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.25,
+          cellPadding: { top: 3, right: 3, bottom: 3, left: 3 },
+          valign: "middle",
+        },
+        headStyles: {
+          fillColor: [241, 245, 249], // #f1f5f9
+          textColor: [51, 65, 85], // #334155
+          fontStyle: "bold",
+          fontSize: 7.5,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.3,
+        },
+        alternateRowStyles: {
+          fillColor: [250, 251, 252], // #fafbfc
+        },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 10, textColor: [100, 116, 139] },
+        },
+      });
+
+      // Footer on every page
+      const totalPages = doc.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i += 1) {
+        doc.setPage(i);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.3);
+        doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          "Official University Sport Record · Department of Physical Education",
+          margin,
+          pageHeight - 8.5
+        );
+        doc.text(
+          `Page ${i} of ${totalPages} · CONFIDENTIAL & AUTHORIZED`,
+          pageWidth - margin,
+          pageHeight - 8.5,
+          { align: "right" }
+        );
+      }
+
+      const isoDate = generatedDate.toISOString().slice(0, 10);
+      const safeSlug = sportId.replace(/[^a-z0-9-]+/g, "-") || "sport";
+      doc.save(`${safeSlug}-team-roster-${isoDate}.pdf`);
+      setExportModalOpen(false);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Failed to generate PDF.");
+    } finally {
+      setExportingPdf(false);
     }
-    setExportModalOpen(false);
   };
 
   return (
@@ -1795,7 +1865,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       {/* PDF Export Modal */}
       <Modal
         isOpen={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
+        onClose={() => {
+          setExportError("");
+          setExportModalOpen(false);
+        }}
         size="md"
         ariaLabelledBy="export-pdf-title"
       >
@@ -1847,17 +1920,34 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             ))}
           </div>
 
+          {exportError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+            >
+              {exportError}
+            </div>
+          )}
+
           <footer className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <Button variant="ghost" size="sm" onClick={() => setExportModalOpen(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={exportingPdf}
+              onClick={() => {
+                setExportError("");
+                setExportModalOpen(false);
+              }}
+            >
               Cancel
             </Button>
             <Button
               variant="primary"
               size="sm"
-              disabled={Object.values(selectedColumns).filter(Boolean).length === 0}
-              onClick={handleGeneratePDF}
+              disabled={Object.values(selectedColumns).filter(Boolean).length === 0 || exportingPdf}
+              onClick={() => void handleGeneratePDF()}
             >
-              Generate PDF
+              {exportingPdf ? "Generating..." : "Generate PDF"}
             </Button>
           </footer>
         </div>

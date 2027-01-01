@@ -1,6 +1,6 @@
 import { parseBody, route } from "@/lib/api/handler";
-import { getClientIp } from "@/lib/api/rateLimit";
-import { requireSuperAdmin } from "@/lib/server/auth";
+import { getClientIp, rateLimit } from "@/lib/api/rateLimit";
+import { requireAdminOf, requireSuperAdmin, requireUser } from "@/lib/server/auth";
 import {
   assignAdminRequestSchema,
   revokeAdminRequestSchema,
@@ -8,8 +8,15 @@ import {
 import { assignSportAdmin, revokeSportAdmin } from "@/lib/server/assignments";
 
 export const POST = route(async (req) => {
-  const actor = await requireSuperAdmin(req);
+  // Check authentication before parsing the request body so unauthenticated callers cannot probe schemas.
+  await requireUser(req, { checkRevoked: true });
   const body = await parseBody(req, assignAdminRequestSchema);
+  const actor = await requireAdminOf(req, body.sportId);
+  await rateLimit(`admin-assign:${actor.uid}`, {
+    limit: 10,
+    windowSec: 60 * 60,
+    code: "ASSIGNMENT_RATE_LIMITED",
+  });
   return assignSportAdmin(actor, body.indexNo, body.sportId, getClientIp(req));
 });
 
