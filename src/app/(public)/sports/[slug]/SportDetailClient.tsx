@@ -66,6 +66,7 @@ export default function SportDetailPage({ params }: PageProps) {
   const [loadError, setLoadError] = useState("");
 
   const [activeTab, setActiveTab] = useState("Overview");
+  const [activeTeamTab, setActiveTeamTab] = useState<"boys" | "girls">("boys");
   const [selectedMember, setSelectedMember] = useState<PublicTeamMember | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
 
@@ -312,7 +313,6 @@ export default function SportDetailPage({ params }: PageProps) {
 
   const boysTeam = sortTeamByRole(team.filter((m) => m.gender === "Male"));
   const girlsTeam = sortTeamByRole(team.filter((m) => m.gender === "Female"));
-  const otherTeam = sortTeamByRole(team.filter((m) => m.gender === null));
 
   const renderMemberGrid = (list: PublicTeamMember[]) => (
     <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -726,66 +726,61 @@ export default function SportDetailPage({ params }: PageProps) {
                   </p>
                 </div>
 
-                <div className="flex flex-col gap-8">
-                  <section aria-labelledby="boys-team-heading">
-                    <div className="mb-3.5 flex items-center justify-between gap-2">
-                      <h3
-                        id="boys-team-heading"
-                        className="text-base font-bold text-slate-900 dark:text-slate-100"
+                <div
+                  role="tablist"
+                  aria-label="Select team"
+                  className="mb-6 flex flex-wrap gap-2"
+                >
+                  {(
+                    [
+                      { key: "boys", label: "Boys' Team", count: boysTeam.length },
+                      { key: "girls", label: "Girls' Team", count: girlsTeam.length },
+                    ] as const
+                  ).map((tab) => {
+                    const active = activeTeamTab === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveTeamTab(tab.key)}
+                        className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                          active
+                            ? "border-primary-700 bg-primary-700 text-white dark:border-primary-500 dark:bg-primary-600"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                        }`}
                       >
-                        Boys&apos; Team
-                      </h3>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {boysTeam.length} {boysTeam.length === 1 ? "member" : "members"}
-                      </span>
-                    </div>
-                    {boysTeam.length > 0 ? (
-                      renderMemberGrid(boysTeam)
-                    ) : (
-                      <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                        No players in the Boys&apos; Team roster yet.
-                      </div>
-                    )}
-                  </section>
-
-                  <section aria-labelledby="girls-team-heading">
-                    <div className="mb-3.5 flex items-center justify-between gap-2">
-                      <h3
-                        id="girls-team-heading"
-                        className="text-base font-bold text-slate-900 dark:text-slate-100"
-                      >
-                        Girls&apos; Team
-                      </h3>
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {girlsTeam.length} {girlsTeam.length === 1 ? "member" : "members"}
-                      </span>
-                    </div>
-                    {girlsTeam.length > 0 ? (
-                      renderMemberGrid(girlsTeam)
-                    ) : (
-                      <div className="rounded-xl border border-dashed border-slate-200 py-8 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                        No players in the Girls&apos; Team roster yet.
-                      </div>
-                    )}
-                  </section>
-
-                  {otherTeam.length > 0 && (
-                    <section aria-labelledby="other-team-heading">
-                      <div className="mb-3.5 flex items-center justify-between gap-2">
-                        <h3
-                          id="other-team-heading"
-                          className="text-base font-bold text-slate-900 dark:text-slate-100"
+                        <span>{tab.label}</span>
+                        <span
+                          className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                          }`}
                         >
-                          Other members
-                        </h3>
-                        <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                          {otherTeam.length} {otherTeam.length === 1 ? "member" : "members"}
+                          {tab.count}
                         </span>
-                      </div>
-                      {renderMemberGrid(otherTeam)}
-                    </section>
-                  )}
+                      </button>
+                    );
+                  })}
                 </div>
+
+                {activeTeamTab === "boys" ? (
+                  boysTeam.length > 0 ? (
+                    renderMemberGrid(boysTeam)
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                      No players in the Boys&apos; Team roster yet.
+                    </div>
+                  )
+                ) : girlsTeam.length > 0 ? (
+                  renderMemberGrid(girlsTeam)
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    No players in the Girls&apos; Team roster yet.
+                  </div>
+                )}
               </div>
 
               {/* Team History */}
@@ -902,14 +897,6 @@ export default function SportDetailPage({ params }: PageProps) {
                               ),
                               emptyText: "No players recorded for the Girls' Team.",
                               alwaysShow: true,
-                            },
-                            {
-                              title: "Other members",
-                              list: currentSelectedHistory.members.filter(
-                                (m) => m.gender === null
-                              ),
-                              emptyText: "",
-                              alwaysShow: false,
                             },
                           ] as const
                         )
