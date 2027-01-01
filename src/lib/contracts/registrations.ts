@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GENDERS, type Gender } from "./auth";
+import { GENDERS, indexNoSchema, type Gender } from "./auth";
 import { sportSlugSchema, toIsoString } from "./sports";
 
 export const REGISTRATION_STATUSES = ["active", "waitlisted", "cancelled"] as const;
@@ -15,6 +15,11 @@ export const cancelRegistrationRequestSchema = z.object({
 
 export const updateRegistrationStatusSchema = z.object({
   status: z.enum(REGISTRATION_STATUSES),
+});
+
+export const syncRegistrationGenderSchema = z.object({
+  sportId: sportSlugSchema,
+  indexNo: indexNoSchema,
 });
 
 export const listRegistrationsFilterSchema = z.object({

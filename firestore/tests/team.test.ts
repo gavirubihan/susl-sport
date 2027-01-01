@@ -235,6 +235,42 @@ describe("Firestore rules: sports/{id}/team", () => {
         gender: "Male",
       })
     );
+    // publicContactEmail is allowed only for Captain, must be null otherwise
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-noncap-email"), {
+        fullName: "Non Captain Email",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Male",
+        publicContactEmail: "mem@gmail.com",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-cap-email"), {
+        fullName: "Captain Email",
+        position: "Midfielder",
+        role: "Captain",
+        status: "active",
+        gender: "Male",
+        publicContactEmail: "cap@gmail.com",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m3-cap-email"), {
+        role: "Member",
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m3-cap-email"), {
+        role: "Member",
+        publicContactEmail: null,
+      })
+    );
     await assertFails(
       updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
         position: "Midfielder",

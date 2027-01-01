@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useState, useEffect, useCallback, useRef, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
@@ -22,7 +22,10 @@ import {
   removeMember,
   updateMember,
 } from "@/lib/services/roster";
-import { listActiveRegisteredStudentsForSport } from "@/lib/services/registrations";
+import {
+  listActiveRegisteredStudentsForSport,
+  syncRegistrationGender,
+} from "@/lib/services/registrations";
 import { listHistory, saveSeasonSnapshot } from "@/lib/services/history";
 import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
 import type { RegistrationRecord } from "@/lib/contracts/registrations";
@@ -134,6 +137,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const [registeredError, setRegisteredError] = useState("");
   const [studentSearch, setStudentSearch] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<RegistrationRecord | null>(null);
+  const [resolvingStudentDetails, setResolvingStudentDetails] = useState(false);
+  const [genderNeedsManualSelect, setGenderNeedsManualSelect] = useState(false);
+  const [facultyNeedsManualSelect, setFacultyNeedsManualSelect] = useState(false);
+  const [studentOtherEmail, setStudentOtherEmail] = useState<string | null>(null);
+  const genderRequestSeqRef = useRef(0);
 
   // Remove confirmation modal
   const [removeTarget, setRemoveTarget] = useState<RosterMemberRecord | null>(null);
@@ -226,6 +234,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     setEditingMember(null);
     setSelectedStudent(null);
     setStudentSearch("");
+    setResolvingStudentDetails(false);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    setStudentOtherEmail(null);
+    genderRequestSeqRef.current += 1;
     setRegisteredError("");
     setFormError("");
     setMemberModal("add");
@@ -251,22 +264,76 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         ? `0${reg.phone}`
         : reg.phone
       : "";
+    const initialFaculty =
+      reg.faculty && (SUSL_FACULTIES as readonly string[]).includes(reg.faculty)
+        ? reg.faculty
+        : "";
+    const requestId = ++genderRequestSeqRef.current;
     setSelectedStudent(reg);
     setFormError("");
+    setResolvingStudentDetails(true);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    setStudentOtherEmail(null);
     setDraft((current) => ({
       ...current,
       fullName: reg.fullName,
       linkedIndexNo: reg.indexNo.toUpperCase(),
-      faculty: reg.faculty ?? "",
+      faculty: initialFaculty,
       contactNumber: formattedPhone,
+      publicContactEmail: "",
       gender: reg.gender ?? "",
     }));
+
+    void syncRegistrationGender(sportId, reg.indexNo)
+      .then(({ gender, faculty, otherEmail }) => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        setStudentOtherEmail(otherEmail);
+        setDraft((current) => ({
+          ...current,
+          gender: gender ?? "",
+          faculty: faculty ?? "",
+          publicContactEmail: otherEmail ?? "",
+        }));
+        setGenderNeedsManualSelect(gender === null);
+        setFacultyNeedsManualSelect(faculty === null);
+        setSelectedStudent((prev) =>
+          prev && prev.regId === reg.regId ? { ...prev, gender, faculty } : prev
+        );
+        setRegisteredStudents((prev) =>
+          prev.map((item) =>
+            item.regId === reg.regId ? { ...item, gender, faculty } : item
+          )
+        );
+      })
+      .catch((err) => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        setFormError(
+          err instanceof Error
+            ? err.message
+            : "Could not verify student details from profile."
+        );
+      })
+      .finally(() => {
+        if (genderRequestSeqRef.current === requestId) {
+          setResolvingStudentDetails(false);
+        }
+      });
   };
 
   const openEdit = (member: RosterMemberRecord) => {
+    const requestId = ++genderRequestSeqRef.current;
+    const hasValidFaculty = Boolean(
+      member.faculty && (SUSL_FACULTIES as readonly string[]).includes(member.faculty)
+    );
+    const initialFaculty = hasValidFaculty ? (member.faculty ?? "") : "";
+    const initialEmail =
+      member.role === "Captain" && member.publicContactEmail ? member.publicContactEmail : "";
+
     setEditingMember(member);
     setSelectedStudent(null);
     setStudentSearch("");
+    setStudentOtherEmail(member.publicContactEmail ?? null);
     setDraft({
       fullName: member.fullName,
       position: member.position,
@@ -275,24 +342,71 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       gender: member.gender ?? "",
       jerseyNumber: member.jerseyNumber ?? "",
       linkedIndexNo: member.linkedIndexNo ?? "",
-      faculty: member.faculty ?? "",
+      faculty: initialFaculty,
       batch: member.batch ?? "",
       contactNumber: member.contactNumber ?? "",
-      publicContactEmail: member.publicContactEmail ?? "",
+      publicContactEmail: initialEmail,
       appearances: member.appearances !== null ? String(member.appearances) : "",
       preferredFoot: member.preferredFoot ?? "",
       bio: member.bio ?? "",
     });
     setFormError("");
     setMemberModal("edit");
+
+    if (!member.linkedIndexNo) {
+      setResolvingStudentDetails(false);
+      setGenderNeedsManualSelect(member.gender === null);
+      setFacultyNeedsManualSelect(!hasValidFaculty);
+      return;
+    }
+
+    setResolvingStudentDetails(true);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    void syncRegistrationGender(sportId, member.linkedIndexNo)
+      .then(({ gender, faculty, otherEmail }) => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        setStudentOtherEmail(otherEmail);
+        setDraft((current) => ({
+          ...current,
+          gender: member.gender ?? gender ?? "",
+          faculty: hasValidFaculty ? initialFaculty : (faculty ?? ""),
+          publicContactEmail: current.role === "Captain" ? (otherEmail ?? "") : "",
+        }));
+        if (member.gender === null) {
+          setGenderNeedsManualSelect(gender === null);
+        }
+        if (!hasValidFaculty) {
+          setFacultyNeedsManualSelect(faculty === null);
+        }
+      })
+      .catch(() => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        if (member.gender === null) {
+          setGenderNeedsManualSelect(true);
+        }
+        if (!hasValidFaculty) {
+          setFacultyNeedsManualSelect(true);
+        }
+      })
+      .finally(() => {
+        if (genderRequestSeqRef.current === requestId) {
+          setResolvingStudentDetails(false);
+        }
+      });
   };
 
   const closeMemberModal = () => {
     if (savingMember) return;
+    genderRequestSeqRef.current += 1;
     setMemberModal(null);
     setEditingMember(null);
     setSelectedStudent(null);
     setStudentSearch("");
+    setResolvingStudentDetails(false);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    setStudentOtherEmail(null);
     setDraft(EMPTY_DRAFT);
     setFormError("");
   };
@@ -301,18 +415,22 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     event.preventDefault();
     setFormError("");
 
+    if (resolvingStudentDetails) {
+      return;
+    }
+
     if (!editingMember && !selectedStudent) {
       setFormError("Please search and select a student registered for this sport.");
       return;
     }
 
-    if (draft.fullName.trim().length < 2 || !draft.position.trim()) {
-      setFormError("Full name and position are required.");
+    if (draft.fullName.trim().length < 2) {
+      setFormError("Full name is required.");
       return;
     }
 
-    if (!editingMember && !draft.gender) {
-      setFormError("Please select a gender.");
+    if (!draft.gender) {
+      setFormError("Gender is required before saving this member.");
       return;
     }
 
@@ -329,16 +447,20 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
     setSavingMember(true);
     try {
+      const resolvedPublicEmail =
+        draft.role === "Captain"
+          ? (studentOtherEmail ?? (draft.publicContactEmail.trim().toLowerCase() || null))
+          : null;
       const commonFields = {
         fullName: draft.fullName.trim(),
-        position: draft.position.trim(),
+        position: draft.position.trim() || draft.role,
         role: draft.role,
         status: draft.status,
         jerseyNumber: draft.jerseyNumber.trim() || null,
         faculty: draft.faculty.trim() || null,
         batch: draft.batch.trim() || null,
         contactNumber: draft.contactNumber.trim() || null,
-        publicContactEmail: draft.publicContactEmail.trim().toLowerCase() || null,
+        publicContactEmail: resolvedPublicEmail,
         appearances: parsedAppearances,
         preferredFoot: draft.preferredFoot.trim() || null,
         bio: draft.bio.trim() || null,
@@ -1023,7 +1145,12 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                         variant="ghost"
                         size="sm"
                         onClick={() => {
+                          genderRequestSeqRef.current += 1;
                           setSelectedStudent(null);
+                          setResolvingStudentDetails(false);
+                          setGenderNeedsManualSelect(false);
+                          setFacultyNeedsManualSelect(false);
+                          setStudentOtherEmail(null);
                           setDraft(EMPTY_DRAFT);
                           setFormError("");
                         }}
@@ -1032,8 +1159,8 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                       </Button>
                     </div>
                     <p className="mt-2 text-xs text-emerald-900/80 dark:text-emerald-200/80">
-                      Auto-filled from student registration. You can edit the public display details
-                      below before adding.
+                      Student details (name, gender, index number, faculty, contact number, and
+                      email) are auto-filled from registration and locked.
                     </p>
                   </div>
                 )}
@@ -1044,7 +1171,12 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             {(editingMember || selectedStudent) && (
               <>
                 <FloatingField
-                  helper="Shown publicly on the sport roster — editable"
+                  disabled={!editingMember}
+                  helper={
+                    editingMember
+                      ? "Shown publicly on the sport roster — editable"
+                      : "Verified from student registration"
+                  }
                   id="rosterMemberName"
                   label="Full Name"
                   onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
@@ -1053,63 +1185,38 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                   value={draft.fullName}
                 />
 
-                <FloatingField
-                  id="rosterPosition"
-                  label="Position"
-                  onChange={(e) => setDraft((c) => ({ ...c, position: e.target.value }))}
-                  placeholder="e.g. Midfielder"
-                  required
-                  type="text"
-                  value={draft.position}
-                />
-
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Dropdown
                     fullWidth
                     id="rosterRole"
                     label="Team Role"
-                    onChange={(val) => setDraft((c) => ({ ...c, role: val as TeamRole }))}
+                    onChange={(val) => {
+                      const nextRole = val as TeamRole;
+                      setDraft((c) => ({
+                        ...c,
+                        role: nextRole,
+                        publicContactEmail:
+                          nextRole === "Captain" ? (studentOtherEmail ?? "") : "",
+                      }));
+                    }}
                     options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
                     size="lg"
                     value={draft.role}
                   />
-                  {editingMember ? (
-                    editingMember.gender ? (
-                      <FloatingField
-                        disabled
-                        id="rosterGender"
-                        label="Gender"
-                        onChange={() => {}}
-                        type="text"
-                        value={draft.gender}
-                      />
-                    ) : (
-                      <Dropdown
-                        fullWidth
-                        helper="Optional for existing members without gender"
-                        id="rosterGender"
-                        label="Gender"
-                        onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
-                        options={GENDERS.map((g) => ({ value: g, label: g }))}
-                        placeholder="Select gender"
-                        size="lg"
-                        value={draft.gender}
-                      />
-                    )
-                  ) : selectedStudent?.gender ? (
+                  {resolvingStudentDetails && (!editingMember || editingMember.gender === null) ? (
                     <FloatingField
                       disabled
-                      helper="From student registration"
+                      helper="Checking student registration..."
                       id="rosterGender"
                       label="Gender"
                       onChange={() => {}}
-                      required
                       type="text"
-                      value={draft.gender}
+                      value="Loading..."
                     />
-                  ) : (
+                  ) : genderNeedsManualSelect && (!editingMember || editingMember.gender === null) ? (
                     <Dropdown
                       fullWidth
+                      helper="Student profile has no gender — select team"
                       id="rosterGender"
                       label="Gender"
                       onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
@@ -1117,6 +1224,16 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                       placeholder="Select gender"
                       required
                       size="lg"
+                      value={draft.gender}
+                    />
+                  ) : (
+                    <FloatingField
+                      disabled
+                      helper="From student registration"
+                      id="rosterGender"
+                      label="Gender"
+                      onChange={() => {}}
+                      type="text"
                       value={draft.gender}
                     />
                   )}
@@ -1155,22 +1272,45 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Dropdown
-                    fullWidth
-                    id="rosterFaculty"
-                    label="Faculty"
-                    onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
-                    options={[
-                      { value: "", label: "Not specified" },
-                      ...(draft.faculty &&
-                      !(SUSL_FACULTIES as readonly string[]).includes(draft.faculty)
-                        ? [{ value: draft.faculty, label: draft.faculty }]
-                        : []),
-                      ...SUSL_FACULTIES.map((f) => ({ value: f, label: f })),
-                    ]}
-                    size="lg"
-                    value={draft.faculty}
-                  />
+                  {resolvingStudentDetails &&
+                  (!editingMember ||
+                    !editingMember.faculty ||
+                    !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
+                    <FloatingField
+                      disabled
+                      helper="Checking student registration..."
+                      id="rosterFaculty"
+                      label="Faculty"
+                      onChange={() => {}}
+                      type="text"
+                      value="Loading..."
+                    />
+                  ) : facultyNeedsManualSelect &&
+                    (!editingMember ||
+                      !editingMember.faculty ||
+                      !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
+                    <Dropdown
+                      fullWidth
+                      helper="Student profile has no faculty — select faculty"
+                      id="rosterFaculty"
+                      label="Faculty"
+                      onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
+                      options={SUSL_FACULTIES.map((f) => ({ value: f, label: f }))}
+                      placeholder="Select faculty"
+                      size="lg"
+                      value={draft.faculty}
+                    />
+                  ) : (
+                    <FloatingField
+                      disabled
+                      helper="From student registration"
+                      id="rosterFaculty"
+                      label="Faculty"
+                      onChange={() => {}}
+                      type="text"
+                      value={draft.faculty}
+                    />
+                  )}
                   <Dropdown
                     fullWidth
                     id="rosterBatch"
@@ -1187,6 +1327,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <FloatingField
+                    disabled={!editingMember}
                     helper="Stored privately (admins only)"
                     id="rosterContact"
                     label="Private Contact Number"
@@ -1196,13 +1337,27 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                     value={draft.contactNumber}
                   />
                   <FloatingField
-                    helper="Shown publicly only for Captain"
+                    disabled
+                    helper={
+                      resolvingStudentDetails
+                        ? "Checking student profile..."
+                        : !(studentOtherEmail ?? (draft.role === "Captain" ? draft.publicContactEmail : null))
+                          ? "No personal email added"
+                          : draft.role === "Captain"
+                            ? "Shown publicly for Captain"
+                            : "Saved publicly only when Team Role is Captain"
+                    }
                     id="rosterPublicEmail"
                     label="Public Contact Email"
-                    onChange={(e) => setDraft((c) => ({ ...c, publicContactEmail: e.target.value }))}
-                    placeholder="Optional"
+                    onChange={() => {}}
                     type="email"
-                    value={draft.publicContactEmail}
+                    value={
+                      resolvingStudentDetails
+                        ? "Loading..."
+                        : draft.role === "Captain"
+                          ? draft.publicContactEmail
+                          : (studentOtherEmail ?? "")
+                    }
                   />
                 </div>
 
@@ -1282,7 +1437,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 variant="primary"
                 size="sm"
                 type="submit"
-                disabled={savingMember || (!editingMember && !selectedStudent)}
+                disabled={savingMember || resolvingStudentDetails || (!editingMember && !selectedStudent)}
               >
                 {savingMember ? "Saving..." : editingMember ? "Save Changes" : "Add Member"}
               </Button>
