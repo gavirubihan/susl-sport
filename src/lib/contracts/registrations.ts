@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENDERS, type Gender } from "./auth";
 import { sportSlugSchema, toIsoString } from "./sports";
 
 export const REGISTRATION_STATUSES = ["active", "waitlisted", "cancelled"] as const;
@@ -47,6 +48,7 @@ export interface RegistrationRecord {
   status: RegistrationStatus;
   fullName: string;
   faculty: string | null;
+  gender: Gender | null;
   universityEmail: string;
   phone: string;
   registeredAt: string | null;
@@ -64,6 +66,10 @@ export function toRegistrationRecord(
 ): RegistrationRecord {
   const status: RegistrationStatus =
     data.status === "waitlisted" || data.status === "cancelled" ? data.status : "active";
+  const gender: Gender | null =
+    typeof data.gender === "string" && (GENDERS as readonly string[]).includes(data.gender)
+      ? (data.gender as Gender)
+      : null;
 
   return {
     regId,
@@ -74,6 +80,7 @@ export function toRegistrationRecord(
     fullName: String(data.fullName ?? ""),
     faculty:
       typeof data.faculty === "string" && data.faculty.trim() ? data.faculty.trim() : null,
+    gender,
     universityEmail: String(data.universityEmail ?? ""),
     phone: String(data.phone ?? ""),
     registeredAt: toIsoString(data.registeredAt),
@@ -96,6 +103,7 @@ export function formatRegistrationsCsv(rows: RegistrationRecord[]): string {
   const header = [
     "Index No",
     "Full Name",
+    "Gender",
     "Faculty",
     "University Email",
     "Phone",
@@ -110,6 +118,7 @@ export function formatRegistrationsCsv(rows: RegistrationRecord[]): string {
       [
         row.indexNo,
         row.fullName,
+        row.gender ?? "",
         row.faculty ?? "",
         row.universityEmail,
         row.phone,

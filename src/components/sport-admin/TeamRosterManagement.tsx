@@ -26,7 +26,7 @@ import { listActiveRegisteredStudentsForSport } from "@/lib/services/registratio
 import { listHistory, saveSeasonSnapshot } from "@/lib/services/history";
 import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
 import type { RegistrationRecord } from "@/lib/contracts/registrations";
-import { SUSL_FACULTIES } from "@/lib/contracts/auth";
+import { GENDERS, SUSL_FACULTIES, type Gender } from "@/lib/contracts/auth";
 import {
   SEASON_YEAR_REGEX,
   TEAM_MEMBER_STATUSES,
@@ -69,6 +69,7 @@ type MemberDraft = {
   position: string;
   role: TeamRole;
   status: TeamMemberStatus;
+  gender: Gender | "";
   jerseyNumber: string;
   linkedIndexNo: string;
   faculty: string;
@@ -85,6 +86,7 @@ const EMPTY_DRAFT: MemberDraft = {
   position: "",
   role: "Member",
   status: "active",
+  gender: "",
   jerseyNumber: "",
   linkedIndexNo: "",
   faculty: "",
@@ -95,6 +97,8 @@ const EMPTY_DRAFT: MemberDraft = {
   preferredFoot: "",
   bio: "",
 };
+
+type GenderFilter = "all" | "boys" | "girls" | "unassigned";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -110,6 +114,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
   const [sportName, setSportName] = useState(sportId);
   const [members, setMembers] = useState<RosterMemberRecord[]>([]);
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>("all");
   const [teamHistory, setTeamHistory] = useState<SeasonHistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -190,6 +195,17 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     (m) => m.role === "Captain" || m.role === "Vice Captain"
   ).length;
 
+  const boysCount = members.filter((m) => m.gender === "Male").length;
+  const girlsCount = members.filter((m) => m.gender === "Female").length;
+  const unassignedGenderCount = members.filter((m) => m.gender === null).length;
+
+  const filteredMembers = members.filter((m) => {
+    if (genderFilter === "boys") return m.gender === "Male";
+    if (genderFilter === "girls") return m.gender === "Female";
+    if (genderFilter === "unassigned") return m.gender === null;
+    return true;
+  });
+
   const rosterIndexSet = new Set(
     members
       .map((m) => m.linkedIndexNo?.trim().toUpperCase())
@@ -245,6 +261,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       linkedIndexNo: reg.indexNo.toUpperCase(),
       faculty: reg.faculty ?? "",
       contactNumber: formattedPhone,
+      gender: reg.gender ?? "",
     }));
   };
 
@@ -257,6 +274,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       position: member.position,
       role: member.role,
       status: member.status,
+      gender: member.gender ?? "",
       jerseyNumber: member.jerseyNumber ?? "",
       linkedIndexNo: member.linkedIndexNo ?? "",
       faculty: member.faculty ?? "",
@@ -295,6 +313,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       return;
     }
 
+    if (!editingMember && !draft.gender) {
+      setFormError("Please select a gender.");
+      return;
+    }
+
     const parsedAppearances = draft.appearances.trim()
       ? Number.parseInt(draft.appearances.trim(), 10)
       : null;
@@ -324,10 +347,14 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       };
 
       if (editingMember) {
-        await updateMember(sportId, editingMember.id, commonFields);
+        await updateMember(sportId, editingMember.id, {
+          ...commonFields,
+          ...(editingMember.gender === null && draft.gender ? { gender: draft.gender } : {}),
+        });
       } else {
         await addMember(sportId, {
           ...commonFields,
+          gender: draft.gender as Gender,
           linkedIndexNo: selectedStudent!.indexNo.trim().toUpperCase(),
         });
       }
@@ -610,6 +637,51 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         </div>
       </div>
 
+      {/* Gender Filter Bar */}
+      {!loading && members.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Filter roster by team gender"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {(
+            [
+              { key: "all", label: "All", count: members.length },
+              { key: "boys", label: "Boys", count: boysCount },
+              { key: "girls", label: "Girls", count: girlsCount },
+              { key: "unassigned", label: "Unassigned", count: unassignedGenderCount },
+            ] as const
+          ).map((tab) => {
+            const active = genderFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setGenderFilter(tab.key)}
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-primary-700 bg-primary-700 text-white dark:border-primary-500 dark:bg-primary-600"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Roster Table */}
       {loading ? (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -627,134 +699,147 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           />
         </section>
       ) : members.length ? (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          {/* Mobile card list */}
-          <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-            {members.map((member) => (
-              <li key={member.id} className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                      {getInitials(member.fullName)}
-                    </span>
-                    <div className="min-w-0">
-                      <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {member.fullName}
-                      </strong>
-                      <span className="text-xs font-medium text-primary-700 dark:text-primary-400">
-                        {member.role} · {member.position}
+        filteredMembers.length ? (
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {/* Mobile card list */}
+            <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+              {filteredMembers.map((member) => (
+                <li key={member.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                        {getInitials(member.fullName)}
                       </span>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {member.fullName}
+                        </strong>
+                        <span className="text-xs font-medium text-primary-700 dark:text-primary-400">
+                          {member.role} · {member.position}
+                        </span>
+                      </div>
+                    </div>
+                    <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
+                      {member.status === "active" ? "Active" : "Inactive"}
+                    </StatusPill>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="font-mono">
+                      {member.linkedIndexNo || (member.jerseyNumber ? `#${member.jerseyNumber}` : "—")}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
+                        <Icon name="pencil" size={16} />
+                      </IconButton>
+                      <IconButton
+                        label={`Remove ${member.fullName}`}
+                        onClick={() => setRemoveTarget(member)}
+                        variant="danger"
+                      >
+                        <Icon name="trash" size={16} />
+                      </IconButton>
                     </div>
                   </div>
-                  <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
-                    {member.status === "active" ? "Active" : "Inactive"}
-                  </StatusPill>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-mono">
-                    {member.linkedIndexNo || (member.jerseyNumber ? `#${member.jerseyNumber}` : "—")}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
-                      <Icon name="pencil" size={16} />
-                    </IconButton>
-                    <IconButton
-                      label={`Remove ${member.fullName}`}
-                      onClick={() => setRemoveTarget(member)}
-                      variant="danger"
-                    >
-                      <Icon name="trash" size={16} />
-                    </IconButton>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
 
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[740px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/40 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">Player</th>
-                  <th className="px-5 py-3.5">Role / Position</th>
-                  <th className="px-5 py-3.5">Student ID</th>
-                  <th className="px-5 py-3.5">Faculty / Batch</th>
-                  <th className="px-5 py-3.5">Private Contact</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                {members.map((member) => (
-                  <tr
-                    key={member.id}
-                    onClick={() => openEdit(member)}
-                    className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                          {getInitials(member.fullName)}
-                        </span>
-                        <div>
-                          <strong className="block font-bold text-slate-900 dark:text-slate-100">
-                            {member.fullName}
-                          </strong>
-                          {member.jerseyNumber && (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
-                              Jersey #{member.jerseyNumber}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <strong className="block text-xs font-semibold text-primary-700 dark:text-primary-400">
-                        {member.role}
-                      </strong>
-                      <span className="text-slate-500 dark:text-slate-400">{member.position}</span>
-                    </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-slate-700 dark:text-slate-300">
-                      {member.linkedIndexNo || "—"}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
-                      <div>{member.faculty || "—"}</div>
-                      {member.batch && <div className="text-xs">{member.batch}</div>}
-                    </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-400">
-                      {member.contactNumber || "—"}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
-                        {member.status === "active" ? "Active" : "Inactive"}
-                      </StatusPill>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div
-                        className="flex items-center justify-end gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
-                          <Icon name="pencil" size={15} />
-                        </IconButton>
-                        <IconButton
-                          label={`Remove ${member.fullName}`}
-                          onClick={() => setRemoveTarget(member)}
-                          variant="danger"
-                        >
-                          <Icon name="trash" size={15} />
-                        </IconButton>
-                      </div>
-                    </td>
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[740px] text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/40 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3.5">Player</th>
+                    <th className="px-5 py-3.5">Role / Position</th>
+                    <th className="px-5 py-3.5">Student ID</th>
+                    <th className="px-5 py-3.5">Faculty / Batch</th>
+                    <th className="px-5 py-3.5">Private Contact</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                  {filteredMembers.map((member) => (
+                    <tr
+                      key={member.id}
+                      onClick={() => openEdit(member)}
+                      className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                            {getInitials(member.fullName)}
+                          </span>
+                          <div>
+                            <strong className="block font-bold text-slate-900 dark:text-slate-100">
+                              {member.fullName}
+                            </strong>
+                            {member.jerseyNumber && (
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                Jersey #{member.jerseyNumber}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <strong className="block text-xs font-semibold text-primary-700 dark:text-primary-400">
+                          {member.role}
+                        </strong>
+                        <span className="text-slate-500 dark:text-slate-400">{member.position}</span>
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+                        {member.linkedIndexNo || "—"}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
+                        <div>{member.faculty || "—"}</div>
+                        {member.batch && <div className="text-xs">{member.batch}</div>}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-400">
+                        {member.contactNumber || "—"}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
+                          {member.status === "active" ? "Active" : "Inactive"}
+                        </StatusPill>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div
+                          className="flex items-center justify-end gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
+                            <Icon name="pencil" size={15} />
+                          </IconButton>
+                          <IconButton
+                            label={`Remove ${member.fullName}`}
+                            onClick={() => setRemoveTarget(member)}
+                            variant="danger"
+                          >
+                            <Icon name="trash" size={15} />
+                          </IconButton>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : (
+          <EmptyState
+            icon="people"
+            title="No members in this team filter"
+            description="Switch filters or add a member matching this team."
+            action={
+              <Button variant="ghost" onClick={() => setGenderFilter("all")} size="sm">
+                Show All Members
+              </Button>
+            }
+          />
+        )
       ) : (
         <EmptyState
           icon="people"
@@ -942,6 +1027,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                         size="sm"
                         onClick={() => {
                           setSelectedStudent(null);
+                          setDraft(EMPTY_DRAFT);
                           setFormError("");
                         }}
                       >
@@ -970,16 +1056,17 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                   value={draft.fullName}
                 />
 
+                <FloatingField
+                  id="rosterPosition"
+                  label="Position"
+                  onChange={(e) => setDraft((c) => ({ ...c, position: e.target.value }))}
+                  placeholder="e.g. Midfielder"
+                  required
+                  type="text"
+                  value={draft.position}
+                />
+
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FloatingField
-                    id="rosterPosition"
-                    label="Position"
-                    onChange={(e) => setDraft((c) => ({ ...c, position: e.target.value }))}
-                    placeholder="e.g. Midfielder"
-                    required
-                    type="text"
-                    value={draft.position}
-                  />
                   <Dropdown
                     fullWidth
                     id="rosterRole"
@@ -989,6 +1076,53 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                     size="lg"
                     value={draft.role}
                   />
+                  {editingMember ? (
+                    editingMember.gender ? (
+                      <FloatingField
+                        disabled
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={() => {}}
+                        type="text"
+                        value={draft.gender}
+                      />
+                    ) : (
+                      <Dropdown
+                        fullWidth
+                        helper="Optional for existing members without gender"
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
+                        options={GENDERS.map((g) => ({ value: g, label: g }))}
+                        placeholder="Select gender"
+                        size="lg"
+                        value={draft.gender}
+                      />
+                    )
+                  ) : selectedStudent?.gender ? (
+                    <FloatingField
+                      disabled
+                      helper="From student registration"
+                      id="rosterGender"
+                      label="Gender"
+                      onChange={() => {}}
+                      required
+                      type="text"
+                      value={draft.gender}
+                    />
+                  ) : (
+                    <Dropdown
+                      fullWidth
+                      id="rosterGender"
+                      label="Gender"
+                      onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
+                      options={GENDERS.map((g) => ({ value: g, label: g }))}
+                      placeholder="Select gender"
+                      required
+                      size="lg"
+                      value={draft.gender}
+                    />
+                  )}
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

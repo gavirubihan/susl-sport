@@ -45,6 +45,13 @@ describe("Firestore rules: sports/{id}/team", () => {
         sportId: "football",
         studentUid: "stu-22cis0275",
         status: "active",
+        gender: "Male",
+      });
+      await setDoc(doc(db, "registrations", "22CIS0277_football"), {
+        indexNo: "22CIS0277",
+        sportId: "football",
+        studentUid: "stu-22cis0277",
+        status: "active",
       });
       await setDoc(doc(db, "registrations", "22CIS0276_football"), {
         indexNo: "22CIS0276",
@@ -57,6 +64,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Forward",
         role: "Captain",
         status: "active",
+        gender: "Male",
         linkedIndexNo: "22CIS0275",
         addedBy: "sa-1",
       });
@@ -86,6 +94,50 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Member",
         status: "active",
+        gender: "Male",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertSucceeds(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-legacy-reg"), {
+        fullName: "Legacy Reg Player",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Female",
+        linkedIndexNo: "22CIS0277",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-missing-gender"), {
+        fullName: "Missing Gender",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-invalid-gender"), {
+        fullName: "Invalid Gender",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Other",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-mismatch-gender"), {
+        fullName: "Mismatched Gender",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Female",
         linkedIndexNo: "22CIS0275",
         addedBy: "adm-fb",
       })
@@ -96,6 +148,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Member",
         status: "active",
+        gender: "Male",
         addedBy: "adm-fb",
       })
     );
@@ -105,6 +158,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Member",
         status: "active",
+        gender: "Male",
         linkedIndexNo: "22CIS9999",
         addedBy: "adm-fb",
       })
@@ -115,6 +169,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Midfielder",
         role: "Member",
         status: "active",
+        gender: "Male",
         linkedIndexNo: "22CIS0276",
         addedBy: "adm-fb",
       })
@@ -125,6 +180,7 @@ describe("Firestore rules: sports/{id}/team", () => {
         position: "Goalie",
         role: "Owner",
         status: "active",
+        gender: "Male",
         linkedIndexNo: "22CIS0275",
         addedBy: "adm-fb",
       })
@@ -136,6 +192,47 @@ describe("Firestore rules: sports/{id}/team", () => {
         status: "active",
         linkedIndexNo: "22CIS0275",
         addedBy: "sa-1",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        position: "Midfielder",
+        role: "Captain",
+        status: "active",
+        gender: "Female",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "sa-1",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        position: "Midfielder",
+        role: "Captain",
+        status: "active",
+        gender: null,
+        linkedIndexNo: "22CIS0275",
+        addedBy: "sa-1",
+      })
+    );
+    // Old member without gender: editing other fields works, setting invalid gender fails, setting valid gender once works
+    await assertSucceeds(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m2"), {
+        position: "Keeper",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m2"), {
+        gender: "Other",
+      })
+    );
+    await assertSucceeds(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m2"), {
+        gender: "Female",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m2"), {
+        gender: "Male",
       })
     );
     await assertFails(

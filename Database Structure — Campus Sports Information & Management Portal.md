@@ -151,6 +151,7 @@ Public roster. **Deliberately not linked to `registrations`** — this is what e
 | `preferredFoot` | string \| null | sport-specific optional field |
 | `publicContactEmail` | string \| null | typically captain only |
 | `linkedIndexNo` | string \| null | optional cross-reference if this member is also a registered student |
+| `gender` | `"Male" \| "Female" \| null` | `null` only on legacy records created before Revision 3 |
 | `addedBy` | uid |  |
 
 ### `sports/{sportId}/teamPrivate/{memberId}` — subcollection
@@ -237,6 +238,7 @@ Doc ID = `{indexNo}_{sportId}` composite. This structure is what makes Security 
 | `status` | `"active" \| "waitlisted" \| "cancelled"` | `waitlisted` = registered but not yet confirmed; an admin promotes it to `active` |
 | `fullName`, `universityEmail`, `phone` | string | **denormalized snapshot** at registration time — avoids N+1 reads when rendering a Sport Admin's registration table; accept that it won't reflect later profile edits |
 | `faculty` | string \| null | **denormalized snapshot** from `students/{indexNo}` at registration time |
+| `gender` | `"Male" \| "Female" \| null` | **denormalized snapshot** from `students/{indexNo}` at registration time (`null` if missing or invalid) |
 | `registeredAt` | Timestamp |  |
 | `cancelledAt` | Timestamp \| null |  |
 
@@ -363,3 +365,13 @@ The plan was updated to match the database analysis report of 2026-10-17. Code f
 | `adminAssignments` | one-document-per-sport rule stated |
 | `activityLog` | added `targetId`, `previousValue`, `newValue`, `ipAddress` |
 | Conventions, access matrix, indexes | new naming table; rows added for `teamPrivate`, `team_history`, events collection group |
+
+---
+
+## 9. Revision 3 — Boys' & Girls' team separation (`gender` field)
+
+To separate each sport's team into a Boys' Team and a Girls' Team without changing collection paths:
+
+- **`registrations/{regId}`**: added `gender` (`"Male" | "Female" | null`), snapshotted from `students/{indexNo}.gender` at registration time (`null` if missing or invalid).
+- **`sports/{sportId}/team/{memberId}`**: added `gender` (`"Male" | "Female" | null`), required on new roster entries and nullable on legacy records.
+- **Deferred**: `rosterId` and a `rosters` subcollection are deferred; teams are partitioned by `gender` on `sports/{sportId}/team`.

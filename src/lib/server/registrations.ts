@@ -4,6 +4,7 @@ import { adminDb } from "./firebaseAdmin";
 import type { Caller } from "./auth";
 import { getActiveSport } from "./sports";
 import { Errors } from "@/lib/api/errors";
+import { GENDERS, type Gender } from "@/lib/contracts/auth";
 import { toIsoString } from "@/lib/contracts/sports";
 import type {
   RegistrationStatus,
@@ -40,6 +41,11 @@ export async function registerStudent(
     const rawFaculty = student.get("faculty");
     const faculty =
       typeof rawFaculty === "string" && rawFaculty.trim() ? rawFaculty.trim() : null;
+    const rawGender = student.get("gender");
+    const gender: Gender | null =
+      typeof rawGender === "string" && (GENDERS as readonly string[]).includes(rawGender)
+        ? (rawGender as Gender)
+        : null;
 
     tx.set(regRef, {
       indexNo,
@@ -48,6 +54,7 @@ export async function registerStudent(
       status: "active",
       fullName: String(student.get("fullName") ?? ""),
       faculty,
+      gender,
       universityEmail: String(student.get("universityEmail") ?? ""),
       phone: String(student.get("phone") ?? ""),
       registeredAt: FieldValue.serverTimestamp(),
