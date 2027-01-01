@@ -1,59 +1,169 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
+import FloatingField from "@/components/ui/FloatingField";
+import { INDEX_NO_REGEX } from "@/lib/contracts/auth";
 
-function maskEmail(email: string) {
-  const [name, domain] = email.split("@");
-  if (!domain) return "your university email";
-  return `${name.slice(0, Math.min(5, name.length))}${"*".repeat(Math.max(3, name.length - 5))}@${domain}`;
+interface ApiEnvelope<T> {
+  ok: boolean;
+  data?: T;
+  error?: {
+    code: string;
+    message: string;
+    details?: {
+      attemptsLeft?: number;
+      retryAfterSeconds?: number;
+    };
+  };
 }
 
 export default function VerifyPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("22cis0275@ms.sab.ac.lk");
+  const [indexNo, setIndexNo] = useState("");
+  const [hasUrlIndex, setHasUrlIndex] = useState(false);
+  const [maskedEmail, setMaskedEmail] = useState("");
   const [digits, setDigits] = useState(["", "", "", "", "", ""]);
   const [seconds, setSeconds] = useState(45);
-  const [error, setError] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [infoMsg, setInfoMsg] = useState("");
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
   const [success, setSuccess] = useState(false);
   const inputs = useRef<Array<HTMLInputElement | null>>([]);
+  const verifyingRef = useRef(false);
   const code = digits.join("");
 
   useEffect(() => {
     if (typeof window !== "undefined") {
-      const paramEmail = new URLSearchParams(window.location.search).get("email");
-      if (paramEmail) setEmail(paramEmail);
+      const params = new URLSearchParams(window.location.search);
+      const paramIndex = params.get("indexNo");
+      const paramEmail = params.get("email");
+      if (paramIndex) {
+        setIndexNo(paramIndex.trim().toUpperCase());
+        setHasUrlIndex(true);
+      }
+      if (paramEmail) {
+        setMaskedEmail(paramEmail);
+      }
     }
   }, []);
 
   useEffect(() => {
     if (seconds <= 0 || success) return;
-    const timer = window.setInterval(() => setSeconds((value) => value - 1), 1000);
+    const timer = window.setInterval(() => setSeconds((value) => Math.max(0, value - 1)), 1000);
     return () => window.clearInterval(timer);
   }, [seconds, success]);
 
-  const verify = () => {
-    if (code.length < 6) return;
-    if (code === "123456") {
-      setError(false);
-      setSuccess(true);
-      window.setTimeout(() => router.push("/login?verified=1"), 1800);
-    } else {
-      setError(true);
+  const verify = useCallback(async () => {
+    const normalized = indexNo.trim().toUpperCase();
+    if (!INDEX_NO_REGEX.test(normalized)) {
+      setErrorMsg("Please enter a valid index number (e.g. 22CIS0275).");
+      return;
     }
-  };
+    if (code.length !== 6 || verifyingRef.current || success) return;
+
+    verifyingRef.current = true;
+    setVerifying(true);
+    setErrorMsg("");
+    setInfoMsg("");
+
+    try {
+      const res = await fetch("/api/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          indexNo: normalized,
+          purpose: "email_verification",
+          code,
+        }),
+      });
+
+      const json = (await res.json().catch(() => null)) as ApiEnvelope<{
+        verified?: boolean;
+      }> | null;
+
+      if (!res.ok || !json?.ok) {
+        const attemptsLeft = json?.error?.details?.attemptsLeft;
+        const baseMsg = json?.error?.message ?? "Invalid verification code. Please try again.";
+        setErrorMsg(
+          typeof attemptsLeft === "number"
+            ? `${baseMsg} (${attemptsLeft} attempt${attemptsLeft === 1 ? "" : "s"} remaining)`
+            : baseMsg
+        );
+        return;
+      }
+
+      setSuccess(true);
+      window.setTimeout(() => router.push("/login?verified=1"), 1600);
+    } catch {
+      setErrorMsg("Network error while verifying code. Please try again.");
+    } finally {
+      verifyingRef.current = false;
+      setVerifying(false);
+    }
+  }, [code, indexNo, router, success]);
 
   useEffect(() => {
-    if (code.length === 6) verify();
-  }, [code]);
+    if (code.length === 6 && INDEX_NO_REGEX.test(indexNo.trim().toUpperCase())) {
+      void verify();
+    }
+  }, [code, indexNo, verify]);
+
+  const handleResend = async () => {
+    const normalized = indexNo.trim().toUpperCase();
+    if (!INDEX_NO_REGEX.test(normalized)) {
+      setErrorMsg("Please enter a valid index number before requesting a new code.");
+      return;
+    }
+    setResending(true);
+    setErrorMsg("");
+    setInfoMsg("");
+
+    try {
+      const res = await fetch("/api/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          indexNo: normalized,
+          purpose: "email_verification",
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as ApiEnvelope<{
+        maskedEmail?: string;
+        cooldownSeconds?: number;
+      }> | null;
+
+      if (!res.ok || !json?.ok) {
+        const retryAfter = json?.error?.details?.retryAfterSeconds;
+        if (typeof retryAfter === "number" && retryAfter > 0) {
+          setSeconds(retryAfter);
+        }
+        setErrorMsg(json?.error?.message ?? "Could not resend verification code.");
+        return;
+      }
+
+      if (json.data?.maskedEmail) {
+        setMaskedEmail(json.data.maskedEmail);
+      }
+      setDigits(["", "", "", "", "", ""]);
+      setSeconds(json.data?.cooldownSeconds ?? 45);
+      setInfoMsg("A new verification code has been sent to your university email.");
+      inputs.current[0]?.focus();
+    } catch {
+      setErrorMsg("Network error while resending code. Please try again.");
+    } finally {
+      setResending(false);
+    }
+  };
 
   const setDigit = (index: number, value: string) => {
     const digit = value.replace(/\D/g, "").slice(-1);
     setDigits((current) => current.map((item, itemIndex) => (itemIndex === index ? digit : item)));
-    setError(false);
+    setErrorMsg("");
     if (digit && index < 5) inputs.current[index + 1]?.focus();
   };
 
@@ -72,13 +182,14 @@ export default function VerifyPage() {
       nextDigits[i] = pasted[i];
     }
     setDigits(nextDigits);
+    setErrorMsg("");
     const nextIndex = Math.min(pasted.length, 5);
     inputs.current[nextIndex]?.focus();
   };
 
   if (success) {
     return (
-      <div className="flex flex-col items-center text-center p-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+      <div className="flex flex-col items-center rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm dark:border-slate-700 dark:bg-slate-800">
         <span className="mb-4 grid h-16 w-16 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
           <Icon name="check" size={34} />
         </span>
@@ -93,7 +204,7 @@ export default function VerifyPage() {
   }
 
   return (
-    <div className="w-full flex flex-col items-center text-center">
+    <div className="flex w-full flex-col items-center text-center">
       <div className="mb-4 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
         <Icon name="shield" size={24} />
       </div>
@@ -104,16 +215,22 @@ export default function VerifyPage() {
       <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
         We sent a 6-digit code to{" "}
         <strong className="font-semibold text-slate-700 dark:text-slate-300">
-          {maskEmail(email)}
+          {maskedEmail || "your university email"}
         </strong>
       </p>
-      <p className="mt-1 text-[11px] text-slate-400">
-        (For demo testing, enter: <code className="font-mono text-primary font-bold">123456</code>)
-      </p>
 
-      {error && (
-        <div className="mt-4 w-full rounded-lg bg-red-50 p-2.5 text-xs font-semibold text-red-700 border border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900">
-          Invalid verification code. Please try again or resend.
+      {infoMsg && (
+        <div className="mt-4 w-full rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {infoMsg}
+        </div>
+      )}
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="mt-4 w-full rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {errorMsg}
         </div>
       )}
 
@@ -121,14 +238,33 @@ export default function VerifyPage() {
         className="mt-6 flex w-full flex-col items-center gap-6"
         onSubmit={(event) => {
           event.preventDefault();
-          verify();
+          void verify();
         }}
       >
+        {!hasUrlIndex && (
+          <div className="w-full text-left">
+            <FloatingField
+              autoCapitalize="characters"
+              id="verifyIndexNo"
+              label="Index Number"
+              onChange={(event) => {
+                setIndexNo(event.target.value.toUpperCase());
+                setErrorMsg("");
+              }}
+              placeholder="22CIS0275"
+              required
+              type="text"
+              value={indexNo}
+            />
+          </div>
+        )}
+
         <div className="flex justify-center gap-2 sm:gap-3">
           {digits.map((digit, index) => (
             <input
               aria-label={`Digit ${index + 1}`}
               className="h-12 w-11 rounded-lg border border-slate-200 text-center text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              inputMode="numeric"
               key={index}
               maxLength={1}
               onChange={(event) => setDigit(index, event.target.value)}
@@ -148,14 +284,12 @@ export default function VerifyPage() {
             <span>Resend code in {seconds}s</span>
           ) : (
             <button
-              className="font-semibold text-primary-700 hover:underline cursor-pointer dark:text-primary-400"
-              onClick={() => {
-                setSeconds(45);
-                setError(false);
-              }}
+              className="cursor-pointer font-semibold text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-400"
+              disabled={resending}
+              onClick={() => void handleResend()}
               type="button"
             >
-              Resend OTP
+              {resending ? "Sending..." : "Resend OTP"}
             </button>
           )}
         </div>
@@ -163,16 +297,16 @@ export default function VerifyPage() {
         <Button
           variant="primary"
           type="submit"
-          disabled={code.length !== 6}
+          disabled={code.length !== 6 || verifying || !INDEX_NO_REGEX.test(indexNo.trim().toUpperCase())}
           className="w-full justify-center"
         >
-          Verify &amp; Continue
+          {verifying ? "Verifying..." : "Verify & Continue"}
         </Button>
       </form>
 
       <Link
         href="/register"
-        className="mt-6 text-xs text-slate-500 hover:text-slate-800 hover:underline cursor-pointer dark:text-slate-400 dark:hover:text-slate-200"
+        className="mt-6 cursor-pointer text-xs text-slate-500 hover:text-slate-800 hover:underline dark:text-slate-400 dark:hover:text-slate-200"
       >
         Wrong email? Go back and edit
       </Link>

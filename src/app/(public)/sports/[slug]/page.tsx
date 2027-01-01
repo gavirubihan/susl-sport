@@ -2,45 +2,64 @@
 
 import { use, useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
-import Icon, { type IconName } from "@/components/icons/Icon";
+import Icon from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
-import StatusPill from "@/components/ui/StatusPill";
+import EmptyState from "@/components/ui/EmptyState";
 import SportEventsSection from "@/components/sports/SportEventsSection";
-import { sports, sportsCatalog } from "@/data/sports";
+import { useAuth } from "@/hooks/useAuth";
+import { registerForSport } from "@/lib/services/registrations";
 import {
-  footballTeam,
-  footballSchedule,
-  footballEvents,
-  footballGallery,
-} from "@/data/mockSportDetail";
-import type { FootballTeamMember, FootballGalleryItem } from "@/types/sport";
-import type { PublicHistoricalTeamRecord } from "@/types/roster";
+  formatIsoDate,
+  getFallbackSportCover,
+  getInitials,
+  getSportIcon,
+} from "@/lib/utils/sportIcon";
+import type { PublicSportBundle, PublicTeamMember } from "@/lib/contracts/sports";
+import type { PublicHistoricalTeamRecord } from "@/lib/contracts/roster";
 
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
 
+type GalleryPhoto = {
+  id: string;
+  src: string;
+  title: string;
+  caption: string;
+};
+
+interface ApiEnvelope<T> {
+  ok: boolean;
+  data?: T;
+  error?: { code?: string; message?: string };
+}
+
 export default function SportDetailPage({ params }: PageProps) {
   const resolvedParams = use(params);
-  const sportName = resolvedParams.slug || "football";
+  const slug = (resolvedParams.slug || "").toLowerCase();
+
+  const { user, isAuthenticated, isSuperAdmin } = useAuth();
+
+  const [bundle, setBundle] = useState<PublicSportBundle | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   const [activeTab, setActiveTab] = useState("Overview");
-  const [customLogo, setCustomLogo] = useState<string | null>(null);
-  const [galleryPhotos, setGalleryPhotos] = useState<FootballGalleryItem[]>(footballGallery);
-  const [selectedMember, setSelectedMember] = useState<FootballTeamMember | null>(null);
-  const [selectedPhoto, setSelectedPhoto] = useState<FootballGalleryItem | null>(null);
+  const [selectedMember, setSelectedMember] = useState<PublicTeamMember | null>(null);
+  const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
+
   const [registrationOpen, setRegistrationOpen] = useState(false);
   const [registrationUnderstood, setRegistrationUnderstood] = useState(false);
   const [registrationComplete, setRegistrationComplete] = useState(false);
+  const [registering, setRegistering] = useState(false);
+  const [regError, setRegError] = useState("");
 
-  // Historical teams state
-  const [historicalTeams, setHistoricalTeams] = useState<
-    PublicHistoricalTeamRecord[]
-  >([]);
-  const [selectedSeason, setSelectedSeason] = useState<string>("");
-  const [loadingHistory, setLoadingHistory] = useState<boolean>(true);
+  const [historicalTeams, setHistoricalTeams] = useState<PublicHistoricalTeamRecord[]>([]);
+  const [selectedSeason, setSelectedSeason] = useState("");
+  const [loadingHistory, setLoadingHistory] = useState(true);
 
   const tabs = ["Overview", "Team", "Practice Timetable", "Events", "Gallery"];
   const tabsContainerRef = useRef<HTMLDivElement | null>(null);
@@ -64,7 +83,7 @@ export default function SportDetailPage({ params }: PageProps) {
       el.removeEventListener("scroll", checkTabScroll);
       window.removeEventListener("resize", checkTabScroll);
     };
-  }, []);
+  }, [bundle]);
 
   useEffect(() => {
     const el = tabsContainerRef.current;
@@ -82,81 +101,41 @@ export default function SportDetailPage({ params }: PageProps) {
     el.scrollBy({ left: direction === "left" ? -150 : 150, behavior: "smooth" });
   };
 
-  const currentSport = sportsCatalog.find(
-    (s) =>
-      s.name.toLowerCase() === sportName.toLowerCase() ||
-      s.name.toLowerCase().replaceAll(" ", "-") === sportName.toLowerCase(),
-  );
-
-  const sportMeta = sports.find(
-    (s) =>
-      s.name.toLowerCase() === sportName.toLowerCase() ||
-      s.slug?.toLowerCase() === sportName.toLowerCase() ||
-      s.name.toLowerCase().replaceAll(" ", "-") === sportName.toLowerCase(),
-  );
-
-  const displayName =
-    currentSport?.name ||
-    sportMeta?.name ||
-    sportName.charAt(0).toUpperCase() + sportName.slice(1).replaceAll("-", " ");
-
-  const scheduleItems = useMemo(() => {
-    const isAthletics =
-      displayName.toLowerCase().includes("athletic") ||
-      sportName.toLowerCase().includes("athletic");
-    if (isAthletics) {
-      return [
-        { day: "Tuesday", time: "4:00 PM – 6:00 PM", location: "University Athletic Track" },
-        { day: "Thursday", time: "4:00 PM – 6:00 PM", location: "Main Sports Complex" },
-        { day: "Friday", time: "3:30 PM – 5:30 PM", location: "University Athletic Track" },
-        { day: "Saturday", time: "7:00 AM – 9:30 AM", location: "Main Track & Field Arena" },
-      ];
-    }
-    return footballSchedule;
-  }, [displayName, sportName]);
-  const iconName: IconName =
-    (currentSport?.icon as IconName) ||
-    (sportMeta?.icon as IconName) ||
-    "athletics";
-  const categoryName = (currentSport?.category || "Team Sports").toUpperCase();
-
-  const heroImage =
-    sportMeta?.image ||
-    "https://images.unsplash.com/photo-1461896836934-ffe607ba8211?auto=format&fit=crop&w=1200&q=80";
-
-  const photoCredit = sportMeta?.photoCredit
-    ? sportMeta.photoCredit.toLowerCase().includes("unsplash")
-      ? sportMeta.photoCredit
-      : `${sportMeta.photoCredit} on Unsplash`
-    : "Photo by Steven Lelham on Unsplash";
-
-  const eyebrowCategory =
-    currentSport?.filters && currentSport.filters.length > 0
-      ? currentSport.filters.map((f) => f.toUpperCase()).join(" · ")
-      : sportMeta?.categoryTag || categoryName;
-
-  const heroDescription =
-    displayName.toLowerCase() === "athletics"
-      ? "Train with purpose, reach your personal best, and represent the university on track and field."
-      : currentSport?.description ||
-        `Build skill, fitness, and lasting friendships as part of our competitive university ${displayName.toLowerCase()} community.`;
-
-  const activeMembers =
-    displayName.toLowerCase() === "athletics"
-      ? 248
-      : currentSport?.members ||
-        (sportMeta?.members ? parseInt(sportMeta.members) : 248);
-
   useEffect(() => {
     let isMounted = true;
+    setLoading(true);
+    setNotFound(false);
+    setLoadError("");
     setLoadingHistory(true);
-    fetch(
-      `/api/team-history?sport=${encodeURIComponent(displayName)}&public=true`,
-    )
-      .then((res) => res.json())
-      .then((json) => {
-        if (!isMounted) return;
-        if (json.success && Array.isArray(json.data)) {
+
+    const fetchBundle = fetch(`/api/sports/${encodeURIComponent(slug)}`)
+      .then(async (res) => {
+        if (res.status === 404) {
+          if (isMounted) setNotFound(true);
+          return;
+        }
+        const json = (await res.json().catch(() => null)) as ApiEnvelope<PublicSportBundle> | null;
+        if (!res.ok || !json?.ok || !json.data) {
+          throw new Error(json?.error?.message ?? "Failed to load sport details.");
+        }
+        if (isMounted) setBundle(json.data);
+      })
+      .catch((err) => {
+        if (isMounted) {
+          setLoadError(err instanceof Error ? err.message : "Failed to load sport details.");
+        }
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+
+    const fetchHistory = fetch(`/api/team-history?sportId=${encodeURIComponent(slug)}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json().catch(() => null)) as ApiEnvelope<
+          PublicHistoricalTeamRecord[]
+        > | null;
+        if (isMounted && json?.ok && Array.isArray(json.data)) {
           setHistoricalTeams(json.data);
           if (json.data.length > 0) {
             setSelectedSeason(json.data[0].year);
@@ -164,69 +143,128 @@ export default function SportDetailPage({ params }: PageProps) {
         }
       })
       .catch((err) => {
-        console.warn("Failed to load historical teams:", err);
+        console.warn("Failed to load team history:", err);
       })
       .finally(() => {
         if (isMounted) setLoadingHistory(false);
       });
 
+    void Promise.all([fetchBundle, fetchHistory]);
+
     return () => {
       isMounted = false;
     };
-  }, [displayName]);
+  }, [slug]);
 
-  useEffect(() => {
-    let isMounted = true;
-    const loadData = () => {
-      if (typeof window !== "undefined") {
-        const savedLogo = localStorage.getItem(`sport_logo_${sportName.toLowerCase()}`);
-        if (savedLogo) setCustomLogo(savedLogo);
-
-        const savedGallery = localStorage.getItem(`sport_gallery_${sportName.toLowerCase()}`);
-        if (savedGallery) {
-          try {
-            const parsed = JSON.parse(savedGallery);
-            if (Array.isArray(parsed) && parsed.length > 0) setGalleryPhotos(parsed);
-          } catch { }
-        }
+  const galleryPhotos = useMemo<GalleryPhoto[]>(() => {
+    if (!bundle) return [];
+    const items: GalleryPhoto[] = [];
+    if (bundle.sport.coverImageUrl) {
+      items.push({
+        id: "cover",
+        src: bundle.sport.coverImageUrl,
+        title: `${bundle.sport.name} Cover`,
+        caption: `${bundle.sport.participationType} · ${bundle.sport.venueType}`,
+      });
+    }
+    const allEvents = [...bundle.events.upcoming, ...bundle.events.past];
+    for (const ev of allEvents) {
+      if (ev.postImage) {
+        items.push({
+          id: ev.id,
+          src: ev.postImage,
+          title: ev.title,
+          caption: `${formatIsoDate(ev.date)} · ${ev.location}`,
+        });
       }
-    };
-    loadData();
-
-    // Fetch from backend API so all Normal Users get the uploaded logo and gallery
-    fetch(`/api/sports/${encodeURIComponent(sportName.toLowerCase())}`)
-      .then((res) => res.json())
-      .then((json) => {
-        if (!isMounted) return;
-        if (json.success) {
-          if (json.data?.logo) {
-            setCustomLogo(json.data.logo);
-          }
-          if (Array.isArray(json.data?.gallery) && json.data.gallery.length > 0) {
-            setGalleryPhotos(json.data.gallery);
-          }
-        }
-      })
-      .catch((err) => console.warn("Failed to fetch sport details from API:", err));
-
-    window.addEventListener("storage", loadData);
-    return () => {
-      isMounted = false;
-      window.removeEventListener("storage", loadData);
-    };
-  }, [sportName]);
+    }
+    return items;
+  }, [bundle]);
 
   const currentSelectedHistory =
-    historicalTeams.find((h) => h.year === selectedSeason) ||
-    historicalTeams[0];
+    historicalTeams.find((h) => h.year === selectedSeason) || historicalTeams[0];
 
   const closeRegistration = () => {
     setRegistrationOpen(false);
     window.setTimeout(() => {
       setRegistrationUnderstood(false);
       setRegistrationComplete(false);
+      setRegError("");
+      setRegistering(false);
     }, 180);
   };
+
+  const handleConfirmRegistration = async () => {
+    if (!bundle) return;
+    setRegistering(true);
+    setRegError("");
+    try {
+      await registerForSport(bundle.sport.slug);
+      setRegistrationComplete(true);
+    } catch (err) {
+      setRegError(err instanceof Error ? err.message : "Registration failed. Please try again.");
+    } finally {
+      setRegistering(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-slate-50/60 py-12 dark:bg-slate-950">
+        <div className="mx-auto w-[min(1200px,calc(100%-48px))] space-y-6 max-[720px]:w-[min(100%-32px,1200px)]">
+          <div className="h-4 w-48 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+          <div className="h-80 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" />
+          <div className="h-64 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
+        </div>
+      </div>
+    );
+  }
+
+  if (notFound || (!bundle && !loadError)) {
+    return (
+      <div className="min-h-[70vh] bg-slate-50/60 py-20 dark:bg-slate-950">
+        <div className="mx-auto w-[min(720px,calc(100%-32px))]">
+          <EmptyState
+            icon="trophy"
+            title="Sport not found"
+            description="This sport may have been archived or the link may be incorrect."
+            action={
+              <Link href="/sports">
+                <Button variant="primary" size="sm">
+                  Back to Sports Directory
+                </Button>
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  if (loadError || !bundle) {
+    return (
+      <div className="min-h-[70vh] bg-slate-50/60 py-20 dark:bg-slate-950">
+        <div className="mx-auto w-[min(720px,calc(100%-32px))]">
+          <EmptyState
+            icon="shield"
+            title="Unable to load sport"
+            description={loadError || "Please try again shortly."}
+            action={
+              <Link href="/sports">
+                <Button variant="primary" size="sm">
+                  Back to Sports Directory
+                </Button>
+              </Link>
+            }
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const { sport, team, practiceSessions, events } = bundle;
+  const iconName = getSportIcon(sport.slug);
+  const heroImage = sport.coverImageUrl || getFallbackSportCover(sport.slug);
 
   return (
     <div className="min-h-screen bg-slate-50/60 py-8 transition-colors dark:bg-slate-950">
@@ -237,105 +275,68 @@ export default function SportDetailPage({ params }: PageProps) {
           className="mb-6 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400"
         >
           <Link
-            className="hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
+            className="transition-colors hover:text-primary-700 dark:hover:text-primary-400"
             href="/"
           >
             Home
           </Link>
           <span className="text-slate-400">›</span>
           <Link
-            className="hover:text-primary-700 dark:hover:text-primary-400 transition-colors"
+            className="transition-colors hover:text-primary-700 dark:hover:text-primary-400"
             href="/sports"
           >
             Sports
           </Link>
           <span className="text-slate-400">›</span>
-          <span className="font-semibold text-slate-800 dark:text-slate-200">
-            {displayName}
-          </span>
+          <span className="font-semibold text-slate-800 dark:text-slate-200">{sport.name}</span>
         </nav>
 
         {/* Top Hero Card */}
         <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          {/* Hero Banner with Background Image */}
-          <div className="relative overflow-hidden min-h-[280px] sm:min-h-[320px] md:min-h-[360px] p-6 sm:p-10 md:p-14 flex flex-col justify-center">
-            {/* Background Image */}
+          <div className="relative flex min-h-[280px] flex-col justify-center overflow-hidden p-6 sm:min-h-[320px] sm:p-10 md:min-h-[360px] md:p-14">
             <div
               className="absolute inset-0 bg-cover bg-center transition-transform duration-700"
               style={{ backgroundImage: `url(${heroImage})` }}
             />
-            {/* Dark Gradient Overlay */}
             <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/75 to-slate-950/40" />
 
-            {/* Photo Credit in top right */}
-            {photoCredit && (
-              <div className="absolute top-4 right-5 sm:top-5 sm:right-7 z-10 text-[11px] font-normal text-white/50 tracking-wide select-none">
-                {photoCredit}
-              </div>
-            )}
-
-            {/* Content Container */}
             <div className="relative z-10 flex flex-col justify-between gap-6 sm:gap-8 lg:flex-row lg:items-center">
-              {/* Left: Squircle Icon/Logo + Eyebrow, Title, Description, Stats */}
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 sm:gap-6">
-                <div className="relative grid h-16 w-16 sm:h-20 sm:w-20 shrink-0 place-items-center rounded-2xl border border-white/10 bg-slate-900/60 text-white shadow-md backdrop-blur-md overflow-hidden">
-                  {customLogo || currentSport?.logo ? (
-                    <img
-                      src={customLogo || currentSport?.logo}
-                      alt={`${displayName} logo`}
-                      className="h-full w-full object-contain p-2"
-                    />
-                  ) : (
-                    <Icon
-                      name={iconName}
-                      size={36}
-                      className="text-white stroke-[1.75]"
-                    />
-                  )}
+              <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
+                <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/10 bg-slate-900/60 text-white shadow-md backdrop-blur-md sm:h-20 sm:w-20">
+                  <Icon name={iconName} size={36} className="stroke-[1.75] text-white" />
                 </div>
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[#f2b8c1]">
-                      {eyebrowCategory}
+                      {sport.participationType} · {sport.venueType}
                     </span>
                     <span className="ml-1.5 flex items-center gap-1.5 font-semibold normal-case tracking-normal text-emerald-400">
                       <span className="inline-block h-2 w-2 rounded-full bg-emerald-400 ring-2 ring-emerald-400/30" />
-                      <span className="text-slate-300">
-                        Open for registration
-                      </span>
+                      <span className="text-slate-300">Open for registration</span>
                     </span>
                   </div>
                   <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl lg:text-5xl">
-                    {displayName}
+                    {sport.name}
                   </h1>
-                  <p className="mt-2 max-w-2xl text-xs sm:text-sm text-slate-200 leading-relaxed font-normal">
-                    {heroDescription}
+                  <p className="mt-2 max-w-2xl text-xs font-normal leading-relaxed text-slate-200 sm:text-sm">
+                    {sport.description}
                   </p>
                   <div className="mt-3.5 flex flex-wrap items-center gap-5 text-xs text-slate-300">
                     <div className="flex items-center gap-2">
-                      <Icon
-                        name="people"
-                        size={16}
-                        className="text-slate-300"
-                      />
-                      <span>{activeMembers} active members</span>
+                      <Icon name="people" size={16} className="text-slate-300" />
+                      <span>{team.length} squad members</span>
                     </div>
                     <div className="flex items-center gap-2">
-                      <Icon
-                        name="calendar"
-                        size={16}
-                        className="text-slate-300"
-                      />
-                      <span>3 weekly sessions</span>
+                      <Icon name="calendar" size={16} className="text-slate-300" />
+                      <span>{practiceSessions.length} weekly sessions</span>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Right: Register Button */}
               <button
                 onClick={() => setRegistrationOpen(true)}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-[#671c26] shadow-sm transition-all hover:bg-slate-100 hover:shadow-md active:scale-[0.98] cursor-pointer self-start lg:self-center"
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-[#671c26] shadow-sm transition-all hover:bg-slate-100 hover:shadow-md active:scale-[0.98] lg:self-center"
                 type="button"
               >
                 <span>Register for this Sport</span>
@@ -344,30 +345,28 @@ export default function SportDetailPage({ params }: PageProps) {
             </div>
           </div>
 
-          {/* Integrated Tabs Navigation inside the Card at the Bottom */}
+          {/* Integrated Tabs Navigation */}
           <div
-            className="relative bg-white px-4 sm:px-8 border-t border-slate-100 dark:bg-slate-900 dark:border-slate-800"
+            className="relative border-t border-slate-100 bg-white px-4 sm:px-8 dark:border-slate-800 dark:bg-slate-900"
             role="tablist"
-            aria-label={`${displayName} information`}
+            aria-label={`${sport.name} information`}
           >
-            {/* Left Scroll Gradient Affordance */}
             {canScrollLeft && (
-              <div className="absolute left-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pl-2 pr-6 dark:from-slate-900 dark:via-slate-900/95 pointer-events-none sm:pointer-events-auto">
+              <div className="pointer-events-none absolute bottom-0 left-0 top-0 z-10 flex items-center bg-gradient-to-r from-white via-white/95 to-transparent pl-2 pr-6 sm:pointer-events-auto dark:from-slate-900 dark:via-slate-900/95">
                 <button
                   type="button"
                   onClick={() => scrollTabs("left")}
                   aria-label="Scroll tabs left"
-                  className="hidden sm:grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer pointer-events-auto transition-transform active:scale-95"
+                  className="pointer-events-auto hidden h-6 w-6 cursor-pointer place-items-center rounded-full bg-slate-100 text-slate-600 shadow-xs transition-transform hover:bg-slate-200 active:scale-95 sm:grid dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                 >
                   <Icon name="chevron" size={13} className="rotate-180" />
                 </button>
               </div>
             )}
 
-            {/* Scrollable Tabs Track - Native scrollbar hidden */}
             <div
               ref={tabsContainerRef}
-              className="flex gap-6 sm:gap-8 overflow-x-auto scroll-smooth no-scrollbar [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
+              className="no-scrollbar flex gap-6 overflow-x-auto scroll-smooth [-ms-overflow-style:none] [scrollbar-width:none] sm:gap-8 [&::-webkit-scrollbar]:hidden"
             >
               {tabs.map((tab) => (
                 <button
@@ -375,7 +374,7 @@ export default function SportDetailPage({ params }: PageProps) {
                   role="tab"
                   aria-selected={activeTab === tab}
                   onClick={() => setActiveTab(tab)}
-                  className={`text-sm font-semibold whitespace-nowrap transition-colors cursor-pointer pt-4 pb-3.5 shrink-0 ${
+                  className={`shrink-0 cursor-pointer whitespace-nowrap pb-3.5 pt-4 text-sm font-semibold transition-colors ${
                     activeTab === tab
                       ? "border-b-[3px] border-[#7a1e2b] text-[#7a1e2b] dark:border-primary-400 dark:text-primary-400"
                       : "border-b-[3px] border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200"
@@ -387,20 +386,17 @@ export default function SportDetailPage({ params }: PageProps) {
               ))}
             </div>
 
-            {/* Right Scroll Gradient & Visual Indicator */}
             {canScrollRight && (
-              <div className="absolute right-0 top-0 bottom-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pr-2 pl-8 dark:from-slate-900 dark:via-slate-900/95 pointer-events-none sm:pointer-events-auto">
+              <div className="pointer-events-none absolute bottom-0 right-0 top-0 z-10 flex items-center bg-gradient-to-l from-white via-white/95 to-transparent pl-8 pr-2 sm:pointer-events-auto dark:from-slate-900 dark:via-slate-900/95">
                 <button
                   type="button"
                   onClick={() => scrollTabs("right")}
                   aria-label="Scroll tabs right"
-                  className="hidden sm:grid h-6 w-6 place-items-center rounded-full bg-slate-100 text-slate-600 shadow-xs hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 cursor-pointer pointer-events-auto transition-transform active:scale-95"
+                  className="pointer-events-auto hidden h-6 w-6 cursor-pointer place-items-center rounded-full bg-slate-100 text-slate-600 shadow-xs transition-transform hover:bg-slate-200 active:scale-95 sm:grid dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                 >
                   <Icon name="chevron" size={13} />
                 </button>
-
-                {/* Mobile scroll affordance indicator */}
-                <div className="sm:hidden flex items-center gap-1 text-[10px] font-bold text-primary-800 dark:text-primary-400 bg-primary-50/90 dark:bg-primary-950/90 px-2 py-0.5 rounded-full border border-primary-200/60 shadow-xs">
+                <div className="flex items-center gap-1 rounded-full border border-primary-200/60 bg-primary-50/90 px-2 py-0.5 text-[10px] font-bold text-primary-800 shadow-xs sm:hidden dark:bg-primary-950/90 dark:text-primary-400">
                   <span>Scroll</span>
                   <Icon name="chevron" size={10} />
                 </div>
@@ -410,75 +406,64 @@ export default function SportDetailPage({ params }: PageProps) {
         </section>
 
         {/* Tab Content Panel */}
-        <section className="pt-6 pb-12" role="tabpanel">
+        <section className="pb-12 pt-6" role="tabpanel">
           {/* OVERVIEW TAB */}
           {activeTab === "Overview" && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-[1.5fr_1fr]">
-              {/* About the Sport Card */}
-              <article className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <article className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
                 <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                   About the sport
                 </span>
                 <h2 className="mt-2 text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {displayName} at Sabaragamuwa
+                  {sport.name} at Sabaragamuwa
                 </h2>
-                <p className="mt-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  The university {displayName.toLowerCase()} programme welcomes
-                  students who want to compete, develop their game, or simply
-                  become part of an active sporting community. Our teams train
-                  throughout the academic year and represent the university at
-                  inter-university and regional competitions.
-                </p>
-                <p className="mt-4 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Training combines technical development, tactical sessions,
-                  match preparation, and strength conditioning. New players can
-                  attend an open practice before completing registration.
+                <p className="mt-4 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                  {sport.description}
                 </p>
 
                 <div className="mt-8 grid grid-cols-3 gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-5 dark:border-slate-800 dark:bg-slate-800/40">
                   <div>
                     <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                      3
+                      {team.length}
                     </strong>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Competitive teams
+                      Squad members
                     </span>
                   </div>
                   <div>
                     <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                      {currentSport?.members || 109}
+                      {practiceSessions.length}
                     </strong>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Active members
+                      Weekly sessions
                     </span>
                   </div>
                   <div>
                     <strong className="block text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                      12
+                      {events.upcoming.length}
                     </strong>
                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Fixtures this season
+                      Upcoming events
                     </span>
                   </div>
                 </div>
               </article>
 
-              {/* Team Contact Card */}
-              <aside className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900 flex flex-col justify-between">
+              <aside className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs dark:border-slate-800 dark:bg-slate-900">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                     Team contact
                   </span>
                   <div className="mt-5 flex items-center gap-3.5">
-                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-primary-100/80 bg-primary-50 font-bold text-sm text-primary-900 dark:border-primary-900/60 dark:bg-primary-950/60 dark:text-primary-300">
-                      SW
+                    <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-primary-100/80 bg-primary-50 text-sm font-bold text-primary-900 dark:border-primary-900/60 dark:bg-primary-950/60 dark:text-primary-300">
+                      {getInitials(sport.coachName || "Sports Coordinator")}
                     </span>
                     <div>
                       <h3 className="font-bold text-slate-900 dark:text-slate-100">
-                        Coach S. Wijesinghe
+                        {sport.coachName || "Sports Coordinator"}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Head {displayName} Coach
+                        Head {sport.name} Coach
                       </p>
                     </div>
                   </div>
@@ -486,19 +471,26 @@ export default function SportDetailPage({ params }: PageProps) {
                   <div className="my-5 border-t border-slate-100 dark:border-slate-800" />
 
                   <div className="flex flex-col gap-3 text-xs text-slate-600 dark:text-slate-400">
-                    <a
-                      href={`mailto:${sportName}@sab.ac.lk`}
-                      className="flex items-center gap-2.5 text-slate-600 hover:text-primary-700 dark:text-slate-300 dark:hover:text-primary-400 transition-colors"
-                    >
-                      <Icon name="mail" size={16} className="text-slate-400" />
-                      <span>{sportName.toLowerCase()}@sab.ac.lk</span>
-                    </a>
+                    {sport.contactEmail && (
+                      <a
+                        href={`mailto:${sport.contactEmail}`}
+                        className="flex items-center gap-2.5 text-slate-600 transition-colors hover:text-primary-700 dark:text-slate-300 dark:hover:text-primary-400"
+                      >
+                        <Icon name="mail" size={16} className="text-slate-400" />
+                        <span>{sport.contactEmail}</span>
+                      </a>
+                    )}
+                    {sport.contactPhone && (
+                      <a
+                        href={`tel:${sport.contactPhone.replaceAll(" ", "")}`}
+                        className="flex items-center gap-2.5 text-slate-600 transition-colors hover:text-primary-700 dark:text-slate-300 dark:hover:text-primary-400"
+                      >
+                        <Icon name="phone" size={16} className="text-slate-400" />
+                        <span>{sport.contactPhone}</span>
+                      </a>
+                    )}
                     <p className="flex items-center gap-2.5 text-slate-600 dark:text-slate-300">
-                      <Icon
-                        name="location"
-                        size={16}
-                        className="text-slate-400"
-                      />
+                      <Icon name="location" size={16} className="text-slate-400" />
                       <span>Department of Physical Education</span>
                     </p>
                   </div>
@@ -514,8 +506,7 @@ export default function SportDetailPage({ params }: PageProps) {
           {/* TEAM TAB */}
           {activeTab === "Team" && (
             <div className="flex flex-col gap-8">
-              {/* Current Active Squad - Meet the team */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
                 <div className="mb-6 flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
@@ -530,42 +521,49 @@ export default function SportDetailPage({ params }: PageProps) {
                   </p>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  {footballTeam.map((member) => (
-                    <button
-                      key={member.name}
-                      aria-label={`View public profile for ${member.name}`}
-                      className="group flex items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md cursor-pointer dark:border-slate-800 dark:bg-slate-900"
-                      onClick={() => setSelectedMember(member)}
-                      type="button"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
-                          {member.initials}
-                        </span>
-                        <div>
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            {member.role}
+                {team.length > 0 ? (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    {team.map((member) => (
+                      <button
+                        key={member.id}
+                        aria-label={`View public profile for ${member.fullName}`}
+                        className="group flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-all hover:-translate-y-1 hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                        onClick={() => setSelectedMember(member)}
+                        type="button"
+                      >
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+                            {getInitials(member.fullName)}
                           </span>
-                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
-                            {member.name}
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {member.position} · No. {member.number}
-                          </p>
+                          <div>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                              {member.role}
+                            </span>
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                              {member.fullName}
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {member.position}
+                              {member.jerseyNumber ? ` · No. ${member.jerseyNumber}` : ""}
+                            </p>
+                          </div>
                         </div>
-                      </div>
-                      <span className="text-slate-400 transition-transform group-hover:translate-x-1">
-                        <Icon name="chevron" size={17} />
-                      </span>
-                    </button>
-                  ))}
-                </div>
+                        <span className="text-slate-400 transition-transform group-hover:translate-x-1">
+                          <Icon name="chevron" size={17} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                    The active squad roster has not been published yet.
+                  </div>
+                )}
               </div>
 
-              {/* Team History / Previous Teams Section */}
-              <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end border-b border-slate-100 pb-5 dark:border-slate-800">
+              {/* Team History */}
+              <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
+                <div className="mb-6 flex flex-col justify-between gap-4 border-b border-slate-100 pb-5 sm:flex-row sm:items-end dark:border-slate-800">
                   <div>
                     <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                       Archived Rosters
@@ -574,8 +572,7 @@ export default function SportDetailPage({ params }: PageProps) {
                       Team History
                     </h2>
                     <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      Browse verified team rosters from previous academic years
-                      and seasons.
+                      Browse verified team rosters from previous academic years and seasons.
                     </p>
                   </div>
 
@@ -604,7 +601,6 @@ export default function SportDetailPage({ params }: PageProps) {
                   )}
                 </div>
 
-                {/* Season selection pills */}
                 {historicalTeams.length > 1 && (
                   <div className="mb-6 flex flex-wrap gap-2">
                     {historicalTeams.map((ht) => {
@@ -614,18 +610,20 @@ export default function SportDetailPage({ params }: PageProps) {
                           key={ht.id}
                           type="button"
                           onClick={() => setSelectedSeason(ht.year)}
-                          className={`flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all cursor-pointer ${isCurrent
+                          className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                            isCurrent
                               ? "bg-[#671c26] text-white shadow-xs"
                               : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-700"
-                            }`}
+                          }`}
                         >
                           <Icon name="trophy" size={14} />
                           <span>Season {ht.year}</span>
                           <span
-                            className={`rounded-full px-2 py-0.2 text-[10px] ${isCurrent
+                            className={`rounded-full px-2 py-0.2 text-[10px] ${
+                              isCurrent
                                 ? "bg-white/20 text-white"
                                 : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
-                              }`}
+                            }`}
                           >
                             {ht.memberCount}
                           </span>
@@ -635,17 +633,15 @@ export default function SportDetailPage({ params }: PageProps) {
                   </div>
                 )}
 
-                {/* Historical Team Table */}
                 {loadingHistory ? (
                   <div className="py-12 text-center text-xs text-slate-400">
                     Loading historical rosters...
                   </div>
-                ) : currentSelectedHistory &&
-                  currentSelectedHistory.members.length > 0 ? (
+                ) : currentSelectedHistory && currentSelectedHistory.members.length > 0 ? (
                   <div>
-                    <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center rounded-xl bg-slate-50/80 px-4 py-3 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800">
+                    <div className="mb-4 flex flex-col justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/80 px-4 py-3 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-800/40">
                       <div className="flex items-center gap-2.5">
-                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-100 font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300 text-xs">
+                        <span className="grid h-8 w-8 place-items-center rounded-lg bg-primary-100 text-xs font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
                           {currentSelectedHistory.year.slice(2, 4)}
                         </span>
                         <div>
@@ -653,20 +649,11 @@ export default function SportDetailPage({ params }: PageProps) {
                             Season {currentSelectedHistory.year} Official Roster
                           </strong>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Verified historical snapshot ·{" "}
-                            {currentSelectedHistory.memberCount} players
+                            Verified historical snapshot · {currentSelectedHistory.memberCount}{" "}
+                            players
                           </span>
                         </div>
                       </div>
-                      <span className="text-[11px] font-semibold text-slate-400">
-                        Archived{" "}
-                        {new Date(
-                          currentSelectedHistory.createdAt,
-                        ).toLocaleDateString("en-GB", {
-                          month: "short",
-                          year: "numeric",
-                        })}
-                      </span>
                     </div>
 
                     <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -674,41 +661,38 @@ export default function SportDetailPage({ params }: PageProps) {
                         <table className="w-full text-left text-xs">
                           <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
                             <tr>
-                              <th className="px-5 py-3.5 w-12 text-center">
-                                No.
-                              </th>
+                              <th className="w-12 px-5 py-3.5 text-center">No.</th>
                               <th className="px-5 py-3.5">Player Name</th>
-                              <th className="px-5 py-3.5">
-                                Team Role / Position
-                              </th>
-                              <th className="px-5 py-3.5">Faculty / Batch</th>
+                              <th className="px-5 py-3.5">Role / Position</th>
+                              <th className="px-5 py-3.5">Category</th>
+                              <th className="px-5 py-3.5">Jersey</th>
                             </tr>
                           </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                            {currentSelectedHistory.members.map(
-                              (member, index) => (
-                                <tr
-                                  key={member.id}
-                                  className="hover:bg-slate-50/60 transition-colors dark:hover:bg-slate-800/40"
-                                >
-                                  <td className="px-5 py-3.5 text-center font-mono font-bold text-slate-400">
-                                    {index + 1}
-                                  </td>
-                                  <td className="px-5 py-3.5">
-                                    <strong className="text-slate-900 dark:text-slate-100">
-                                      {member.name}
-                                    </strong>
-                                  </td>
-                                  <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
-                                    {member.position}
-                                  </td>
-                                  <td className="px-5 py-3.5 text-slate-500 text-[11.5px] dark:text-slate-400">
-                                    {member.faculty || "-"}{" "}
-                                    {member.batch ? `(${member.batch})` : ""}
-                                  </td>
-                                </tr>
-                              ),
-                            )}
+                          <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                            {currentSelectedHistory.members.map((member, index) => (
+                              <tr
+                                key={`${member.name}-${index}`}
+                                className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                              >
+                                <td className="px-5 py-3.5 text-center font-mono font-bold text-slate-400">
+                                  {index + 1}
+                                </td>
+                                <td className="px-5 py-3.5">
+                                  <strong className="text-slate-900 dark:text-slate-100">
+                                    {member.name}
+                                  </strong>
+                                </td>
+                                <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
+                                  {member.position}
+                                </td>
+                                <td className="px-5 py-3.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                                  {member.category || "-"}
+                                </td>
+                                <td className="px-5 py-3.5 text-[11.5px] text-slate-500 dark:text-slate-400">
+                                  {member.jerseyNumber ? `#${member.jerseyNumber}` : "-"}
+                                </td>
+                              </tr>
+                            ))}
                           </tbody>
                         </table>
                       </div>
@@ -716,15 +700,15 @@ export default function SportDetailPage({ params }: PageProps) {
                   </div>
                 ) : (
                   <div className="py-12 text-center">
-                    <span className="grid h-12 w-12 mx-auto place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500 mb-3">
+                    <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
                       <Icon name="calendar" size={24} />
                     </span>
                     <h3 className="text-sm font-bold text-slate-800 dark:text-slate-200">
                       No historical team records available
                     </h3>
-                    <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto">
-                      Archived rosters for past seasons will appear here once
-                      saved by the sports administrator.
+                    <p className="mx-auto mt-1 max-w-sm text-xs text-slate-500 dark:text-slate-400">
+                      Archived rosters for past seasons will appear here once saved by the sports
+                      administrator.
                     </p>
                   </div>
                 )}
@@ -734,8 +718,7 @@ export default function SportDetailPage({ params }: PageProps) {
 
           {/* PRACTICE TIMETABLE TAB */}
           {activeTab === "Practice Timetable" && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-7 md:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
-              {/* Header */}
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs sm:p-7 md:p-8 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-6 flex flex-col justify-between gap-3 border-b border-slate-100 pb-5 sm:flex-row sm:items-end dark:border-slate-800">
                 <div>
                   <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
@@ -749,106 +732,137 @@ export default function SportDetailPage({ params }: PageProps) {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1.5 self-start sm:self-auto rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <div className="flex items-center gap-1.5 self-start rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-700 sm:self-auto dark:bg-slate-800 dark:text-slate-300">
                   <span className="relative flex h-2 w-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
                   </span>
-                  <span>{scheduleItems.length} active sessions</span>
+                  <span>{practiceSessions.length} active sessions</span>
                 </div>
               </div>
 
-              {/* MOBILE VIEW (Sleek session cards for screens < 640px) */}
-              <div className="flex flex-col gap-3 sm:hidden">
-                {scheduleItems.map((session, index) => (
-                  <div
-                    key={`${session.day}-${index}`}
-                    className="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60"
-                  >
-                    {/* Day Pill */}
-                    <div className="flex flex-col items-center justify-center w-12 h-12 rounded-xl bg-primary-50 text-primary-800 dark:bg-primary-950/60 dark:text-primary-300 border border-primary-200/50 dark:border-primary-800/40 shrink-0 font-bold">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-                        {session.day.slice(0, 3)}
-                      </span>
-                      <Icon name="calendar" size={13} className="mt-0.5 text-primary-600 dark:text-primary-400" />
-                    </div>
-
-                    {/* Details Column */}
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <h3 className="font-bold text-sm text-slate-900 dark:text-slate-100">
-                          {session.day}
-                        </h3>
-                        <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                          Active
-                        </span>
-                      </div>
-
-                      <div className="mt-1.5 space-y-1 text-xs">
-                        <p className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
-                          <Icon name="clock" size={13} className="text-primary-700 dark:text-primary-400 shrink-0" />
-                          <span>{session.time}</span>
-                        </p>
-                        <p className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 truncate">
-                          <Icon name="location" size={13} className="text-slate-400 shrink-0" />
-                          <span className="truncate">{session.location}</span>
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* TABLET & DESKTOP VIEW (Refined timetable table for screens >= 640px) */}
-              <div className="hidden sm:block overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                    <tr>
-                      <th className="px-5 py-3.5">Day</th>
-                      <th className="px-5 py-3.5">Time</th>
-                      <th className="px-5 py-3.5">Location</th>
-                      <th className="px-5 py-3.5 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-                    {scheduleItems.map((session, index) => (
-                      <tr
-                        key={`${session.day}-${index}`}
-                        className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40 transition-colors"
+              {practiceSessions.length === 0 ? (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No practice sessions have been scheduled yet.
+                </div>
+              ) : (
+                <>
+                  {/* Mobile View */}
+                  <div className="flex flex-col gap-3 sm:hidden">
+                    {practiceSessions.map((session) => (
+                      <div
+                        key={session.id}
+                        className="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60"
                       >
-                        <td className="px-5 py-3.5 font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                          <span className="grid h-6 w-6 place-items-center rounded-md bg-primary-50 text-primary-800 text-[11px] font-extrabold dark:bg-primary-950 dark:text-primary-300">
-                            {session.day.slice(0, 2)}
+                        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl border border-primary-200/50 bg-primary-50 font-bold text-primary-800 dark:border-primary-800/40 dark:bg-primary-950/60 dark:text-primary-300">
+                          <span className="text-[10px] font-extrabold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                            {session.day.slice(0, 3)}
                           </span>
-                          <span>{session.day}</span>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
-                            <Icon name="clock" size={13} className="text-primary-700 dark:text-primary-400 shrink-0" />
-                            <span>{session.time}</span>
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5">
-                          <span className="flex items-center gap-1.5">
-                            <Icon name="location" size={14} className="text-slate-400 shrink-0" />
-                            <span>{session.location}</span>
-                          </span>
-                        </td>
-                        <td className="px-5 py-3.5 text-right">
-                          <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                            Active
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                          <Icon
+                            name="calendar"
+                            size={13}
+                            className="mt-0.5 text-primary-600 dark:text-primary-400"
+                          />
+                        </div>
 
-              {/* Informational Footer Notice */}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1.5">
+                            <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                              {session.day}
+                            </h3>
+                            <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                              {session.sessionType}
+                            </span>
+                          </div>
+
+                          <div className="mt-1.5 space-y-1 text-xs">
+                            <p className="flex items-center gap-1.5 font-semibold text-slate-700 dark:text-slate-300">
+                              <Icon
+                                name="clock"
+                                size={13}
+                                className="shrink-0 text-primary-700 dark:text-primary-400"
+                              />
+                              <span>
+                                {session.startTime} – {session.endTime}
+                              </span>
+                            </p>
+                            <p className="flex items-center gap-1.5 truncate text-slate-500 dark:text-slate-400">
+                              <Icon name="location" size={13} className="shrink-0 text-slate-400" />
+                              <span className="truncate">{session.location}</span>
+                            </p>
+                            {session.notes && (
+                              <p className="text-[11px] text-slate-400">{session.notes}</p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop View */}
+                  <div className="hidden overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs sm:block dark:border-slate-800 dark:bg-slate-900">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+                        <tr>
+                          <th className="px-5 py-3.5">Day</th>
+                          <th className="px-5 py-3.5">Time</th>
+                          <th className="px-5 py-3.5">Location</th>
+                          <th className="px-5 py-3.5">Type</th>
+                          <th className="px-5 py-3.5">Notes</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                        {practiceSessions.map((session) => (
+                          <tr
+                            key={session.id}
+                            className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                          >
+                            <td className="flex items-center gap-2 px-5 py-3.5 font-bold text-slate-900 dark:text-slate-100">
+                              <span className="grid h-6 w-6 place-items-center rounded-md bg-primary-50 text-[11px] font-extrabold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                                {session.day.slice(0, 2)}
+                              </span>
+                              <span>{session.day}</span>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <span className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-300">
+                                <Icon
+                                  name="clock"
+                                  size={13}
+                                  className="shrink-0 text-primary-700 dark:text-primary-400"
+                                />
+                                <span>
+                                  {session.startTime} – {session.endTime}
+                                </span>
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <span className="flex items-center gap-1.5">
+                                <Icon name="location" size={14} className="shrink-0 text-slate-400" />
+                                <span>{session.location}</span>
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                {session.sessionType}
+                              </span>
+                            </td>
+                            <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
+                              {session.notes || "-"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
+
               <div className="mt-4 flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                <Icon name="shield" size={14} className="text-slate-400 shrink-0" />
-                <span>Training times and venue allocations may adjust during tournaments and examination periods.</span>
+                <Icon name="shield" size={14} className="shrink-0 text-slate-400" />
+                <span>
+                  Training times and venue allocations may adjust during tournaments and examination
+                  periods.
+                </span>
               </div>
             </div>
           )}
@@ -856,59 +870,61 @@ export default function SportDetailPage({ params }: PageProps) {
           {/* EVENTS TAB */}
           {activeTab === "Events" && (
             <SportEventsSection
-              sportName={sportName}
-              displayName={displayName}
+              sportName={sport.slug}
+              displayName={sport.name}
+              upcomingEvents={events.upcoming}
+              pastEvents={events.past}
             />
           )}
 
           {/* GALLERY TAB */}
           {activeTab === "Gallery" && (
-            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 sm:p-8 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200/80 bg-white p-7 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
               <div className="mb-6">
                 <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
                   Public gallery
                 </span>
                 <h2 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100">
-                  {displayName} in action
+                  {sport.name} in action
                 </h2>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Highlights from training, competitions, and community events.
+                  Highlights and event flyers published by the team administrator.
                 </p>
               </div>
 
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
-                {galleryPhotos.map((photo, index) => (
-                  <button
-                    key={photo.src}
-                    aria-label={`Open photo: ${photo.title}`}
-                    className={`group relative overflow-hidden rounded-xl bg-slate-900 cursor-pointer ${
-                      index === 0
-                        ? "sm:col-span-2 sm:row-span-2 min-h-[300px]"
-                        : "h-56"
-                    }`}
-                    onClick={() => setSelectedPhoto(photo)}
-                    type="button"
-                  >
-                    <img
-                      alt={photo.caption}
-                      loading="lazy"
-                      src={photo.src}
-                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent p-4 flex flex-col justify-end text-left text-white opacity-90 transition-opacity group-hover:opacity-100">
-                      <strong className="text-sm font-bold">
-                        {photo.title}
-                      </strong>
-                      <small className="text-xs text-slate-300">
-                        {photo.caption}
-                      </small>
-                    </div>
-                  </button>
-                ))}
-              </div>
+              {galleryPhotos.length > 0 ? (
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
+                  {galleryPhotos.map((photo, index) => (
+                    <button
+                      key={photo.id}
+                      aria-label={`Open photo: ${photo.title}`}
+                      className={`group relative cursor-pointer overflow-hidden rounded-xl bg-slate-900 ${
+                        index === 0 ? "min-h-[300px] sm:col-span-2 sm:row-span-2" : "h-56"
+                      }`}
+                      onClick={() => setSelectedPhoto(photo)}
+                      type="button"
+                    >
+                      <img
+                        alt={photo.caption}
+                        loading="lazy"
+                        src={photo.src}
+                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-black/80 via-transparent to-transparent p-4 text-left text-white opacity-90 transition-opacity group-hover:opacity-100">
+                        <strong className="text-sm font-bold">{photo.title}</strong>
+                        <small className="text-xs text-slate-300">{photo.caption}</small>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
+                  No gallery photos have been published yet.
+                </div>
+              )}
               <p className="mt-4 text-xs text-slate-400">
-                Public gallery photos are reviewed by the Department of Physical
-                Education before publication.
+                Public gallery photos are reviewed by the Department of Physical Education before
+                publication.
               </p>
             </div>
           )}
@@ -927,7 +943,7 @@ export default function SportDetailPage({ params }: PageProps) {
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-3">
                 <span className="grid h-14 w-14 place-items-center rounded-full bg-primary-100 text-lg font-bold text-primary-800 dark:bg-primary-950 dark:text-primary-300">
-                  {selectedMember.initials}
+                  {getInitials(selectedMember.fullName)}
                 </span>
                 <div>
                   <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
@@ -937,18 +953,18 @@ export default function SportDetailPage({ params }: PageProps) {
                     id="member-dialog-title"
                     className="text-xl font-bold text-slate-900 dark:text-slate-100"
                   >
-                    {selectedMember.name}
+                    {selectedMember.fullName}
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {selectedMember.position} · Squad No.{" "}
-                    {selectedMember.number}
+                    {selectedMember.position}
+                    {selectedMember.jerseyNumber ? ` · Squad No. ${selectedMember.jerseyNumber}` : ""}
                   </p>
                 </div>
               </div>
               <button
                 aria-label="Close team member profile"
                 autoFocus
-                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 onClick={() => setSelectedMember(null)}
                 type="button"
               >
@@ -958,41 +974,39 @@ export default function SportDetailPage({ params }: PageProps) {
 
             <div className="my-5 grid grid-cols-3 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-center dark:border-slate-800 dark:bg-slate-800/50">
               <div>
-                <span className="block text-[10px] uppercase text-slate-400">
-                  Appearances
-                </span>
+                <span className="block text-[10px] uppercase text-slate-400">Appearances</span>
                 <strong className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                  {selectedMember.appearances}
+                  {selectedMember.appearances ?? "—"}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase text-slate-400">
-                  With the team
-                </span>
-                <strong className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                  {selectedMember.year}
+                <span className="block text-[10px] uppercase text-slate-400">Joined</span>
+                <strong className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                  {selectedMember.joinDate
+                    ? formatIsoDate(selectedMember.joinDate, { month: "short", year: "numeric" })
+                    : "—"}
                 </strong>
               </div>
               <div>
-                <span className="block text-[10px] uppercase text-slate-400">
-                  Preferred foot
-                </span>
-                <strong className="text-lg font-extrabold text-slate-900 dark:text-slate-100">
-                  {selectedMember.preferredFoot}
+                <span className="block text-[10px] uppercase text-slate-400">Preferred</span>
+                <strong className="text-sm font-extrabold text-slate-900 dark:text-slate-100">
+                  {selectedMember.preferredFoot ?? "—"}
                 </strong>
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                Player profile
-              </span>
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                {selectedMember.bio}
-              </p>
-            </div>
+            {selectedMember.bio && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Player profile
+                </span>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                  {selectedMember.bio}
+                </p>
+              </div>
+            )}
 
-            {selectedMember.role === "Team Captain" && (
+            {selectedMember.role === "Captain" && selectedMember.publicContactEmail && (
               <div className="mt-5 rounded-xl border border-primary-200/80 bg-primary-50/60 p-4 dark:border-primary-900 dark:bg-primary-950/40">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                   Captain contact
@@ -1002,18 +1016,11 @@ export default function SportDetailPage({ params }: PageProps) {
                 </p>
                 <div className="mt-3 flex flex-wrap gap-4 text-xs font-semibold">
                   <a
-                    href={`mailto:${selectedMember.email}`}
+                    href={`mailto:${selectedMember.publicContactEmail}`}
                     className="flex items-center gap-1.5 text-primary-700 hover:underline dark:text-primary-300"
                   >
                     <Icon name="mail" size={16} />
-                    <span>{selectedMember.email}</span>
-                  </a>
-                  <a
-                    href={`tel:${selectedMember.phone?.replaceAll(" ", "")}`}
-                    className="flex items-center gap-1.5 text-primary-700 hover:underline dark:text-primary-300"
-                  >
-                    <Icon name="phone" size={16} />
-                    <span>{selectedMember.phone}</span>
+                    <span>{selectedMember.publicContactEmail}</span>
                   </a>
                 </div>
               </div>
@@ -1022,8 +1029,8 @@ export default function SportDetailPage({ params }: PageProps) {
             <div className="mt-5 flex items-center gap-2 border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-slate-800">
               <Icon name="shield" size={16} />
               <p>
-                This public profile excludes student IDs, personal addresses,
-                registration records, and other private student information.
+                This public profile excludes student IDs, personal addresses, registration records,
+                and other private student information.
               </p>
             </div>
           </div>
@@ -1049,7 +1056,7 @@ export default function SportDetailPage({ params }: PageProps) {
               <button
                 aria-label="Close photo"
                 autoFocus
-                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 onClick={() => setSelectedPhoto(null)}
                 type="button"
               >
@@ -1063,7 +1070,6 @@ export default function SportDetailPage({ params }: PageProps) {
             />
             <div className="mt-3 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
               <p>{selectedPhoto.caption}</p>
-              <span>Photo by {selectedPhoto.credit} on Unsplash</span>
             </div>
           </div>
         )}
@@ -1080,22 +1086,14 @@ export default function SportDetailPage({ params }: PageProps) {
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
             <span className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
               <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md text-primary-700 dark:text-primary-400">
-                {customLogo || currentSport?.logo ? (
-                  <img
-                    src={customLogo || currentSport?.logo}
-                    alt=""
-                    className="h-full w-full object-contain"
-                  />
-                ) : (
-                  <Icon name={iconName} size={22} />
-                )}
+                <Icon name={iconName} size={22} />
               </span>
-              <span>Register for {displayName}</span>
+              <span>Register for {sport.name}</span>
             </span>
             <button
               aria-label="Close registration dialog"
               autoFocus
-              className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               onClick={closeRegistration}
               type="button"
             >
@@ -1103,7 +1101,48 @@ export default function SportDetailPage({ params }: PageProps) {
             </button>
           </div>
 
-          {registrationComplete ? (
+          {!isAuthenticated ? (
+            <div className="py-6 text-center">
+              <h2
+                id="registration-dialog-title"
+                className="text-lg font-bold text-slate-900 dark:text-slate-100"
+              >
+                Sign in to register
+              </h2>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Please log in with your verified student account to register your interest in{" "}
+                {sport.name}.
+              </p>
+              <div className="mt-6 flex justify-center gap-3">
+                <Button variant="ghost" size="sm" onClick={closeRegistration}>
+                  Cancel
+                </Button>
+                <Link href={`/login?next=/sports/${encodeURIComponent(sport.slug)}`}>
+                  <Button variant="primary" size="sm">
+                    Log in to Register
+                  </Button>
+                </Link>
+              </div>
+            </div>
+          ) : isSuperAdmin ? (
+            <div className="py-6 text-center">
+              <h2
+                id="registration-dialog-title"
+                className="text-lg font-bold text-slate-900 dark:text-slate-100"
+              >
+                Student account required
+              </h2>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+                Super Admin accounts cannot register for sports. Use a verified student account to
+                submit a registration.
+              </p>
+              <div className="mt-6 flex justify-center">
+                <Button variant="ghost" size="sm" onClick={closeRegistration}>
+                  Close
+                </Button>
+              </div>
+            </div>
+          ) : registrationComplete ? (
             <div className="flex flex-col items-center py-6 text-center">
               <span className="mb-3 grid h-14 w-14 place-items-center rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-400">
                 <Icon name="check" size={28} />
@@ -1115,66 +1154,63 @@ export default function SportDetailPage({ params }: PageProps) {
                 id="registration-dialog-title"
                 className="mt-1 text-2xl font-bold text-slate-900 dark:text-slate-100"
               >
-                You're registered!
+                You&apos;re registered!
               </h2>
               <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-                Your interest in {displayName} has been sent to the Department
-                of Physical Education.
+                Your interest in {sport.name} has been recorded for the Department of Physical
+                Education.
               </p>
-              <Button
-                variant="primary"
-                className="mt-6"
-                onClick={() => {
-                  closeRegistration();
-                  setActiveTab("Overview");
-                }}
-              >
-                <span>View My Registrations</span>
-                <Icon name="arrow" size={16} />
-              </Button>
+              <Link href="/profile" className="mt-6 inline-block">
+                <Button variant="primary" onClick={closeRegistration}>
+                  <span>View My Registrations</span>
+                  <Icon name="arrow" size={16} />
+                </Button>
+              </Link>
             </div>
           ) : (
             <div className="py-4">
               <p className="text-xs text-slate-600 dark:text-slate-300">
-                We'll use the student details connected to your verified Sports
-                Portal account for this registration.
+                We&apos;ll use the student details connected to your verified Sports Portal account
+                for this registration.
               </p>
               <div className="my-4 grid grid-cols-2 gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-800/50">
                 <div>
-                  <span className="block text-[10px] text-slate-400">
-                    Student name
-                  </span>
+                  <span className="block text-[10px] text-slate-400">Student name</span>
                   <strong className="font-bold text-slate-800 dark:text-slate-200">
-                    Kasun Perera
+                    {user?.displayName || user?.indexNo || "Student"}
                   </strong>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400">
-                    Index number
-                  </span>
+                  <span className="block text-[10px] text-slate-400">Index number</span>
                   <strong className="font-bold text-slate-800 dark:text-slate-200">
-                    22CIS0275
+                    {user?.indexNo || "—"}
                   </strong>
                 </div>
               </div>
+
+              {regError && (
+                <div
+                  role="alert"
+                  className="mb-3 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                >
+                  {regError}
+                </div>
+              )}
 
               <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                 <Icon name="shield" size={17} />
                 <p>Registration is separate from official team membership.</p>
               </div>
 
-              <label className="mt-4 flex items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <label className="mt-4 flex cursor-pointer items-center gap-2.5 text-xs text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={registrationUnderstood}
-                  onChange={(event) =>
-                    setRegistrationUnderstood(event.target.checked)
-                  }
+                  onChange={(event) => setRegistrationUnderstood(event.target.checked)}
                   className="rounded border-slate-300 text-primary-700 focus:ring-primary-700"
                 />
                 <span>
-                  I understand this is a registration of interest, not a team
-                  placement
+                  I understand this is a registration of interest, not a team placement
                 </span>
               </label>
 
@@ -1184,11 +1220,11 @@ export default function SportDetailPage({ params }: PageProps) {
                 </Button>
                 <Button
                   variant="primary"
-                  disabled={!registrationUnderstood}
-                  onClick={() => setRegistrationComplete(true)}
+                  disabled={!registrationUnderstood || registering}
+                  onClick={() => void handleConfirmRegistration()}
                   size="sm"
                 >
-                  Confirm Registration
+                  {registering ? "Registering..." : "Confirm Registration"}
                 </Button>
               </div>
             </div>

@@ -1,51 +1,75 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import type { User } from "firebase/auth";
-import { subscribeToAuthChanges, logoutUser } from "@/lib/firebase/auth";
+import { useState, useEffect, useCallback } from "react";
+import {
+  logout as signOutSession,
+  logoutAllDevices,
+  onSessionChange,
+  refreshClaims,
+} from "@/lib/services/auth";
+import type { SessionUser } from "@/lib/contracts/auth";
 
 export type AuthState = {
-  user: User | null;
+  user: SessionUser | null;
   loading: boolean;
+  isAuthenticated: boolean;
+  role: "student" | "superAdmin" | null;
+  indexNo: string | null;
+  sportIds: string[];
   isSportAdmin: boolean;
   isSuperAdmin: boolean;
-  studentIndex: string;
+  refresh: () => Promise<SessionUser | null>;
+  logout: () => Promise<void>;
+  logoutAll: () => Promise<void>;
 };
 
-export function useAuth() {
-  const [user, setUser] = useState<User | null>(null);
+export function useAuth(): AuthState {
+  const [user, setUser] = useState<SessionUser | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Demo user defaults for smooth interactive testing
-  const [studentIndex, setStudentIndex] = useState("22CIS0275");
-  const [isSportAdmin, setIsSportAdmin] = useState(true);
-  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
-
   useEffect(() => {
-    const unsubscribe = subscribeToAuthChanges((firebaseUser) => {
-      setUser(firebaseUser);
+    const unsubscribe = onSessionChange((sessionUser) => {
+      setUser(sessionUser);
       setLoading(false);
     });
 
     return () => unsubscribe();
   }, []);
 
-  const logout = async () => {
-    await logoutUser();
+  const refresh = useCallback(async () => {
+    const next = await refreshClaims();
+    setUser(next);
+    return next;
+  }, []);
+
+  const logout = useCallback(async () => {
+    await signOutSession();
     setUser(null);
-  };
+  }, []);
+
+  const logoutAll = useCallback(async () => {
+    try {
+      await logoutAllDevices();
+    } finally {
+      setUser(null);
+    }
+  }, []);
+
+  const role = user?.role ?? null;
+  const sportIds = user?.sportIds ?? [];
 
   return {
     user,
     loading,
-    isAuthenticated: Boolean(user || studentIndex),
-    studentIndex,
-    setStudentIndex,
-    isSportAdmin,
-    setIsSportAdmin,
-    isSuperAdmin,
-    setIsSuperAdmin,
+    isAuthenticated: Boolean(user),
+    role,
+    indexNo: user?.indexNo ?? null,
+    sportIds,
+    isSportAdmin: Boolean(user && user.role === "student" && sportIds.length > 0),
+    isSuperAdmin: user?.role === "superAdmin",
+    refresh,
     logout,
+    logoutAll,
   };
 }
 
