@@ -135,7 +135,7 @@ export default function Hero({ activeStudentsCount = 0, totalSportsCount = 0 }: 
 
         {/* Slideshow Card */}
         <div
-          className="relative flex min-h-0 flex-col justify-between rounded-2xl border border-white/20 bg-slate-900/55 p-5 shadow-2xl backdrop-blur-md md:min-h-88 md:p-7"
+          className="relative hidden min-h-0 flex-col justify-between rounded-2xl border border-white/20 bg-slate-900/55 p-5 shadow-2xl backdrop-blur-md md:min-h-88 md:p-7 lg:flex"
           aria-live={userPaused ? "polite" : "off"}
         >
           <div className="flex items-center gap-2.5 self-end text-xs font-semibold tracking-wider text-white">
