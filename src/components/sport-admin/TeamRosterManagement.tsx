@@ -4,10 +4,17 @@ import { useState, useEffect, useCallback, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
+import IconButton from "../ui/IconButton";
 import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
 import EmptyState from "../ui/EmptyState";
+import {
+  CompactListSkeleton,
+  ResponsiveTableSkeleton,
+  Skeleton,
+} from "../ui/Skeleton";
 import Icon from "../icons/Icon";
+import { useAdminReady } from "../layout/AdminAuthContext";
 import { getManagedSport } from "@/lib/services/sportsAdmin";
 import {
   addMember,
@@ -107,6 +114,7 @@ function escapeHtml(raw: string): string {
 }
 
 export default function TeamRosterManagement({ sport }: TeamRosterManagementProps) {
+  const adminReady = useAdminReady();
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
   const [sportName, setSportName] = useState(sportId);
   const [members, setMembers] = useState<RosterMemberRecord[]>([]);
@@ -173,8 +181,9 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   }, [sportId]);
 
   useEffect(() => {
+    if (!adminReady) return;
     void loadAll();
-  }, [loadAll]);
+  }, [adminReady, loadAll]);
 
   const activeMembers = members.filter((m) => m.status === "active");
   const inactiveCount = members.length - activeMembers.length;
@@ -452,7 +461,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             <Icon name="calendar" size={16} />
             <span>Team History</span>
             {teamHistory.length > 0 && (
-              <span className="ml-1 inline-flex items-center rounded-full bg-primary-100 px-2 py-0.5 text-[10px] font-bold text-primary-800 dark:bg-primary-950/70 dark:text-primary-300">
+              <span className="ml-1 inline-flex items-center rounded-full bg-primary-100 px-2 py-0.5 text-xs font-bold text-primary-800 dark:bg-primary-950/70 dark:text-primary-300">
                 {teamHistory.length}
               </span>
             )}
@@ -497,39 +506,112 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       {/* Roster Summary Strip */}
       <div className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
         <div>
-          <span className="text-[11px] text-slate-400">Active Squad</span>
-          <strong className="mt-0.5 block text-2xl font-extrabold text-slate-900 dark:text-white">
-            {loading ? "—" : activeMembers.length}
-          </strong>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Active Squad</span>
+          {loading ? (
+            <Skeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <strong className="mt-0.5 block text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+              {activeMembers.length}
+            </strong>
+          )}
         </div>
         <div>
-          <span className="text-[11px] text-slate-400">Inactive Members</span>
-          <strong className="mt-0.5 block text-2xl font-extrabold text-slate-900 dark:text-white">
-            {loading ? "—" : inactiveCount}
-          </strong>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Inactive Members</span>
+          {loading ? (
+            <Skeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <strong className="mt-0.5 block text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+              {inactiveCount}
+            </strong>
+          )}
         </div>
         <div>
-          <span className="text-[11px] text-slate-400">Captains / Leaders</span>
-          <strong className="mt-0.5 block text-2xl font-extrabold text-slate-900 dark:text-white">
-            {loading ? "—" : leadersCount}
-          </strong>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Captains / Leaders</span>
+          {loading ? (
+            <Skeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <strong className="mt-0.5 block text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+              {leadersCount}
+            </strong>
+          )}
         </div>
         <div>
-          <span className="text-[11px] text-slate-400">Archived Seasons</span>
-          <strong className="mt-0.5 block text-2xl font-extrabold text-slate-900 dark:text-white">
-            {loadingHistory ? "—" : teamHistory.length}
-          </strong>
+          <span className="text-xs text-slate-500 dark:text-slate-400">Archived Seasons</span>
+          {loadingHistory ? (
+            <Skeleton className="mt-1.5 h-7 w-12" />
+          ) : (
+            <strong className="mt-0.5 block text-2xl font-extrabold tabular-nums text-slate-900 dark:text-white">
+              {teamHistory.length}
+            </strong>
+          )}
         </div>
       </div>
 
       {/* Roster Table */}
       {loading ? (
-        <div className="h-56 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900" />
+        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <ResponsiveTableSkeleton
+            rows={5}
+            headers={[
+              "Player",
+              "Role / Position",
+              "Student ID",
+              "Faculty / Batch",
+              "Private Contact",
+              "Status",
+              { label: "Actions", align: "right" },
+            ]}
+          />
+        </section>
       ) : members.length ? (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[740px] text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50/40 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
+          {/* Mobile card list */}
+          <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+            {members.map((member) => (
+              <li key={member.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                      {getInitials(member.fullName)}
+                    </span>
+                    <div className="min-w-0">
+                      <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {member.fullName}
+                      </strong>
+                      <span className="text-xs font-medium text-primary-700 dark:text-primary-400">
+                        {member.role} · {member.position}
+                      </span>
+                    </div>
+                  </div>
+                  <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
+                    {member.status === "active" ? "Active" : "Inactive"}
+                  </StatusPill>
+                </div>
+                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="font-mono">
+                    {member.linkedIndexNo || (member.jerseyNumber ? `#${member.jerseyNumber}` : "—")}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
+                      <Icon name="pencil" size={16} />
+                    </IconButton>
+                    <IconButton
+                      label={`Remove ${member.fullName}`}
+                      onClick={() => setRemoveTarget(member)}
+                      variant="danger"
+                    >
+                      <Icon name="trash" size={16} />
+                    </IconButton>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+
+          {/* Desktop table */}
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[740px] text-left text-sm">
+              <thead className="border-b border-slate-100 bg-slate-50/40 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
                 <tr>
                   <th className="px-5 py-3.5">Player</th>
                   <th className="px-5 py-3.5">Role / Position</th>
@@ -551,7 +633,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                   >
                     <td className="px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-[11px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
                           {getInitials(member.fullName)}
                         </span>
                         <div>
@@ -559,7 +641,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                             {member.fullName}
                           </strong>
                           {member.jerseyNumber && (
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
                               Jersey #{member.jerseyNumber}
                             </span>
                           )}
@@ -567,7 +649,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                       </div>
                     </td>
                     <td className="px-5 py-3.5">
-                      <strong className="block text-[11px] font-semibold text-primary-700 dark:text-primary-400">
+                      <strong className="block text-xs font-semibold text-primary-700 dark:text-primary-400">
                         {member.role}
                       </strong>
                       <span className="text-slate-500 dark:text-slate-400">{member.position}</span>
@@ -577,7 +659,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                     </td>
                     <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
                       <div>{member.faculty || "—"}</div>
-                      {member.batch && <div className="text-[10px]">{member.batch}</div>}
+                      {member.batch && <div className="text-xs">{member.batch}</div>}
                     </td>
                     <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-400">
                       {member.contactNumber || "—"}
@@ -589,25 +671,19 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                     </td>
                     <td className="px-5 py-3.5 text-right">
                       <div
-                        className="flex items-center justify-end gap-2"
+                        className="flex items-center justify-end gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          aria-label={`Edit ${member.fullName}`}
-                          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                          onClick={() => openEdit(member)}
-                          type="button"
-                        >
+                        <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
                           <Icon name="pencil" size={15} />
-                        </button>
-                        <button
-                          aria-label={`Remove ${member.fullName}`}
-                          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                        </IconButton>
+                        <IconButton
+                          label={`Remove ${member.fullName}`}
                           onClick={() => setRemoveTarget(member)}
-                          type="button"
+                          variant="danger"
                         >
                           <Icon name="trash" size={15} />
-                        </button>
+                        </IconButton>
                       </div>
                     </td>
                   </tr>
@@ -638,7 +714,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               {editingMember ? "Roster member" : "New team member"}
             </span>
             <h2 id="member-editor-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -647,7 +723,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </div>
           <button
             aria-label="Close member editor"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeMemberModal}
             type="button"
           >
@@ -655,7 +731,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </button>
         </header>
 
-        <form onSubmit={handleSaveMember} className="max-h-[75vh] overflow-y-auto py-4 pr-1">
+        <form onSubmit={handleSaveMember} className="py-4">
           <div className="flex flex-col gap-4">
             <FloatingField
               id="rosterMemberName"
@@ -790,14 +866,14 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="rosterBio"
-                className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-400"
               >
                 Public Player Bio (optional)
               </label>
               <textarea
                 id="rosterBio"
                 rows={2}
-                className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
                 value={draft.bio}
               />
@@ -896,7 +972,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               Season Archive
             </span>
             <h2 id="save-history-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -905,7 +981,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </div>
           <button
             aria-label="Close dialog"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={() => {
               if (!savingHistory) setSaveHistoryModalOpen(false);
             }}
@@ -995,7 +1071,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
           <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             <strong className="block font-bold">Permanent Archive Notice</strong>
-            <p className="mt-0.5 text-[11.5px] leading-relaxed opacity-90">
+            <p className="mt-0.5 text-xs leading-relaxed opacity-90">
               Once archived, this season&apos;s roster is locked and cannot be edited or
               overwritten.
             </p>
@@ -1047,7 +1123,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               {sportName} Archives · Read-Only
             </span>
             <h2 id="history-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -1058,7 +1134,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </div>
           <button
             aria-label="Close dialog"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={() => setHistoryModalOpen(false)}
             type="button"
           >
@@ -1074,7 +1150,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                   <strong className="block text-xs font-bold text-primary-900 dark:text-primary-200">
                     Season {selectedHistoricalTeam.year} · {selectedHistoricalTeam.memberCount} Members
                   </strong>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     Archived {formatIsoDate(selectedHistoricalTeam.createdAt)}
                   </p>
                 </div>
@@ -1087,9 +1163,30 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 </Button>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800">
+              {/* Mobile cards for historical roster */}
+              <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 sm:hidden dark:divide-slate-800 dark:border-slate-800">
+                {selectedHistoricalTeam.members.map((member, index) => (
+                  <li key={`${member.id}-${index}`} className="p-3.5 text-xs">
+                    <div className="flex items-start justify-between gap-2">
+                      <strong className="font-bold text-slate-900 dark:text-slate-100">
+                        {index + 1}. {member.name}
+                      </strong>
+                      <span className="font-mono text-primary-700 dark:text-primary-400">
+                        {member.studentId || "-"}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-slate-600 dark:text-slate-300">
+                      {member.position}
+                      {member.faculty ? ` · ${member.faculty}` : ""}
+                      {member.batch ? ` (${member.batch})` : ""}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="hidden overflow-x-auto rounded-xl border border-slate-200 sm:block dark:border-slate-800">
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-100 bg-slate-50/50 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40">
+                  <thead className="border-b border-slate-100 bg-slate-50/50 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/40">
                     <tr>
                       <th className="px-4 py-3">#</th>
                       <th className="px-4 py-3">Player</th>
@@ -1123,9 +1220,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               </div>
             </div>
           ) : loadingHistory ? (
-            <div className="py-12 text-center text-xs text-slate-400">
-              Loading historical teams...
-            </div>
+            <CompactListSkeleton rows={3} />
           ) : teamHistory.length > 0 ? (
             <div className="divide-y divide-slate-100 rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
               {teamHistory.map((record) => (
@@ -1185,7 +1280,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               Export Roster Report
             </span>
             <h2 id="export-pdf-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -1194,7 +1289,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </div>
           <button
             aria-label="Close export dialog"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={() => setExportModalOpen(false)}
             type="button"
           >

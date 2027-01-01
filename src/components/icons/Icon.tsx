@@ -124,6 +124,13 @@ export default function Icon({ name, size = 20, className = "" }: { name: IconNa
       </>
     ),
     moon: <path d="M20.5 15.1A8.8 8.8 0 0 1 8.9 3.5 8.8 8.8 0 1 0 20.5 15.1Z" />,
+    pause: (
+      <>
+        <rect x="6" y="4" width="4" height="16" rx="1" />
+        <rect x="14" y="4" width="4" height="16" rx="1" />
+      </>
+    ),
+    play: <path d="m7 4 13 8-13 8z" />,
     sun: (
       <>
         <circle cx="12" cy="12" r="4" />

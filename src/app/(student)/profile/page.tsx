@@ -9,6 +9,7 @@ import FloatingField from "@/components/ui/FloatingField";
 import Button from "@/components/ui/Button";
 import StatusPill from "@/components/ui/StatusPill";
 import EmptyState from "@/components/ui/EmptyState";
+import { ProfilePageSkeleton } from "@/components/ui/Skeleton";
 import Modal from "@/components/ui/Modal";
 import Icon from "@/components/icons/Icon";
 import SportLogo from "@/components/icons/SportLogo";
@@ -310,13 +311,10 @@ export default function ProfilePage() {
 
   if (authLoading || (isAuthenticated && !isSuperAdmin && dataLoading)) {
     return (
-      <div className="min-h-screen bg-slate-50/60 pb-20 dark:bg-slate-950">
-        <ProfileNav userName="Loading..." onLogout={handleSignOut} />
-        <main className="mx-auto w-[min(1200px,calc(100%-48px))] py-12 max-[720px]:w-[min(100%-32px,1200px)]">
-          <div className="space-y-6">
-            <div className="h-32 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
-            <div className="h-72 animate-pulse rounded-2xl bg-white dark:bg-slate-900" />
-          </div>
+      <div className="min-h-dvh bg-slate-50/60 pb-20 dark:bg-slate-950">
+        <ProfileNav loadingUser onLogout={handleSignOut} />
+        <main id="main" tabIndex={-1} className="page-container py-8 focus:outline-none sm:py-12">
+          <ProfilePageSkeleton />
         </main>
       </div>
     );
@@ -328,7 +326,7 @@ export default function ProfilePage() {
 
   if (isSuperAdmin) {
     return (
-      <div className="min-h-screen bg-slate-50/60 pb-20 dark:bg-slate-950">
+      <div className="min-h-dvh bg-slate-50/60 pb-20 dark:bg-slate-950">
         <ProfileNav userName="Super Admin" onLogout={handleSignOut} />
         <main className="mx-auto w-[min(720px,calc(100%-32px))] py-20">
           <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -358,7 +356,7 @@ export default function ProfilePage() {
 
   if (loadError || !profile) {
     return (
-      <div className="min-h-screen bg-slate-50/60 pb-20 dark:bg-slate-950">
+      <div className="min-h-dvh bg-slate-50/60 pb-20 dark:bg-slate-950">
         <ProfileNav userName="Student" onLogout={handleSignOut} />
         <main className="mx-auto w-[min(720px,calc(100%-32px))] py-20">
           <EmptyState
@@ -385,7 +383,7 @@ export default function ProfilePage() {
   const sportLogoBySlug = new Map(allSports.map((s) => [s.slug, s.logoUrl]));
 
   return (
-    <div className="min-h-screen bg-slate-50/60 pb-20 transition-colors dark:bg-slate-950">
+    <div className="min-h-dvh bg-slate-50/60 pb-20 transition-colors dark:bg-slate-950">
       <ProfileNav
         activeTab={activeTab}
         isSportAdmin={isSportAdmin}
@@ -396,7 +394,7 @@ export default function ProfilePage() {
         userName={profile.fullName}
       />
 
-      <main className="mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[min(100%-32px,1200px)]">
+      <main className="page-container">
         {/* Profile Header Identity */}
         <section className="my-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
           <div className="flex flex-col items-center justify-between gap-6 sm:flex-row sm:items-center">
@@ -414,12 +412,12 @@ export default function ProfilePage() {
                   type="button"
                   disabled={uploadingPhoto}
                   onClick={() => fileInputRef.current?.click()}
-                  className="cursor-pointer text-[11px] font-semibold text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-400"
+                  className="cursor-pointer text-xs font-semibold text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-400"
                 >
                   {uploadingPhoto ? "Uploading..." : "Change photo"}
                 </button>
                 {photoError && (
-                  <span className="max-w-[160px] text-center text-[10px] font-medium text-red-600 dark:text-red-400">
+                  <span className="max-w-[160px] text-center text-xs font-medium text-red-600 dark:text-red-400">
                     {photoError}
                   </span>
                 )}
@@ -453,7 +451,7 @@ export default function ProfilePage() {
                   <Icon name="shield" size={16} />
                   <span>Manage Sport</span>
                   {sportIds.length > 1 && (
-                    <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                    <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-xs font-bold leading-none text-white">
                       {sportIds.length}
                     </span>
                   )}
@@ -483,7 +481,7 @@ export default function ProfilePage() {
             >
               <span>{tab}</span>
               {tab === "Manage Sport" && (
-                <span className="rounded-full bg-primary-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                <span className="rounded-full bg-primary-100 px-1.5 py-0.5 text-xs font-bold leading-none text-primary-800 dark:bg-primary-950 dark:text-primary-300">
                   {sportIds.length}
                 </span>
               )}
@@ -522,7 +520,7 @@ export default function ProfilePage() {
                       Verified from university student records.
                     </p>
                   </div>
-                  <span className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 dark:text-slate-400">
                     <Icon name="shield" size={14} />
                     <span>Read-only</span>
                   </span>
@@ -587,7 +585,7 @@ export default function ProfilePage() {
                       Keep your backup contact and faculty details up to date.
                     </p>
                   </div>
-                  <span className="text-[11px] text-slate-400">Editable</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">Editable</span>
                 </div>
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
@@ -704,7 +702,7 @@ export default function ProfilePage() {
                       Sports you have registered for this academic year.
                     </p>
                   </div>
-                  <span className="text-xs text-slate-400">
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
                     <strong className="font-semibold text-slate-700 dark:text-slate-200">
                       {registrations.filter((sport) => sport.status === "active").length}
                     </strong>{" "}
@@ -741,7 +739,7 @@ export default function ProfilePage() {
                               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                                 {reg.sportName || formatSlugTitle(reg.sportId)}
                               </h3>
-                              <p className="text-xs text-slate-400">
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
                                 Registered {formatIsoDate(reg.registeredAt)}
                               </p>
                             </div>
@@ -836,7 +834,7 @@ export default function ProfilePage() {
                             <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                               {sport.name}
                             </h3>
-                            <p className="text-[11px] text-slate-400">
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
                               {sport.memberCount} registered
                             </p>
                           </div>
@@ -893,10 +891,10 @@ export default function ProfilePage() {
                               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                                 {displayName}
                               </h3>
-                              <span className="text-xs text-slate-400">Sport Administrator</span>
+                              <span className="text-xs text-slate-500 dark:text-slate-400">Sport Administrator</span>
                             </div>
                           </div>
-                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
+                          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300">
                             Active Admin
                           </span>
                         </div>
@@ -906,7 +904,7 @@ export default function ProfilePage() {
                             <strong className="block text-base font-extrabold text-slate-900 dark:text-slate-100">
                               {counts ? counts.registrationsCount : "—"}
                             </strong>
-                            <span className="text-[10px] text-slate-400">
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
                               Active registrations
                             </span>
                           </div>
@@ -914,7 +912,7 @@ export default function ProfilePage() {
                             <strong className="block text-base font-extrabold text-slate-900 dark:text-slate-100">
                               {counts ? counts.teamMembersCount : "—"}
                             </strong>
-                            <span className="text-[10px] text-slate-400">Squad members</span>
+                            <span className="text-xs text-slate-500 dark:text-slate-400">Squad members</span>
                           </div>
                         </div>
                       </div>
@@ -957,7 +955,7 @@ export default function ProfilePage() {
             </h2>
             <button
               aria-label="Close modal"
-              className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               onClick={() => setPasswordModalOpen(false)}
               type="button"
             >

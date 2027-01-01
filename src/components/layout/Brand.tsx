@@ -25,7 +25,7 @@ export default function Brand({ className = "", light = false }: { className?: s
           Sabaragamuwa
         </strong>
         <span
-          className={`text-[11px] sm:text-xs font-normal leading-tight ${
+          className={`text-xs font-normal leading-tight ${
             light ? "text-white/80" : "text-slate-500 dark:text-slate-400"
           }`}
        >

@@ -2,7 +2,7 @@ import Brand from "./Brand";
 
 export default function AuthBrandPanel() {
   return (
-    <aside className="sticky top-0 hidden h-screen flex-col justify-between overflow-hidden bg-primary-700 p-12 text-white lg:flex lg:w-1/2">
+    <aside className="sticky top-0 hidden h-dvh flex-col justify-between overflow-hidden bg-primary-700 p-12 text-white lg:flex lg:w-1/2">
       <div className="pointer-events-none absolute inset-0 opacity-15" aria-hidden="true">
         {Array.from({ length: 12 }).map((_, index) => (
           <i

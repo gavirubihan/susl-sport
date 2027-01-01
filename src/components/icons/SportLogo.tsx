@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import SportIcon from "./SportsIconLibrary";
+import AppImage from "../ui/AppImage";
 
 export type SportLogoVariant = "hero" | "badge" | "tile" | "preview" | "crest";
 export type SportLogoSize = "sm" | "md" | "lg";
@@ -21,6 +22,12 @@ const TILE_BOX: Record<SportLogoSize, string> = {
   lg: "h-24 w-24 rounded-2xl",
 };
 
+const TILE_PX: Record<SportLogoSize, number> = {
+  sm: 40,
+  md: 48,
+  lg: 96,
+};
+
 const TILE_ICON_SIZE: Record<SportLogoSize, number> = {
   sm: 20,
   md: 24,
@@ -31,6 +38,12 @@ const BADGE_BOX: Record<SportLogoSize, string> = {
   sm: "h-9 w-9 rounded-lg",
   md: "h-11 w-11 rounded-xl",
   lg: "h-14 w-14 rounded-xl",
+};
+
+const BADGE_PX: Record<SportLogoSize, number> = {
+  sm: 36,
+  md: 44,
+  lg: 56,
 };
 
 const BADGE_ICON_SIZE: Record<SportLogoSize, number> = {
@@ -71,12 +84,15 @@ export default function SportLogo({
         } ${className}`}
       >
         {showImage ? (
-          <img
+          <AppImage
             alt={`${name} logo`}
             className="h-full w-full object-contain"
-            loading="eager"
+            cloudinary={{ width: 160, crop: "fit" }}
+            height={80}
             onError={() => setImgError(true)}
+            priority
             src={trimmedUrl}
+            width={80}
           />
         ) : (
           <SportIcon size={38} sport={slug || name} strokeWidth={1.7} />
@@ -93,12 +109,14 @@ export default function SportLogo({
         } ${className}`}
       >
         {showImage ? (
-          <img
+          <AppImage
             alt={`${name} logo`}
             className="h-full w-full object-contain"
-            loading="lazy"
+            cloudinary={{ width: 120, crop: "fit" }}
+            height={56}
             onError={() => setImgError(true)}
             src={trimmedUrl}
+            width={56}
           />
         ) : (
           <SportIcon size={28} sport={slug || name} strokeWidth={1.75} />
@@ -115,12 +133,14 @@ export default function SportLogo({
         } ${BADGE_BOX[size]} ${className}`}
       >
         {showImage ? (
-          <img
+          <AppImage
             alt={`${name} logo`}
             className="h-full w-full object-contain"
-            loading="lazy"
+            cloudinary={{ width: BADGE_PX[size] * 2, crop: "fit" }}
+            height={BADGE_PX[size]}
             onError={() => setImgError(true)}
             src={trimmedUrl}
+            width={BADGE_PX[size]}
           />
         ) : (
           <SportIcon size={BADGE_ICON_SIZE[size]} sport={slug || name} strokeWidth={1.7} />
@@ -137,11 +157,14 @@ export default function SportLogo({
         } ${className}`}
       >
         {showImage ? (
-          <img
+          <AppImage
             alt={`${name} logo preview`}
             className="h-full w-full object-contain"
+            cloudinary={{ width: 200, crop: "fit" }}
+            height={96}
             onError={() => setImgError(true)}
             src={trimmedUrl}
+            width={96}
           />
         ) : (
           <SportIcon size={44} sport={slug || name} strokeWidth={1.65} />
@@ -160,12 +183,14 @@ export default function SportLogo({
       } ${TILE_BOX[size]} ${className}`}
     >
       {showImage ? (
-        <img
+        <AppImage
           alt={`${name} logo`}
           className="h-full w-full object-contain"
-          loading="lazy"
+          cloudinary={{ width: TILE_PX[size] * 2, crop: "fit" }}
+          height={TILE_PX[size]}
           onError={() => setImgError(true)}
           src={trimmedUrl}
+          width={TILE_PX[size]}
         />
       ) : (
         <SportIcon size={TILE_ICON_SIZE[size]} sport={slug || name} strokeWidth={1.7} />

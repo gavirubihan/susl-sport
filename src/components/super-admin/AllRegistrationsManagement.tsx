@@ -7,6 +7,8 @@ import Modal from "@/components/ui/Modal";
 import StatusPill from "@/components/ui/StatusPill";
 import EmptyState from "@/components/ui/EmptyState";
 import Button from "@/components/ui/Button";
+import { ResponsiveTableSkeleton } from "@/components/ui/Skeleton";
+import { useAdminReady } from "@/components/layout/AdminAuthContext";
 import {
   exportRegistrationsCsv,
   listAllRegistrations,
@@ -34,6 +36,7 @@ function formatStatusLabel(status: RegistrationStatus): string {
 }
 
 export default function AllRegistrationsManagement() {
+  const adminReady = useAdminReady();
   const [sports, setSports] = useState<ManagedSport[]>([]);
   const [totals, setTotals] = useState<SystemTotals>({
     totalSports: 0,
@@ -58,6 +61,7 @@ export default function AllRegistrationsManagement() {
   const sportNameBySlug = new Map(sports.map((s) => [s.slug, s.name]));
 
   useEffect(() => {
+    if (!adminReady) return;
     let mounted = true;
     Promise.all([listAllSportsAdmin(), getSystemTotals()])
       .then(([sportsList, sysTotals]) => {
@@ -73,7 +77,7 @@ export default function AllRegistrationsManagement() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [adminReady]);
 
   const fetchPage = useCallback(
     async (cursor?: string) => {
@@ -106,11 +110,12 @@ export default function AllRegistrationsManagement() {
   );
 
   useEffect(() => {
+    if (!adminReady) return;
     const timer = window.setTimeout(() => {
       void fetchPage();
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [fetchPage]);
+  }, [adminReady, fetchPage]);
 
   const handleStatusUpdate = async (regId: string, nextStatus: RegistrationStatus) => {
     setUpdatingId(regId);
@@ -217,25 +222,37 @@ export default function AllRegistrationsManagement() {
       )}
 
       {/* Filters */}
-      <div className="flex flex-col gap-3 md:flex-row">
-        <label className="relative flex flex-1 items-center">
+      <div className="flex flex-col gap-2.5 md:flex-row md:items-center">
+        <label className="relative flex w-full flex-1 items-center">
           <Icon
             name="search"
             size={17}
-            className="pointer-events-none absolute left-3.5 text-slate-400"
+            className="pointer-events-none absolute left-3.5 text-slate-500 dark:text-slate-400"
           />
           <input
             aria-label="Search registrations"
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search by index number prefix (e.g. 22CIS) or name..."
-            className="w-full rounded-lg border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-900 transition-colors focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            placeholder="Search by index number or name..."
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-base text-slate-900 shadow-xs transition-colors placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-white"
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute right-1.5 grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            >
+              <Icon name="x" size={15} />
+            </button>
+          )}
         </label>
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-2 gap-2.5 md:flex md:shrink-0">
           <Dropdown
             ariaLabel="Filter by sport"
+            containerClassName="w-full md:w-44"
+            fullWidth
             onChange={setSportFilter}
             options={[
               { value: "all", label: "All Sports" },
@@ -246,6 +263,8 @@ export default function AllRegistrationsManagement() {
           />
           <Dropdown
             ariaLabel="Filter by status"
+            containerClassName="w-full md:w-40"
+            fullWidth
             onChange={setStatusFilter}
             options={[
               { value: "all", label: "All Statuses" },
@@ -280,14 +299,79 @@ export default function AllRegistrationsManagement() {
         </div>
 
         {loading ? (
-          <div className="space-y-3 p-6">
-            {Array.from({ length: 5 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            ))}
-          </div>
+          <ResponsiveTableSkeleton
+            rows={5}
+            headers={[
+              "Index Number",
+              "Name",
+              "Sport",
+              "Registered Date",
+              "Status",
+              { label: "Actions", align: "right" },
+            ]}
+          />
         ) : registrations.length > 0 ? (
           <>
-            <div className="overflow-x-auto">
+            {/* Mobile card list */}
+            <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+              {registrations.map((registration) => (
+                <li key={registration.regId} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+                        {getInitials(registration.fullName || registration.indexNo)}
+                      </span>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm font-semibold text-slate-900 dark:text-white">
+                          {registration.fullName}
+                        </strong>
+                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                          {registration.indexNo}
+                        </span>
+                      </div>
+                    </div>
+                    <Dropdown
+                      ariaLabel={`Change status for ${registration.fullName}`}
+                      disabled={updatingId === registration.regId}
+                      onChange={(val) =>
+                        void handleStatusUpdate(registration.regId, val as RegistrationStatus)
+                      }
+                      options={[
+                        { value: "active", label: "Active" },
+                        { value: "waitlisted", label: "Waitlisted" },
+                        { value: "cancelled", label: "Cancelled" },
+                      ]}
+                      size="xs"
+                      tone={
+                        registration.status === "active"
+                          ? "success"
+                          : registration.status === "cancelled"
+                          ? "danger"
+                          : "neutral"
+                      }
+                      value={registration.status}
+                      variant="pill"
+                    />
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                      {sportNameBySlug.get(registration.sportId) ?? registration.sportId}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRegistration(registration)}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 font-semibold text-primary-700 dark:text-primary-400"
+                    >
+                      <span>View details</span>
+                      <Icon name="chevron" size={14} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[680px] border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 bg-slate-50/50 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-400">
@@ -424,7 +508,7 @@ export default function AllRegistrationsManagement() {
                 type="button"
                 aria-label="Close registration details"
                 onClick={() => setSelectedRegistration(null)}
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <Icon name="x" size={19} />
               </button>
@@ -494,7 +578,7 @@ export default function AllRegistrationsManagement() {
               <div className="flex flex-col gap-1.5">
                 <span
                   id="sysRegStatusLabel"
-                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-400"
                 >
                   Update status
                 </span>

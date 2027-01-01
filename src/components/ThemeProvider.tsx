@@ -12,41 +12,39 @@ const ThemeContext = createContext<ThemeContextType>({
   toggleDark: () => {},
 });
 
+function applyTheme(isDark: boolean) {
+  const root = document.documentElement;
+  root.classList.toggle("dark", isDark);
+  root.style.colorScheme = isDark ? "dark" : "light";
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [dark, setDark] = useState(false);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    setMounted(true);
     const saved = localStorage.getItem("theme");
     const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
     const isDark = saved ? saved === "dark" : prefersDark;
     setDark(isDark);
-    if (isDark) {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
+    applyTheme(isDark);
   }, []);
 
   const toggleDark = () => {
     setDark((prev) => {
       const next = !prev;
-      localStorage.setItem("theme", next ? "dark" : "light");
-      if (next) {
-        document.documentElement.classList.add("dark");
-      } else {
-        document.documentElement.classList.remove("dark");
+      try {
+        localStorage.setItem("theme", next ? "dark" : "light");
+      } catch {
+        // Ignore storage errors in restricted browsing modes
       }
+      applyTheme(next);
       return next;
     });
   };
 
   return (
     <ThemeContext.Provider value={{ dark, toggleDark }}>
-      <div className={dark ? "dark" : ""}>
-        {children}
-      </div>
+      {children}
     </ThemeContext.Provider>
   );
 }

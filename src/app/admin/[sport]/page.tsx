@@ -5,6 +5,9 @@ import Link from "next/link";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import StatusPill from "@/components/ui/StatusPill";
 import Button from "@/components/ui/Button";
+import DashboardStatCard from "@/components/ui/DashboardStatCard";
+import { useAdminReady } from "@/components/layout/AdminAuthContext";
+import { CompactListSkeleton } from "@/components/ui/Skeleton";
 import { getManagedSport, getSportCounts, type SportCounts } from "@/lib/services/sportsAdmin";
 import { listPracticeSessions } from "@/lib/services/timetable";
 import { listSportRegistrations } from "@/lib/services/registrations";
@@ -18,6 +21,7 @@ type PageProps = {
 };
 
 export default function SportAdminDashboardPage({ params }: PageProps) {
+  const adminReady = useAdminReady();
   const resolvedParams = use(params);
   const sportId = decodeURIComponent(resolvedParams.sport).toLowerCase();
 
@@ -61,8 +65,9 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
   }, [sportId]);
 
   useEffect(() => {
+    if (!adminReady) return;
     void loadDashboard();
-  }, [loadDashboard]);
+  }, [adminReady, loadDashboard]);
 
   const nowMs = Date.now();
   const nextEvent =
@@ -72,30 +77,34 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
 
   const uniqueDays = Array.from(new Set(sessions.map((s) => s.day.slice(0, 3)))).join(" / ");
 
-  const stats: Array<[string, string, IconName, string]> = [
+  const stats: Array<[string, string, IconName, string, boolean]> = [
     [
-      loading ? "—" : counts.registrationsCount.toLocaleString(),
+      counts.registrationsCount.toLocaleString(),
       "Registered Students",
       "people",
       "Active registrations",
+      false,
     ],
     [
-      loading ? "—" : counts.teamMembersCount.toLocaleString(),
+      counts.teamMembersCount.toLocaleString(),
       "Team Roster",
       "shield",
       "Active squad members",
+      false,
     ],
     [
-      loading ? "—" : sessions.length.toLocaleString(),
+      sessions.length.toLocaleString(),
       "Weekly Sessions",
       "calendar",
-      loading ? "Loading..." : uniqueDays || "No days scheduled",
+      uniqueDays || "No days scheduled",
+      true,
     ],
     [
-      loading ? "—" : nextEvent ? nextEvent.title : "None",
+      nextEvent ? nextEvent.title : "None",
       "Next Event",
       "location",
-      loading ? "Loading..." : nextEvent ? formatIsoDate(nextEvent.date) : "No upcoming events",
+      nextEvent ? formatIsoDate(nextEvent.date) : "No upcoming events",
+      true,
     ],
   ];
 
@@ -122,28 +131,18 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
         </div>
       )}
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {stats.map(([val, label, icon, note]) => (
-          <article
-            className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900"
+      {/* Stat Cards — real icons & labels, shimmer only dynamic values */}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {stats.map(([val, label, icon, note, noteIsDynamic]) => (
+          <DashboardStatCard
             key={label}
-          >
-            <div className="flex items-center justify-between gap-2 text-slate-400">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                <Icon name={icon} size={20} />
-              </span>
-              <span className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                {note}
-              </span>
-            </div>
-            <div className="mt-4">
-              <strong className="block truncate text-2xl font-extrabold text-slate-900 dark:text-slate-100">
-                {val}
-              </strong>
-              <p className="text-xs text-slate-500 dark:text-slate-400">{label}</p>
-            </div>
-          </article>
+            value={val}
+            label={label}
+            icon={icon}
+            note={note}
+            loading={loading}
+            noteLoading={loading && noteIsDynamic}
+          />
         ))}
       </div>
 
@@ -163,13 +162,9 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
             </Link>
           </div>
           {loading ? (
-            <div className="space-y-2.5">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-              ))}
-            </div>
+            <CompactListSkeleton rows={3} />
           ) : sessions.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
               No weekly practice sessions configured yet.
             </p>
           ) : (
@@ -207,13 +202,9 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
             </Link>
           </div>
           {loading ? (
-            <div className="space-y-2.5">
-              {Array.from({ length: 3 }).map((_, i) => (
-                <div key={i} className="h-10 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-              ))}
-            </div>
+            <CompactListSkeleton rows={3} />
           ) : recentRegs.length === 0 ? (
-            <p className="py-8 text-center text-xs text-slate-400">
+            <p className="py-8 text-center text-xs text-slate-500 dark:text-slate-400">
               No students have registered for this sport yet.
             </p>
           ) : (
@@ -256,7 +247,7 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
         <h2 className="mb-4 text-base font-bold text-slate-900 dark:text-slate-100">
           Management Modules
         </h2>
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {[
             {
               title: "Sport Details",
@@ -288,11 +279,13 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
               desc: "Student applications",
               icon: "check",
             },
-          ].map((m) => (
+          ].map((m, index) => (
             <Link
               key={m.title}
               href={m.href}
-              className="group flex flex-col rounded-xl border border-slate-200 p-4 transition-all hover:border-primary-400 hover:shadow-xs dark:border-slate-700/60 dark:hover:border-primary-600"
+              className={`group flex flex-col rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-primary-400 hover:shadow-xs sm:p-4 dark:border-slate-700/60 dark:hover:border-primary-600 ${
+                index === 4 ? "col-span-2 sm:col-span-1" : ""
+              }`}
             >
               <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary-50 text-primary-700 transition-transform group-hover:scale-105 dark:bg-primary-950/60 dark:text-primary-300">
                 <Icon name={m.icon as IconName} size={18} />

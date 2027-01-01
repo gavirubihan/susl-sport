@@ -7,6 +7,7 @@ import FloatingField from "@/components/ui/FloatingField";
 import DatePickerField from "@/components/ui/DatePickerField";
 import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
+import IconButton from "@/components/ui/IconButton";
 import Icon from "@/components/icons/Icon";
 
 export default function RegisterPage() {
@@ -94,6 +95,7 @@ export default function RegisterPage() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FloatingField
             autoCapitalize="characters"
+            autoCorrect="off"
             error={submitted && !indexValid ? "Format: 22CIS0275" : ""}
             helper="University index number"
             id="indexNumber"
@@ -101,6 +103,7 @@ export default function RegisterPage() {
             onChange={(event) => update("index", event.target.value.toUpperCase())}
             placeholder="22CIS0275"
             required
+            spellCheck={false}
             type="text"
             valid={indexValid}
             value={form.index}
@@ -167,6 +170,7 @@ export default function RegisterPage() {
             autoComplete="tel"
             error={submitted && !/^\d{9}$/.test(form.phone) ? "9 digits (e.g. 771234567)" : ""}
             id="phone"
+            inputMode="tel"
             label="Mobile Number"
             onChange={(event) => update("phone", event.target.value.replace(/\D/g, "").slice(0, 9))}
             placeholder="771234567"
@@ -181,14 +185,12 @@ export default function RegisterPage() {
         <div className="flex flex-col gap-2">
           <FloatingField
             action={
-              <button
-                aria-label={showPassword ? "Hide password" : "Show password"}
-                className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+              <IconButton
+                label={showPassword ? "Hide password" : "Show password"}
                 onClick={() => setShowPassword((visible) => !visible)}
-                type="button"
               >
                 <Icon name={showPassword ? "eye-off" : "eye"} size={17} />
-              </button>
+              </IconButton>
             }
             aria-describedby="password-requirements"
             autoComplete="new-password"
@@ -215,7 +217,7 @@ export default function RegisterPage() {
 
                 return (
                   <li
-                    className={`flex items-center gap-1.5 text-[11px] leading-tight transition-colors duration-150 ease-out motion-reduce:transition-none ${
+                    className={`flex items-center gap-1.5 text-xs leading-tight transition-colors duration-150 ease-out motion-reduce:transition-none ${
                       rule.met
                         ? "font-medium text-green-700 dark:text-green-400"
                         : showMissingError

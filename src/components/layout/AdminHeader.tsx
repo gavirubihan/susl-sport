@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Icon, { type IconName } from "@/components/icons/Icon";
 import StudentAvatar from "@/components/ui/StudentAvatar";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { useTheme } from "@/components/ThemeProvider";
 import { getInitials } from "@/lib/utils/sportIcon";
 
@@ -26,6 +27,7 @@ export type AdminHeaderProps = {
   userSubtitle?: string;
   roleLabel: string;
   isSuperAdmin: boolean;
+  loadingUser?: boolean;
   photoURL?: string | null;
   menuLinks?: AdminHeaderMenuLink[];
   onOpenMobileMenu: () => void;
@@ -40,6 +42,7 @@ export default function AdminHeader({
   userSubtitle,
   roleLabel,
   isSuperAdmin,
+  loadingUser = false,
   photoURL,
   menuLinks = [],
   onOpenMobileMenu,
@@ -91,7 +94,7 @@ export default function AdminHeader({
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 md:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+            className="grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-slate-200/80 bg-white text-slate-700 transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 pointer-coarse:size-11 lg:hidden dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
           >
             <Icon name="menu" size={19} />
           </button>
@@ -146,7 +149,7 @@ export default function AdminHeader({
 
             {statusBadge && (
               <span
-                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold leading-none sm:inline-flex ${
+                className={`hidden shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold leading-none sm:inline-flex ${
                   statusBadge.tone === "success"
                     ? "border-emerald-200/80 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300"
                     : "border-slate-200 bg-slate-100 text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400"
@@ -193,6 +196,19 @@ export default function AdminHeader({
           </button>
 
           {/* Unified Account Dropdown */}
+          {loadingUser ? (
+            <div
+              aria-busy="true"
+              aria-label="Loading account"
+              className="flex h-10 items-center gap-2.5 px-1.5 sm:pl-2 sm:pr-2.5"
+            >
+              <Skeleton className="size-8 rounded-full" />
+              <div className="hidden space-y-1.5 sm:block">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-2.5 w-16" />
+              </div>
+            </div>
+          ) : (
           <div className="relative" ref={menuRef}>
             <button
               type="button"
@@ -206,7 +222,7 @@ export default function AdminHeader({
               }`}
             >
               {isSuperAdmin ? (
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-700 text-[11px] font-bold text-white ring-2 ring-white dark:ring-slate-900">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-700 text-xs font-bold text-white ring-2 ring-white dark:ring-slate-900">
                   {getInitials(userName)}
                 </span>
               ) : (
@@ -218,7 +234,7 @@ export default function AdminHeader({
                   {userName}
                 </strong>
                 <span
-                  className={`block text-[10px] leading-tight ${
+                  className={`block text-xs leading-tight ${
                     isSuperAdmin
                       ? "font-semibold text-primary-700 dark:text-primary-400"
                       : "text-slate-500 dark:text-slate-400"
@@ -258,12 +274,12 @@ export default function AdminHeader({
                         {userName}
                       </strong>
                       {userSubtitle && (
-                        <span className="block truncate font-mono text-[10px] text-slate-500 dark:text-slate-400">
+                        <span className="block truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                           {userSubtitle}
                         </span>
                       )}
                       <span
-                        className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold leading-none ${
+                        className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold leading-none ${
                           isSuperAdmin
                             ? "bg-primary-100 text-primary-800 dark:bg-primary-950 dark:text-primary-300"
                             : "bg-slate-200/80 text-slate-700 dark:bg-slate-700 dark:text-slate-200"
@@ -309,6 +325,7 @@ export default function AdminHeader({
               </div>
             )}
           </div>
+          )}
         </div>
       </div>
     </header>

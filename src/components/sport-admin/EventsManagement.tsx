@@ -6,9 +6,16 @@ import DatePickerField from "../ui/DatePickerField";
 import TimePickerField from "../ui/TimePickerField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
+import IconButton from "../ui/IconButton";
 import Modal from "../ui/Modal";
+import ConfirmDialog from "../ui/ConfirmDialog";
+import { Tabs } from "../ui/Tabs";
+import AppImage from "../ui/AppImage";
 import StatusPill from "../ui/StatusPill";
 import EmptyState from "../ui/EmptyState";
+import { EventsListSkeleton } from "../ui/Skeleton";
+import { useToast } from "../ui/ToastProvider";
+import { useAdminReady } from "../layout/AdminAuthContext";
 import Icon from "../icons/Icon";
 import {
   createSportEvent,
@@ -65,11 +72,15 @@ function eventDateParts(iso: string | null): { day: string; month: string; year:
 }
 
 export default function EventsManagement({ sport }: EventsManagementProps) {
+  const adminReady = useAdminReady();
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState<"Upcoming" | "Past">("Upcoming");
   const [events, setEvents] = useState<SportEventRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
+  const [pendingDelete, setPendingDelete] = useState<SportEventRecord | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Create / Edit modal
   const [eventModal, setEventModal] = useState<"create" | "edit" | null>(null);
@@ -103,8 +114,9 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
   }, [sportId]);
 
   useEffect(() => {
+    if (!adminReady) return;
     void loadEvents();
-  }, [loadEvents]);
+  }, [adminReady, loadEvents]);
 
   const visibleEvents = events.filter((event) =>
     activeTab === "Upcoming" ? event.status !== "Completed" : event.status === "Completed"
@@ -214,6 +226,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
       await loadEvents();
       setEventModal(null);
       setEditingId(null);
+      toast.success(editingId ? "Event updated." : "Event created.");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to save event.");
     } finally {
@@ -221,17 +234,24 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
     }
   };
 
-  const handleDeleteEvent = async (eventId: string) => {
+  const handleConfirmDeleteEvent = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
     setErrorMsg("");
     try {
-      await deleteSportEvent(sportId, eventId);
-      setEvents((current) => current.filter((item) => item.id !== eventId));
-      if (editingId === eventId) {
+      await deleteSportEvent(sportId, pendingDelete.id);
+      setEvents((current) => current.filter((item) => item.id !== pendingDelete.id));
+      if (editingId === pendingDelete.id) {
         setEventModal(null);
         setEditingId(null);
       }
+      toast.success(`"${pendingDelete.title}" deleted.`);
+      setPendingDelete(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to delete event.");
+      toast.error(err instanceof Error ? err.message : "Failed to delete event.");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -315,42 +335,28 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
       )}
 
       {/* Tabs */}
-      <div className="flex border-b border-slate-200 dark:border-slate-800" role="tablist">
-        {(["Upcoming", "Past"] as const).map((tab) => (
-          <button
-            key={tab}
-            role="tab"
-            aria-selected={activeTab === tab}
-            onClick={() => setActiveTab(tab)}
-            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition-colors ${
-              activeTab === tab
-                ? "border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
-            }`}
-            type="button"
-          >
-            <span>{tab}</span>
-            <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-              {
-                events.filter((event) =>
-                  tab === "Upcoming" ? event.status !== "Completed" : event.status === "Completed"
-                ).length
-              }
-            </span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        activeId={activeTab}
+        ariaLabel="Event schedule filter"
+        idPrefix="admin-events"
+        items={[
+          {
+            id: "Upcoming",
+            label: "Upcoming",
+            badge: events.filter((event) => event.status !== "Completed").length,
+          },
+          {
+            id: "Past",
+            label: "Past",
+            badge: events.filter((event) => event.status === "Completed").length,
+          },
+        ]}
+        onChange={(id) => setActiveTab(id as "Upcoming" | "Past")}
+      />
 
       {/* Events List */}
       {loading ? (
-        <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-            />
-          ))}
-        </div>
+        <EventsListSkeleton rows={3} />
       ) : visibleEvents.length ? (
         <div className="flex flex-col gap-4">
           {visibleEvents.map((event) => {
@@ -361,27 +367,31 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-slate-300 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
               >
                 <div className="flex min-w-[64px] shrink-0 flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 p-2.5 text-center dark:border-slate-700 dark:bg-slate-800">
-                  <span className="text-[10px] font-bold uppercase text-primary-700 dark:text-primary-400">
+                  <span className="text-xs font-bold uppercase text-primary-700 dark:text-primary-400">
                     {date.month}
                   </span>
                   <strong className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
                     {date.day}
                   </strong>
-                  <small className="text-[10px] text-slate-400">{date.year}</small>
+                  <small className="text-xs text-slate-500 dark:text-slate-400">{date.year}</small>
                 </div>
 
                 {event.postImage ? (
-                  <div
-                    className="group relative h-20 w-32 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+                  <button
+                    type="button"
+                    className="group relative h-20 w-32 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 dark:border-slate-700 dark:bg-slate-800"
                     onClick={() => openPostModal(event)}
-                    title="Click to manage event post flyer"
+                    aria-label={`Manage flyer for ${event.title}`}
                   >
-                    <img
+                    <AppImage
                       src={event.postImage}
-                      alt={`${event.title} flyer`}
-                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      alt=""
+                      fill
+                      sizes="128px"
+                      cloudinary={{ width: 256, height: 160, crop: "fill" }}
+                      className="object-cover transition-transform duration-200 group-hover:scale-105"
                     />
-                  </div>
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -390,13 +400,13 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                     title="Upload event poster image"
                   >
                     <Icon name="upload" size={16} />
-                    <span className="text-[10px] font-semibold">Add Flyer</span>
+                    <span className="text-xs font-semibold">Add Flyer</span>
                   </button>
                 )}
 
                 <div className="flex min-w-0 flex-1 flex-col gap-1">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-xs font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                       {event.type}
                     </span>
                     <StatusPill
@@ -412,11 +422,11 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                       {event.status}
                     </StatusPill>
                     {event.isPosted ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                         Posted
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-xs font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
                         Draft
                       </span>
                     )}
@@ -429,7 +439,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                     {event.description}
                   </p>
 
-                  <div className="mt-1 flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+                  <div className="mt-1 flex flex-wrap items-center gap-4 text-xs text-slate-500 dark:text-slate-400">
                     <span className="flex items-center gap-1">
                       <Icon name="clock" size={13} />
                       {formatTime12h(event.time) || event.time}
@@ -464,22 +474,19 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                     <span>{event.isPosted ? "Posted" : "Post"}</span>
                   </button>
 
-                  <button
-                    aria-label={`Edit ${event.title}`}
-                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                  <IconButton
+                    label={`Edit ${event.title}`}
                     onClick={() => openEditEvent(event)}
-                    type="button"
                   >
                     <Icon name="pencil" size={16} />
-                  </button>
-                  <button
-                    aria-label={`Delete ${event.title}`}
-                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                    onClick={() => void handleDeleteEvent(event.id)}
-                    type="button"
+                  </IconButton>
+                  <IconButton
+                    label={`Delete ${event.title}`}
+                    onClick={() => setPendingDelete(event)}
+                    variant="danger"
                   >
                     <Icon name="trash" size={16} />
-                  </button>
+                  </IconButton>
                 </div>
               </article>
             );
@@ -515,7 +522,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           <div>
             <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                   Event Post &amp; Flyer
                 </span>
                 <h2 id="post-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -524,7 +531,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               </div>
               <button
                 aria-label="Close post editor"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 onClick={closePostModal}
                 type="button"
               >
@@ -539,11 +546,14 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 </label>
 
                 {postDraftImage ? (
-                  <div className="relative flex max-h-72 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
-                    <img
+                  <div className="relative flex h-56 w-full items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
+                    <AppImage
                       src={postDraftImage}
                       alt="Event Post Preview"
-                      className="max-h-72 w-full rounded-xl object-cover"
+                      fill
+                      sizes="(max-width: 640px) 100vw, 480px"
+                      cloudinary={{ width: 900, crop: "limit" }}
+                      className="object-cover"
                     />
                     <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/70 via-transparent to-transparent p-4">
                       <span className="text-xs font-semibold text-white">Current Flyer</span>
@@ -569,16 +579,20 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                     </div>
                   </div>
                 ) : (
-                  <div
-                    onClick={() => !uploadingPostFlyer && postFileInput.current?.click()}
-                    className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition-all hover:border-primary-400 dark:border-slate-700 dark:bg-slate-800/40"
+                  <button
+                    type="button"
+                    disabled={uploadingPostFlyer}
+                    onClick={() => postFileInput.current?.click()}
+                    className="flex w-full cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition-colors hover:border-primary-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800/40"
                   >
                     <Icon name="upload" size={24} className="text-primary-700 dark:text-primary-300" />
                     <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {uploadingPostFlyer ? "Uploading flyer..." : "Upload Event Post Flyer"}
                     </strong>
-                    <p className="text-[11px] text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>
-                  </div>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      JPG, PNG, or WebP (max 5 MB).
+                    </p>
+                  </button>
                 )}
 
                 <input
@@ -595,7 +609,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                   <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                     Publish Event Post to Students
                   </strong>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
                     {postDraftPublished ? "Marked as posted." : "Saved as draft."}
                   </p>
                 </div>
@@ -654,7 +668,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
       >
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
-            <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+            <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
               Public calendar
             </span>
             <h2 id="event-modal-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
@@ -663,7 +677,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           </div>
           <button
             aria-label="Close event editor"
-            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeEventModal}
             type="button"
           >
@@ -671,7 +685,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           </button>
         </header>
 
-        <form onSubmit={handleSaveEvent} className="max-h-[75vh] overflow-y-auto py-4 pr-1">
+        <form onSubmit={handleSaveEvent} className="py-4">
           <div className="flex flex-col gap-4">
             <FloatingField
               autoFocus
@@ -683,7 +697,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               value={draft.title}
             />
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 xs:grid-cols-2">
               <Dropdown
                 fullWidth
                 id="eventType"
@@ -749,14 +763,14 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="eventDesc"
-                className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                className="text-xs font-semibold text-slate-600 dark:text-slate-400"
               >
                 Description
               </label>
               <textarea
                 id="eventDesc"
                 rows={3}
-                className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 placeholder="Describe the event or announcement"
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, description: event.target.value }))
@@ -767,18 +781,25 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
 
             <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-3">
-                <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-700 dark:bg-slate-700">
+                <div className="relative flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-700 dark:bg-slate-700">
                   {draft.postImage ? (
-                    <img src={draft.postImage} alt="" className="h-full w-full object-cover" />
+                    <AppImage
+                      src={draft.postImage}
+                      alt=""
+                      fill
+                      sizes="80px"
+                      cloudinary={{ width: 160, height: 112, crop: "fill" }}
+                      className="object-cover"
+                    />
                   ) : (
-                    <Icon name="upload" size={20} className="text-slate-400" />
+                    <Icon name="upload" size={20} className="text-slate-500 dark:text-slate-400" />
                   )}
                 </div>
                 <div>
-                  <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
+                  <strong className="block text-base md:text-sm font-bold text-slate-900 dark:text-slate-100">
                     Event Post Flyer
                   </strong>
-                  <p className="text-[10px] text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>
                 </div>
               </div>
 
@@ -823,7 +844,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                   Post to Student Portal Immediately
                 </strong>
-                <p className="text-[10px] text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Make this event flyer visible on the public calendar.
                 </p>
               </div>
@@ -842,7 +863,10 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 variant="danger"
                 size="sm"
                 disabled={saving}
-                onClick={() => void handleDeleteEvent(editingId)}
+                onClick={() => {
+                  const target = events.find((item) => item.id === editingId) ?? null;
+                  if (target) setPendingDelete(target);
+                }}
                 type="button"
               >
                 <Icon name="trash" size={15} /> Delete
@@ -877,6 +901,20 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           </footer>
         </form>
       </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(pendingDelete)}
+        title="Delete this event?"
+        description={
+          pendingDelete
+            ? `"${pendingDelete.title}" will be permanently removed from the calendar. This action cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete event"
+        loading={deleting}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => void handleConfirmDeleteEvent()}
+      />
     </div>
   );
 }

@@ -22,23 +22,30 @@ export default function FloatingField({
   prefix,
   action,
   className = "",
+  required,
   ...props
 }: FloatingFieldProps) {
   const hasError = Boolean(error);
   const isValid = Boolean(valid);
+  const hasMessage = Boolean(error || helper);
+  const messageId = `${id}-message`;
 
   return (
     <div className={`group relative w-full ${className}`}>
       <div className="relative">
         {prefix && (
-          <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-xs font-medium text-slate-500 dark:text-slate-400">
+          <span className="pointer-events-none absolute left-3 top-1/2 z-10 -translate-y-1/2 text-sm font-medium text-slate-500 dark:text-slate-400">
             {prefix}
           </span>
         )}
         <input
           id={id}
-          className={`h-12 w-full rounded-lg border-0 bg-white px-3 py-2 text-[13px] text-slate-900 transition-all duration-150 placeholder:text-slate-400 focus:outline-none dark:bg-slate-800 dark:text-slate-100 ${
-            prefix ? "pl-11" : ""
+          aria-invalid={hasError || undefined}
+          aria-describedby={hasMessage ? messageId : undefined}
+          aria-required={required || undefined}
+          required={required}
+          className={`h-12 w-full rounded-lg border-0 bg-white px-3 py-2 text-base text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:outline-none md:text-sm dark:bg-slate-800 dark:text-slate-100 ${
+            prefix ? "pl-12" : ""
           } ${action ? "pr-12" : valid ? "pr-10" : "pr-3"} ${
             hasError
               ? "text-red-900 focus:ring-2 focus:ring-red-600/20 dark:text-red-100"
@@ -50,7 +57,7 @@ export default function FloatingField({
         />
         <fieldset
           aria-hidden="true"
-          className={`pointer-events-none absolute -top-[5px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[7px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
+          className={`pointer-events-none absolute -top-[6px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[7px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
             hasError
               ? "border-red-600 dark:border-red-500"
               : isValid
@@ -58,40 +65,51 @@ export default function FloatingField({
               : "border-slate-200 group-hover:border-slate-300 group-focus-within:border-primary-700 dark:border-slate-700 dark:group-hover:border-slate-600 dark:group-focus-within:border-primary-500"
           }`}
         >
-          <legend className="invisible block h-[10px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-[10px] font-semibold leading-none">
-            <span>{label}</span>
+          <legend className="invisible block h-[12px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-xs font-semibold leading-none">
+            <span>
+              {label}
+              {required ? " *" : ""}
+            </span>
           </legend>
         </fieldset>
         <label
           htmlFor={id}
-          className={`pointer-events-none absolute -top-[7px] left-2 bg-transparent px-1 text-[10px] font-semibold leading-none whitespace-nowrap transition-colors ${
+          className={`pointer-events-none absolute -top-[8px] left-2 bg-transparent px-1 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
             hasError
               ? "text-red-600 dark:text-red-400"
               : isValid
               ? "text-green-600 dark:text-green-400"
-              : "text-slate-500 group-focus-within:text-primary-700 dark:text-slate-400 dark:group-focus-within:text-primary-400"
+              : "text-slate-600 group-focus-within:text-primary-700 dark:text-slate-300 dark:group-focus-within:text-primary-400"
           }`}
         >
           {label}
+          {required && (
+            <span aria-hidden="true" className="ml-0.5 text-red-600 dark:text-red-400">
+              *
+            </span>
+          )}
         </label>
         {isValid && (
           <span
+            aria-hidden="true"
             className={`absolute top-1/2 -translate-y-1/2 text-green-600 dark:text-green-400 ${
-              action ? "right-11" : "right-3"
+              action ? "right-12" : "right-3"
             }`}
           >
             <Icon name="check" size={16} />
           </span>
         )}
         {action && (
-          <div className="absolute right-1.5 top-1/2 -translate-y-1/2 flex items-center justify-center">
+          <div className="absolute right-1 top-1/2 flex -translate-y-1/2 items-center justify-center">
             {action}
           </div>
         )}
       </div>
-      {(error || helper) && (
+      {hasMessage && (
         <span
-          className={`mt-1 block px-1 text-[11px] leading-tight ${
+          id={messageId}
+          role={hasError ? "alert" : undefined}
+          className={`mt-1 block px-1 text-xs leading-snug ${
             hasError
               ? "text-red-600 dark:text-red-400"
               : "text-slate-500 dark:text-slate-400"

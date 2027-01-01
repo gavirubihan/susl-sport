@@ -2,9 +2,12 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Button from "../ui/Button";
+import IconButton from "../ui/IconButton";
 import Dropdown from "../ui/Dropdown";
 import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
+import { ResponsiveTableSkeleton } from "../ui/Skeleton";
+import { useAdminReady } from "../layout/AdminAuthContext";
 import Icon from "../icons/Icon";
 import {
   exportRegistrationsCsv,
@@ -19,6 +22,7 @@ export type RegistrationsManagementProps = {
 };
 
 export default function RegistrationsManagement({ sport }: RegistrationsManagementProps) {
+  const adminReady = useAdminReady();
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -60,11 +64,12 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
   );
 
   useEffect(() => {
+    if (!adminReady) return;
     const timer = window.setTimeout(() => {
       void fetchPage();
     }, 200);
     return () => window.clearTimeout(timer);
-  }, [fetchPage]);
+  }, [adminReady, fetchPage]);
 
   const updateStatus = async (regId: string, nextStatus: RegistrationStatus) => {
     setUpdatingId(regId);
@@ -130,25 +135,37 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
       )}
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <label className="relative flex max-w-md flex-1 items-center">
-          <span className="pointer-events-none absolute left-3.5 text-slate-400">
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <label className="relative flex w-full flex-1 items-center sm:max-w-md">
+          <span className="pointer-events-none absolute left-3.5 text-slate-500 dark:text-slate-400">
             <Icon name="search" size={17} />
           </span>
           <span className="sr-only">Search registrations</span>
           <input
             type="search"
-            className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-4 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            placeholder="Search by index number prefix (e.g. 22CIS) or name"
+            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-base text-slate-900 shadow-xs transition-colors placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            placeholder="Search by index number or name"
             onChange={(event) => setQuery(event.target.value)}
             value={query}
           />
+          {query && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => setQuery("")}
+              className="absolute right-1.5 grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+            >
+              <Icon name="x" size={15} />
+            </button>
+          )}
         </label>
 
-        <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-          <span>Status</span>
+        <div className="flex w-full items-center gap-2 text-xs font-medium text-slate-500 sm:w-auto sm:shrink-0 dark:text-slate-400">
+          <span className="shrink-0">Status</span>
           <Dropdown
             ariaLabel="Filter by status"
+            containerClassName="w-full sm:w-44"
+            fullWidth
             onChange={setStatusFilter}
             options={[
               { value: "all", label: "All statuses" },
@@ -184,16 +201,80 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
         </div>
 
         {loading ? (
-          <div className="space-y-3 p-6">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
-            ))}
-          </div>
+          <ResponsiveTableSkeleton
+            rows={4}
+            headers={[
+              "Index Number",
+              "Name",
+              "Email",
+              "Mobile",
+              "Registered Date",
+              "Status",
+              { label: "Actions", align: "right" },
+            ]}
+          />
         ) : registrations.length ? (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left text-xs">
-                <thead className="border-b border-slate-100 bg-slate-50/30 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
+            {/* Mobile card list */}
+            <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+              {registrations.map((registration) => (
+                <li key={registration.regId} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                        {getInitials(registration.fullName || registration.indexNo)}
+                      </span>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          {registration.fullName}
+                        </strong>
+                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                          {registration.indexNo}
+                        </span>
+                      </div>
+                    </div>
+                    <Dropdown
+                      ariaLabel={`Change status for ${registration.fullName}`}
+                      disabled={updatingId === registration.regId}
+                      onChange={(value) =>
+                        void updateStatus(registration.regId, value as RegistrationStatus)
+                      }
+                      options={[
+                        { value: "active", label: "Active" },
+                        { value: "waitlisted", label: "Waitlisted" },
+                        { value: "cancelled", label: "Cancelled" },
+                      ]}
+                      size="xs"
+                      tone={
+                        registration.status === "active"
+                          ? "success"
+                          : registration.status === "cancelled"
+                          ? "danger"
+                          : "neutral"
+                      }
+                      value={registration.status}
+                      variant="pill"
+                    />
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="truncate">{formatIsoDate(registration.registeredAt)}</span>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedRegistration(registration)}
+                      className="inline-flex min-h-9 cursor-pointer items-center gap-1 font-semibold text-primary-700 dark:text-primary-400"
+                    >
+                      <span>View details</span>
+                      <Icon name="chevron" size={14} />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/30 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
                   <tr>
                     <th className="px-6 py-3.5">Index Number</th>
                     <th className="px-6 py-3.5">Name</th>
@@ -218,7 +299,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                       </td>
                       <td className="px-6 py-3.5">
                         <div className="flex items-center gap-2.5">
-                          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-50 text-[10px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
                             {getInitials(registration.fullName || registration.indexNo)}
                           </span>
                           <span className="font-semibold text-slate-800 dark:text-slate-200">
@@ -260,17 +341,15 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                         />
                       </td>
                       <td className="px-6 py-3.5 text-right">
-                        <button
-                          aria-label={`View details for ${registration.fullName}`}
-                          className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                        <IconButton
+                          label={`View details for ${registration.fullName}`}
                           onClick={(event) => {
                             event.stopPropagation();
                             setSelectedRegistration(registration);
                           }}
-                          type="button"
                         >
                           <Icon name="chevron" size={16} />
-                        </button>
+                        </IconButton>
                       </td>
                     </tr>
                   ))}
@@ -312,7 +391,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
         )}
       </section>
 
-      <p className="flex items-center gap-2 text-[11px] text-slate-400">
+      <p className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
         <Icon name="shield" size={14} />
         <span>This data is private and only visible to assigned administrators</span>
       </p>
@@ -328,7 +407,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
           <div>
             <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
               <div>
-                <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
+                <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
                   Private student record
                 </span>
                 <h2
@@ -340,7 +419,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
               </div>
               <button
                 aria-label="Close registration details"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="grid size-9 pointer-coarse:size-11 cursor-pointer place-items-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 onClick={() => setSelectedRegistration(null)}
                 type="button"
               >
@@ -365,7 +444,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
 
               <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-800 dark:bg-slate-800/40">
                 <div>
-                  <span className="block text-[10px] text-slate-400">University email</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">University email</span>
                   <a
                     href={`mailto:${selectedRegistration.universityEmail}`}
                     className="flex items-center gap-1.5 font-semibold text-primary-700 hover:underline dark:text-primary-400"
@@ -374,7 +453,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   </a>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400">Mobile number</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Mobile number</span>
                   <a
                     href={`tel:+94${selectedRegistration.phone}`}
                     className="flex items-center gap-1.5 font-semibold text-primary-700 hover:underline dark:text-primary-400"
@@ -383,7 +462,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   </a>
                 </div>
                 <div>
-                  <span className="block text-[10px] text-slate-400">Registered date</span>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Registered date</span>
                   <strong className="font-bold text-slate-800 dark:text-slate-200">
                     {formatIsoDate(selectedRegistration.registeredAt, {
                       day: "2-digit",
@@ -396,7 +475,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
 
               <div className="flex flex-col gap-1.5">
                 <span
-                  className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-400"
                   id="changeStatusLabel"
                 >
                   Registration status
@@ -417,12 +496,12 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   size="md"
                   value={selectedRegistration.status}
                 />
-                <p className="text-[11px] text-slate-400">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
                   Changing this status updates the student&apos;s registration immediately.
                 </p>
               </div>
 
-              <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-[11px] text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              <div className="flex items-center gap-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                 <Icon name="shield" size={16} className="shrink-0" />
                 <p>Handle student contact information according to university privacy policy.</p>
               </div>
