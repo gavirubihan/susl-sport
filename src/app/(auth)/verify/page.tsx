@@ -289,7 +289,7 @@ export default function VerifyPage() {
               onClick={() => void handleResend()}
               type="button"
             >
-              {resending ? "Sending..." : "Resend OTP"}
+              {resending ? "Sending..." : "Resend Code"}
             </button>
           )}
         </div>

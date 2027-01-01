@@ -11,12 +11,13 @@ import StatusPill from "@/components/ui/StatusPill";
 import EmptyState from "@/components/ui/EmptyState";
 import Modal from "@/components/ui/Modal";
 import Icon from "@/components/icons/Icon";
+import SportLogo from "@/components/icons/SportLogo";
 import { useAuth } from "@/hooks/useAuth";
 import { changePassword, getMyProfile, updateMyProfile } from "@/lib/services/studentProfile";
 import { cancelMyRegistration, listMyRegistrations } from "@/lib/services/registrations";
 import { uploadImage } from "@/lib/services/cloudinary";
 import { getSportCounts, type SportCounts } from "@/lib/services/sportsAdmin";
-import { formatIsoDate, getSportIcon } from "@/lib/utils/sportIcon";
+import { formatIsoDate } from "@/lib/utils/sportIcon";
 import { PHONE_9_DIGIT_REGEX, type StudentProfile } from "@/lib/contracts/auth";
 import type { StudentRegistrationItem } from "@/lib/contracts/registrations";
 import type { PublicSportListItem } from "@/lib/contracts/sports";
@@ -381,6 +382,7 @@ export default function ProfilePage() {
   );
   const exploreSports = allSports.filter((s) => !activeSportSlugs.has(s.slug)).slice(0, 3);
   const sportNameBySlug = new Map(allSports.map((s) => [s.slug, s.name]));
+  const sportLogoBySlug = new Map(allSports.map((s) => [s.slug, s.logoUrl]));
 
   return (
     <div className="min-h-screen bg-slate-50/60 pb-20 transition-colors dark:bg-slate-950">
@@ -728,9 +730,13 @@ export default function ProfilePage() {
                       >
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3">
-                            <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                              <Icon name={getSportIcon(reg.sportId)} size={26} />
-                            </span>
+                            <SportLogo
+                              logoUrl={sportLogoBySlug.get(reg.sportId)}
+                              name={reg.sportName || formatSlugTitle(reg.sportId)}
+                              size="md"
+                              slug={reg.sportId}
+                              variant="tile"
+                            />
                             <div>
                               <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                                 {reg.sportName || formatSlugTitle(reg.sportId)}
@@ -819,9 +825,13 @@ export default function ProfilePage() {
                         key={sport.slug}
                       >
                         <div className="flex items-center gap-3">
-                          <span className="grid h-10 w-10 place-items-center rounded-lg bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                            <Icon name={getSportIcon(sport.slug)} size={22} />
-                          </span>
+                          <SportLogo
+                            logoUrl={sport.logoUrl}
+                            name={sport.name}
+                            size="sm"
+                            slug={sport.slug}
+                            variant="tile"
+                          />
                           <div>
                             <h3 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                               {sport.name}
@@ -872,9 +882,13 @@ export default function ProfilePage() {
                       <div>
                         <div className="flex items-start justify-between">
                           <div className="flex items-center gap-3.5">
-                            <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                              <Icon name={getSportIcon(slug)} size={28} />
-                            </span>
+                            <SportLogo
+                              logoUrl={sportLogoBySlug.get(slug)}
+                              name={displayName}
+                              size="md"
+                              slug={slug}
+                              variant="tile"
+                            />
                             <div>
                               <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100">
                                 {displayName}

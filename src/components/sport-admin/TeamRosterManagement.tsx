@@ -311,11 +311,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       return;
     }
     if (!confirmedImmutable) {
-      setSaveHistoryError("Please confirm this immutable snapshot before saving.");
+      setSaveHistoryError("Please confirm archiving this season roster before saving.");
       return;
     }
     if (activeMembers.length === 0) {
-      setSaveHistoryError("Cannot save a snapshot with zero active team members.");
+      setSaveHistoryError("Add at least one active team member before archiving this season.");
       return;
     }
 
@@ -326,10 +326,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       setTeamHistory(refreshedHistory);
       setSaveHistoryModalOpen(false);
       setConfirmedImmutable(false);
-      setNotice(`Saved immutable season snapshot for ${trimmedYear}.`);
+      setNotice(`Archived ${trimmedYear} team roster.`);
       window.setTimeout(() => setNotice(""), 5000);
     } catch (err) {
-      setSaveHistoryError(err instanceof Error ? err.message : "Failed to save snapshot.");
+      setSaveHistoryError(err instanceof Error ? err.message : "Failed to archive season roster.");
     } finally {
       setSavingHistory(false);
     }
@@ -424,7 +424,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             Team Roster
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Manage the current squad, private contact numbers, and immutable season history.
+            Manage the current squad, contact numbers, and past season rosters.
           </p>
         </div>
 
@@ -466,7 +466,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             className="gap-2 border border-primary-200 bg-primary-50/70 font-semibold text-primary-900 hover:bg-primary-100/80 dark:border-primary-900/60 dark:bg-primary-950/40 dark:text-primary-300"
           >
             <Icon name="trophy" size={16} />
-            <span>Save Snapshot</span>
+            <span>Archive Season</span>
           </Button>
 
           <Button variant="primary" onClick={openAdd} size="sm" className="gap-2">
@@ -897,7 +897,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-              Snapshot &amp; Archive
+              Season Archive
             </span>
             <h2 id="save-history-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
               Save Team to History
@@ -994,9 +994,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           </div>
 
           <div className="rounded-xl border border-amber-200/90 bg-amber-50/70 p-3.5 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
-            <strong className="block font-bold">Immutable Record Notice</strong>
+            <strong className="block font-bold">Permanent Archive Notice</strong>
             <p className="mt-0.5 text-[11.5px] leading-relaxed opacity-90">
-              Once saved, this season snapshot cannot be edited or overwritten.
+              Once archived, this season&apos;s roster is locked and cannot be edited or
+              overwritten.
             </p>
             <label className="mt-3 flex cursor-pointer items-center gap-2 border-t border-amber-200/60 pt-2 font-semibold dark:border-amber-900/60">
               <input
@@ -1005,7 +1006,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 onChange={(e) => setConfirmedImmutable(e.target.checked)}
                 className="h-4 w-4 rounded border-amber-400 text-primary-700 focus:ring-primary-700"
               />
-              <span>I confirm saving season {historyYearInput}</span>
+              <span>I confirm archiving season {historyYearInput}</span>
             </label>
           </div>
 
@@ -1031,7 +1032,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               type="submit"
               disabled={!confirmedImmutable || savingHistory}
             >
-              {savingHistory ? "Saving..." : "Save Snapshot"}
+              {savingHistory ? "Archiving..." : "Archive Season"}
             </Button>
           </footer>
         </form>
@@ -1154,7 +1155,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             <EmptyState
               icon="calendar"
               title="No historical teams yet"
-              description={`Save the active ${sportName} roster to archive a season snapshot.`}
+              description={`Archive the active ${sportName} roster to preserve this season's team list.`}
             />
           )}
 

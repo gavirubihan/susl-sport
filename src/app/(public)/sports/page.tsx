@@ -3,10 +3,11 @@
 import { useMemo, useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
+import SportIcon from "@/components/icons/SportsIconLibrary";
+import SportLogo from "@/components/icons/SportLogo";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import EmptyState from "@/components/ui/EmptyState";
-import { getSportIcon } from "@/lib/utils/sportIcon";
 import type { PublicSportListItem } from "@/lib/contracts/sports";
 
 interface ApiEnvelope<T> {
@@ -213,53 +214,75 @@ export default function BrowseSportsPage() {
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredSports.slice(0, visibleCount).map((sport) => (
                 <article
-                  className="group flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:border-slate-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-primary-200 hover:shadow-lg dark:border-slate-800 dark:bg-slate-900 dark:hover:border-primary-900/60"
                   key={sport.slug}
                 >
-                  {/* Top section: Cover image or icon badge & Member count pill */}
-                  <div className="relative flex h-48 items-center justify-center overflow-hidden bg-slate-50/60 transition-colors dark:bg-slate-800/40">
+                  {/* Top cover banner */}
+                  <div className="relative h-44 w-full overflow-hidden bg-slate-950">
                     {sport.coverImageUrl ? (
-                      <img
-                        src={sport.coverImageUrl}
-                        alt={sport.name}
-                        className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                      />
-                    ) : (
-                      <span className="relative grid h-24 w-24 place-items-center overflow-hidden rounded-2xl border border-primary-100/60 bg-primary-50/70 text-primary-800 transition-transform duration-200 group-hover:scale-105 dark:border-primary-900/40 dark:bg-primary-950/40 dark:text-primary-300">
-                        <Icon
-                          name={getSportIcon(sport.slug)}
-                          size={42}
-                          className="stroke-[1.75]"
+                      <>
+                        <img
+                          src={sport.coverImageUrl}
+                          alt={sport.name}
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                          loading="lazy"
                         />
-                      </span>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/55 via-slate-950/10 to-slate-950/20" />
+                      </>
+                    ) : (
+                      <div className="relative h-full w-full bg-gradient-to-br from-[#671c26] via-[#4a141c] to-slate-950">
+                        <SportIcon
+                          sport={sport.slug}
+                          size={132}
+                          strokeWidth={1.15}
+                          className="pointer-events-none absolute -bottom-5 -right-5 text-white/[0.09] transition-transform duration-500 group-hover:scale-105"
+                        />
+                      </div>
                     )}
 
-                    <span className="absolute right-4 top-4 flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white/95 px-3 py-1 text-xs font-semibold text-slate-600 shadow-xs backdrop-blur-xs dark:border-slate-700 dark:bg-slate-800/95 dark:text-slate-300">
-                      <Icon name="people" size={14} className="text-slate-400" />
+                    <span className="absolute right-3.5 top-3.5 z-10 inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-slate-950/60 px-3 py-1 text-xs font-semibold text-white shadow-xs backdrop-blur-md">
+                      <Icon name="people" size={13} className="text-white/80" />
                       <span>{sport.memberCount}</span>
                     </span>
                   </div>
 
-                  {/* Bottom section: Metadata, description & Right-aligned button */}
-                  <div className="flex flex-1 flex-col border-t border-slate-100 p-6 dark:border-slate-800">
-                    <span className="text-xs font-bold uppercase tracking-wider text-primary-800 dark:text-primary-400">
-                      {sport.participationType} · {sport.venueType}
-                    </span>
-                    <h2 className="mt-2 text-xl font-bold text-slate-900 dark:text-slate-100">
+                  {/* Card body with overlapping crest */}
+                  <div className="flex flex-1 flex-col px-6 pb-6 pt-0">
+                    <div className="-mt-7 mb-3.5 flex items-end justify-between gap-3">
+                      <SportLogo
+                        logoUrl={sport.logoUrl}
+                        name={sport.name}
+                        slug={sport.slug}
+                        variant="crest"
+                        className="relative z-10 transition-transform duration-200 group-hover:scale-105"
+                      />
+                      <span className="rounded-full bg-primary-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-primary-800 dark:bg-primary-950/60 dark:text-primary-300">
+                        {sport.participationType} · {sport.venueType}
+                      </span>
+                    </div>
+
+                    <h2 className="text-lg font-bold tracking-tight text-slate-900 transition-colors group-hover:text-primary-700 dark:text-slate-100 dark:group-hover:text-primary-400">
                       {sport.name}
                     </h2>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                    <p className="mt-1.5 line-clamp-2 flex-1 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
                       {sport.description}
                     </p>
 
-                    <div className="mt-6 flex justify-end">
+                    <div className="mt-5 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                        <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        Open to join
+                      </span>
                       <Link
                         href={`/sports/${sport.slug}`}
-                        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-800 shadow-xs transition-all hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-700"
+                        className="group/link inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 shadow-2xs transition-all hover:border-primary-700 hover:bg-primary-700 hover:text-white active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:hover:border-primary-600 dark:hover:bg-primary-600"
                       >
                         <span>View Sport</span>
-                        <Icon name="arrow" size={15} />
+                        <Icon
+                          name="arrow"
+                          size={14}
+                          className="transition-transform group-hover/link:translate-x-0.5"
+                        />
                       </Link>
                     </div>
                   </div>

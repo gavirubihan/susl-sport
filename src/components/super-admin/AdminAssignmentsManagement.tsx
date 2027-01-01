@@ -218,7 +218,7 @@ export default function AdminAssignmentsManagement() {
     setNotice(
       `Assigned ${selectedStudent.fullName} (${selectedStudent.indexNo}) to ${succeeded} sport${
         succeeded === 1 ? "" : "s"
-      }. They will receive access the next time their session refreshes.`
+      }. They can start managing immediately after signing in or refreshing the page.`
     );
     setAssignModalOpen(false);
     setStudentPrefix("");
@@ -403,7 +403,7 @@ export default function AdminAssignmentsManagement() {
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-              System access
+              Sport administration
             </span>
             <h2 id="assign-admin-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
               Assign New Admin

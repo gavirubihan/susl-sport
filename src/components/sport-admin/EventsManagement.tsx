@@ -283,7 +283,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
             Events &amp; Announcements
           </h1>
           <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-            Publish fixtures, activities, Cloudinary event flyers, and updates for students.
+            Publish fixtures, activities, event flyers, and updates for students.
           </p>
         </div>
         <Button
@@ -530,7 +530,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
             <div className="flex flex-col gap-5 py-5">
               <div>
                 <label className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  Event Poster / Flyer (Cloudinary)
+                  Event Poster / Flyer
                 </label>
 
                 {postDraftImage ? (
@@ -572,7 +572,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                     <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">
                       {uploadingPostFlyer ? "Uploading flyer..." : "Upload Event Post Flyer"}
                     </strong>
-                    <p className="text-[11px] text-slate-400">JPG, PNG, or WebP. Max 5MB.</p>
+                    <p className="text-[11px] text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>
                   </div>
                 )}
 
@@ -773,9 +773,9 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 </div>
                 <div>
                   <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                    Event Post Flyer (Cloudinary)
+                    Event Post Flyer
                   </strong>
-                  <p className="text-[10px] text-slate-400">JPG, PNG, or WebP. Max 5MB.</p>
+                  <p className="text-[10px] text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>
                 </div>
               </div>
 

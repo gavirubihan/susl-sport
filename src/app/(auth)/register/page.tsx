@@ -323,7 +323,7 @@ export default function RegisterPage() {
         </label>
 
         <Button variant="primary" type="submit" className="mt-3 w-full justify-center">
-          <span>Register &amp; Send OTP</span>
+          <span>Register &amp; Send Code</span>
           <Icon name="arrow" size={17} />
         </Button>
       </form>

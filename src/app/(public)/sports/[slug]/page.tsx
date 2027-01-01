@@ -3,6 +3,7 @@
 import { use, useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
+import SportLogo from "@/components/icons/SportLogo";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
@@ -15,7 +16,6 @@ import {
   formatIsoDate,
   getFallbackSportCover,
   getInitials,
-  getSportIcon,
 } from "@/lib/utils/sportIcon";
 import type { PublicSportBundle, PublicTeamMember } from "@/lib/contracts/sports";
 import type { PublicHistoricalTeamRecord } from "@/lib/contracts/roster";
@@ -298,7 +298,6 @@ export default function SportDetailPage({ params }: PageProps) {
   }
 
   const { sport, team, practiceSessions, events } = bundle;
-  const iconName = getSportIcon(sport.slug);
   const heroImage = sport.coverImageUrl || getFallbackSportCover(sport.slug);
   const canManageSport = isSuperAdmin || sportIds.includes(sport.slug);
 
@@ -338,9 +337,12 @@ export default function SportDetailPage({ params }: PageProps) {
 
             <div className="relative z-10 flex flex-col justify-between gap-6 sm:gap-8 lg:flex-row lg:items-center">
               <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
-                <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/10 bg-slate-900/60 text-white shadow-md backdrop-blur-md sm:h-20 sm:w-20">
-                  <Icon name={iconName} size={36} className="stroke-[1.75] text-white" />
-                </div>
+                <SportLogo
+                  logoUrl={sport.logoUrl}
+                  name={sport.name}
+                  slug={sport.slug}
+                  variant="hero"
+                />
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[#f2b8c1]">
@@ -733,7 +735,7 @@ export default function SportDetailPage({ params }: PageProps) {
                             Season {currentSelectedHistory.year} Official Roster
                           </strong>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Verified historical snapshot · {currentSelectedHistory.memberCount}{" "}
+                            Official season archive · {currentSelectedHistory.memberCount}{" "}
                             players
                           </span>
                         </div>
@@ -1168,10 +1170,14 @@ export default function SportDetailPage({ params }: PageProps) {
       >
         <div>
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-            <span className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
-              <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md text-primary-700 dark:text-primary-400">
-                <Icon name={iconName} size={22} />
-              </span>
+            <span className="flex items-center gap-2.5 font-bold text-slate-900 dark:text-slate-100">
+              <SportLogo
+                logoUrl={sport.logoUrl}
+                name={sport.name}
+                size="sm"
+                slug={sport.slug}
+                variant="tile"
+              />
               <span>Register for {sport.name}</span>
             </span>
             <button

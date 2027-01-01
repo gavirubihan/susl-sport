@@ -196,7 +196,7 @@ export default function ForgotPasswordPage() {
           <FloatingField
             id="resetOtpCode"
             inputMode="numeric"
-            label="6-Digit OTP Code"
+            label="6-Digit Verification Code"
             maxLength={6}
             onChange={(e) => {
               setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
@@ -279,7 +279,7 @@ export default function ForgotPasswordPage() {
               onClick={() => void sendOtp(true)}
               type="button"
             >
-              {resending ? "Sending..." : "Resend OTP"}
+              {resending ? "Sending..." : "Resend Code"}
             </button>
           )}
         </div>
