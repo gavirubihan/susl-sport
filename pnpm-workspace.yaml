@@ -1,7 +1,8 @@
 nodeLinker: hoisted
 allowBuilds:
-  '@firebase/util': true
+  "@firebase/util": true
   esbuild: true
   protobufjs: true
+  core-js: true
 patchedDependencies:
   jwks-rsa@4.1.0: patches/jwks-rsa@4.1.0.patch
