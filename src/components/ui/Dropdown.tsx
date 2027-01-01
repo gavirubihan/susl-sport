@@ -409,71 +409,101 @@ export default function Dropdown(props: DropdownProps) {
       ? OPEN_RING_BASE
       : `${OPEN_RING_BASE} aria-expanded:border-primary-700 aria-expanded:hover:border-primary-700 dark:aria-expanded:border-primary-500 dark:aria-expanded:hover:border-primary-500`;
 
+  const useNotchedLabel = Boolean(label) && variant === "default";
+  const notchedButtonOverrides = useNotchedLabel
+    ? "border-transparent hover:border-transparent focus-visible:border-transparent aria-expanded:border-transparent aria-expanded:hover:border-transparent aria-[invalid=true]:border-transparent aria-[invalid=true]:hover:border-transparent aria-[invalid=true]:focus-visible:border-transparent disabled:border-transparent disabled:hover:border-transparent dark:border-transparent dark:hover:border-transparent dark:focus-visible:border-transparent dark:aria-expanded:border-transparent dark:aria-expanded:hover:border-transparent dark:aria-[invalid=true]:border-transparent dark:aria-[invalid=true]:hover:border-transparent dark:aria-[invalid=true]:focus-visible:border-transparent dark:disabled:border-transparent dark:disabled:hover:border-transparent"
+    : "";
+
   return (
     <div
       className={`group relative ${fullWidth ? "w-full" : "inline-block"} ${containerClassName}`}
     >
-      {label && (
-        <label
-          className={`pointer-events-none absolute -top-2 left-2.5 z-10 bg-white px-1 text-[10px] font-semibold transition-colors dark:bg-slate-800 ${
-            hasError
-              ? "text-red-600 dark:text-red-400"
-              : "text-slate-500 group-focus-within:text-primary-700 dark:text-slate-400 dark:group-focus-within:text-primary-400"
-          }`}
-          htmlFor={triggerId}
-          id={labelId}
-        >
-          {label}
-        </label>
-      )}
-
-      <button
-        aria-activedescendant={open && activeIndex >= 0 ? `${triggerId}-option-${activeIndex}` : undefined}
-        aria-controls={open ? listId : undefined}
-        aria-describedby={error || helper ? messageId : undefined}
-        aria-expanded={open}
-        aria-haspopup="listbox"
-        aria-invalid={hasError || undefined}
-        aria-label={
-          !label && !ariaLabelledBy
-            ? `${ariaLabel ?? "Select an option"}: ${displayLabel}`
-            : undefined
-        }
-        aria-labelledby={
-          label
-            ? `${labelId} ${valueId}`
-            : ariaLabelledBy
-              ? `${ariaLabelledBy} ${valueId}`
+      <div className="relative">
+        <button
+          aria-activedescendant={open && activeIndex >= 0 ? `${triggerId}-option-${activeIndex}` : undefined}
+          aria-controls={open ? listId : undefined}
+          aria-describedby={error || helper ? messageId : undefined}
+          aria-expanded={open}
+          aria-haspopup="listbox"
+          aria-invalid={hasError || undefined}
+          aria-label={
+            !label && !ariaLabelledBy
+              ? `${ariaLabel ?? "Select an option"}: ${displayLabel}`
               : undefined
-        }
-        aria-required={required || undefined}
-        className={`inline-flex items-center justify-between gap-2 text-left transition-all duration-150 ${FOCUS_CLASSES} ${ERROR_CLASSES} ${openClasses} ${
-          variant === "pill" ? "font-bold" : "font-medium"
-        } ${fullWidth ? "w-full" : ""} ${SIZE_CLASSES[size]} ${triggerVariantClasses} ${DISABLED_CLASSES} ${
-          disabled ? "cursor-not-allowed" : "cursor-pointer"
-        } ${className}`}
-        disabled={disabled}
-        id={triggerId}
-        onClick={handleTriggerClick}
-        onKeyDown={handleKeyDown}
-        ref={triggerRef}
-        role="combobox"
-        type="button"
-      >
-        <span
-          className={`min-w-0 flex-1 truncate ${showPlaceholder ? "text-slate-400 dark:text-slate-500" : ""}`}
-          id={valueId}
+          }
+          aria-labelledby={
+            label
+              ? `${labelId} ${valueId}`
+              : ariaLabelledBy
+                ? `${ariaLabelledBy} ${valueId}`
+                : undefined
+          }
+          aria-required={required || undefined}
+          className={`inline-flex items-center justify-between gap-2 text-left transition-all duration-150 ${FOCUS_CLASSES} ${ERROR_CLASSES} ${openClasses} ${
+            variant === "pill" ? "font-bold" : "font-medium"
+          } ${fullWidth ? "w-full" : ""} ${SIZE_CLASSES[size]} ${triggerVariantClasses} ${DISABLED_CLASSES} ${notchedButtonOverrides} ${
+            disabled ? "cursor-not-allowed" : "cursor-pointer"
+          } ${className}`}
+          disabled={disabled}
+          id={triggerId}
+          onClick={handleTriggerClick}
+          onKeyDown={handleKeyDown}
+          ref={triggerRef}
+          role="combobox"
+          type="button"
         >
-          {displayLabel}
-        </span>
-        <Icon
-          className={`shrink-0 transition-transform duration-150 ${
-            variant === "pill" ? "opacity-70" : "text-slate-400 dark:text-slate-500"
-          } ${open ? "-rotate-90" : "rotate-90"}`}
-          name="chevron"
-          size={size === "xs" ? 13 : 16}
-        />
-      </button>
+          <span
+            className={`min-w-0 flex-1 truncate ${showPlaceholder ? "text-slate-400 dark:text-slate-500" : ""}`}
+            id={valueId}
+          >
+            {displayLabel}
+          </span>
+          <Icon
+            className={`shrink-0 transition-transform duration-150 ${
+              variant === "pill" ? "opacity-70" : "text-slate-400 dark:text-slate-500"
+            } ${open ? "-rotate-90" : "rotate-90"}`}
+            name="chevron"
+            size={size === "xs" ? 13 : 16}
+          />
+        </button>
+
+        {useNotchedLabel && (
+          <fieldset
+            aria-hidden="true"
+            className={`pointer-events-none absolute -top-[5px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[7px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
+              hasError
+                ? "border-red-500 dark:border-red-500"
+                : open
+                  ? "border-primary-700 dark:border-primary-500"
+                  : disabled
+                    ? "border-slate-200 dark:border-slate-800"
+                    : "border-slate-200 group-hover:border-slate-300 group-focus-within:border-primary-700 dark:border-slate-700 dark:group-hover:border-slate-600 dark:group-focus-within:border-primary-500"
+            }`}
+          >
+            <legend className="invisible block h-[10px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-[10px] font-semibold leading-none">
+              <span>{label}</span>
+            </legend>
+          </fieldset>
+        )}
+
+        {label && (
+          <label
+            className={`pointer-events-none absolute z-10 px-1 text-[10px] font-semibold leading-none whitespace-nowrap transition-colors ${
+              useNotchedLabel
+                ? "-top-[7px] left-2 bg-transparent"
+                : "-top-2 left-2.5 bg-transparent"
+            } ${
+              hasError
+                ? "text-red-600 dark:text-red-400"
+                : "text-slate-500 group-focus-within:text-primary-700 dark:text-slate-400 dark:group-focus-within:text-primary-400"
+            }`}
+            htmlFor={triggerId}
+            id={labelId}
+          >
+            {label}
+          </label>
+        )}
+      </div>
 
       {name &&
         (isMultiple ? (
