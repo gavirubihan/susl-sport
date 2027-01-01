@@ -164,6 +164,7 @@ describe("/api/registrations & server helpers", () => {
       status: "active",
       fullName: "Kasun Perera",
       faculty: "Faculty of Computing",
+      gender: "Male",
       universityEmail: "22cis0275@ms.sab.ac.lk",
       phone: "771234567",
     });
@@ -185,10 +186,40 @@ describe("/api/registrations & server helpers", () => {
       status: "active",
       fullName: "Kasun Perera",
       faculty: "Faculty of Computing",
+      gender: "Male",
       universityEmail: "22cis0275@ms.sab.ac.lk",
       phone: "771234567",
       cancelledAt: null,
     });
+  });
+
+  it("snapshots gender as null when student gender is missing or invalid", async () => {
+    dbStore.set("students/22CIS0275", {
+      uid: "stu-1",
+      status: "active",
+      fullName: "Kasun Perera",
+      faculty: "Faculty of Computing",
+      gender: "Other",
+      universityEmail: "22cis0275@ms.sab.ac.lk",
+      phone: "771234567",
+    });
+
+    const res1 = await POST(makeReq("POST", { sportId: "football" }), emptyCtx);
+    expect(res1.status).toBe(201);
+    expect(dbStore.get("registrations/22CIS0275_football")?.gender).toBeNull();
+
+    dbStore.set("students/22CIS0275", {
+      uid: "stu-1",
+      status: "active",
+      fullName: "Kasun Perera",
+      faculty: "Faculty of Computing",
+      universityEmail: "22cis0275@ms.sab.ac.lk",
+      phone: "771234567",
+    });
+
+    const res2 = await POST(makeReq("POST", { sportId: "badminton" }), emptyCtx);
+    expect(res2.status).toBe(201);
+    expect(dbStore.get("registrations/22CIS0275_badminton")?.gender).toBeNull();
   });
 
   it("two parallel POST requests produce exactly one 201 and one 409 ALREADY_REGISTERED", async () => {

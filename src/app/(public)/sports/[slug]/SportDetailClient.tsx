@@ -21,7 +21,21 @@ import {
   getInitials,
 } from "@/lib/utils/sportIcon";
 import type { PublicSportBundle, PublicTeamMember } from "@/lib/contracts/sports";
-import type { PublicHistoricalTeamRecord } from "@/lib/contracts/roster";
+import {
+  TEAM_ROLES,
+  type PublicHistoricalTeamMember,
+  type PublicHistoricalTeamRecord,
+} from "@/lib/contracts/roster";
+
+const ROLE_ORDER = new Map<string, number>(TEAM_ROLES.map((r, i) => [r, i]));
+
+function sortTeamByRole(members: PublicTeamMember[]): PublicTeamMember[] {
+  return [...members].sort((a, b) => {
+    const roleDiff = (ROLE_ORDER.get(a.role) ?? 99) - (ROLE_ORDER.get(b.role) ?? 99);
+    if (roleDiff !== 0) return roleDiff;
+    return a.fullName.localeCompare(b.fullName);
+  });
+}
 
 type PageProps = {
   params: Promise<{ slug: string }>;
@@ -52,6 +66,7 @@ export default function SportDetailPage({ params }: PageProps) {
   const [loadError, setLoadError] = useState("");
 
   const [activeTab, setActiveTab] = useState("Overview");
+  const [activeTeamTab, setActiveTeamTab] = useState<"boys" | "girls">("boys");
   const [selectedMember, setSelectedMember] = useState<PublicTeamMember | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
 
@@ -295,6 +310,107 @@ export default function SportDetailPage({ params }: PageProps) {
   const { sport, team, practiceSessions, events } = bundle;
   const heroImage = sport.coverImageUrl || getFallbackSportCover(sport.slug);
   const canManageSport = isSuperAdmin || sportIds.includes(sport.slug);
+
+  const boysTeam = sortTeamByRole(team.filter((m) => m.gender === "Male"));
+  const girlsTeam = sortTeamByRole(team.filter((m) => m.gender === "Female"));
+
+  const renderMemberGrid = (list: PublicTeamMember[]) => (
+    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+      {list.map((member) => (
+        <button
+          key={member.id}
+          aria-label={`View public profile for ${member.fullName}`}
+          className="group flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-colors hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+          onClick={() => setSelectedMember(member)}
+          type="button"
+        >
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
+              {getInitials(member.fullName)}
+            </span>
+            <div className="min-w-0">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                {member.role}
+              </span>
+              <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                {member.fullName}
+              </h3>
+              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                {member.position}
+                {member.jerseyNumber ? ` · No. ${member.jerseyNumber}` : ""}
+              </p>
+            </div>
+          </div>
+          <span className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-1 dark:text-slate-400">
+            <Icon name="chevron" size={17} />
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const renderHistoryTable = (list: PublicHistoricalTeamMember[]) => (
+    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+      {/* Mobile card list */}
+      <ul className="divide-y divide-slate-100 sm:hidden dark:divide-slate-800">
+        {list.map((member, index) => (
+          <li key={`${member.name}-${index}`} className="p-3.5 text-sm">
+            <div className="flex items-start justify-between gap-2">
+              <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                {index + 1}. {member.name}
+              </strong>
+              {member.jerseyNumber && (
+                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                  #{member.jerseyNumber}
+                </span>
+              )}
+            </div>
+            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+              {member.position}
+              {member.category ? ` · ${member.category}` : ""}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden overflow-x-auto sm:block">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
+            <tr>
+              <th className="w-12 px-5 py-3.5 text-center">No.</th>
+              <th className="px-5 py-3.5">Player Name</th>
+              <th className="px-5 py-3.5">Role / Position</th>
+              <th className="px-5 py-3.5">Category</th>
+              <th className="px-5 py-3.5">Jersey</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+            {list.map((member, index) => (
+              <tr
+                key={`${member.name}-${index}`}
+                className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+              >
+                <td className="px-5 py-3.5 text-center font-mono font-bold text-slate-400">
+                  {index + 1}
+                </td>
+                <td className="px-5 py-3.5">
+                  <strong className="text-slate-900 dark:text-slate-100">{member.name}</strong>
+                </td>
+                <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
+                  {member.position}
+                </td>
+                <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">
+                  {member.category || "-"}
+                </td>
+                <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">
+                  {member.jerseyNumber ? `#${member.jerseyNumber}` : "-"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 
   return (
     <div className="min-h-dvh bg-slate-50/60 py-4 transition-colors sm:py-8 dark:bg-slate-950">
@@ -610,42 +726,59 @@ export default function SportDetailPage({ params }: PageProps) {
                   </p>
                 </div>
 
-                {team.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-                    {team.map((member) => (
+                <div
+                  role="tablist"
+                  aria-label="Select team"
+                  className="mb-6 flex flex-wrap gap-2"
+                >
+                  {(
+                    [
+                      { key: "boys", label: "Boys' Team", count: boysTeam.length },
+                      { key: "girls", label: "Girls' Team", count: girlsTeam.length },
+                    ] as const
+                  ).map((tab) => {
+                    const active = activeTeamTab === tab.key;
+                    return (
                       <button
-                        key={member.id}
-                        aria-label={`View public profile for ${member.fullName}`}
-                        className="group flex min-w-0 cursor-pointer items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-4 text-left shadow-xs transition-colors hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
-                        onClick={() => setSelectedMember(member)}
+                        key={tab.key}
                         type="button"
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setActiveTeamTab(tab.key)}
+                        className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                          active
+                            ? "border-primary-700 bg-primary-700 text-white dark:border-primary-500 dark:bg-primary-600"
+                            : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                        }`}
                       >
-                        <div className="flex min-w-0 items-center gap-3">
-                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-primary-50 font-bold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
-                            {getInitials(member.fullName)}
-                          </span>
-                          <div className="min-w-0">
-                            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                              {member.role}
-                            </span>
-                            <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                              {member.fullName}
-                            </h3>
-                            <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                              {member.position}
-                              {member.jerseyNumber ? ` · No. ${member.jerseyNumber}` : ""}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-1 dark:text-slate-400">
-                          <Icon name="chevron" size={17} />
+                        <span>{tab.label}</span>
+                        <span
+                          className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                            active
+                              ? "bg-white/20 text-white"
+                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                          }`}
+                        >
+                          {tab.count}
                         </span>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
+                </div>
+
+                {activeTeamTab === "boys" ? (
+                  boysTeam.length > 0 ? (
+                    renderMemberGrid(boysTeam)
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                      No players in the Boys&apos; Team roster yet.
+                    </div>
+                  )
+                ) : girlsTeam.length > 0 ? (
+                  renderMemberGrid(girlsTeam)
                 ) : (
-                  <div className="py-10 text-center text-xs text-slate-500 dark:text-slate-400">
-                    The active squad roster has not been published yet.
+                  <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                    No players in the Girls&apos; Team roster yet.
                   </div>
                 )}
               </div>
@@ -745,68 +878,53 @@ export default function SportDetailPage({ params }: PageProps) {
                       </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-                      {/* Mobile card list */}
-                      <ul className="divide-y divide-slate-100 sm:hidden dark:divide-slate-800">
-                        {currentSelectedHistory.members.map((member, index) => (
-                          <li key={`${member.name}-${index}`} className="p-3.5 text-sm">
-                            <div className="flex items-start justify-between gap-2">
-                              <strong className="font-semibold text-slate-900 dark:text-slate-100">
-                                {index + 1}. {member.name}
-                              </strong>
-                              {member.jerseyNumber && (
-                                <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                                  #{member.jerseyNumber}
+                    {currentSelectedHistory.members.some((m) => m.gender !== null) ? (
+                      <div className="flex flex-col gap-6">
+                        {(
+                          [
+                            {
+                              title: "Boys' Team",
+                              list: currentSelectedHistory.members.filter(
+                                (m) => m.gender === "Male"
+                              ),
+                              emptyText: "No players recorded for the Boys' Team.",
+                              alwaysShow: true,
+                            },
+                            {
+                              title: "Girls' Team",
+                              list: currentSelectedHistory.members.filter(
+                                (m) => m.gender === "Female"
+                              ),
+                              emptyText: "No players recorded for the Girls' Team.",
+                              alwaysShow: true,
+                            },
+                          ] as const
+                        )
+                          .filter((group) => group.alwaysShow || group.list.length > 0)
+                          .map((group) => (
+                            <div key={group.title}>
+                              <div className="mb-2.5 flex items-center justify-between gap-2">
+                                <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                  {group.title}
+                                </h3>
+                                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                                  {group.list.length}{" "}
+                                  {group.list.length === 1 ? "member" : "members"}
                                 </span>
+                              </div>
+                              {group.list.length > 0 ? (
+                                renderHistoryTable(group.list)
+                              ) : (
+                                <div className="rounded-xl border border-dashed border-slate-200 py-6 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                                  {group.emptyText}
+                                </div>
                               )}
                             </div>
-                            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                              {member.position}
-                              {member.category ? ` · ${member.category}` : ""}
-                            </p>
-                          </li>
-                        ))}
-                      </ul>
-                      <div className="hidden overflow-x-auto sm:block">
-                        <table className="w-full text-left text-sm">
-                          <thead className="border-b border-slate-200 bg-slate-50 text-xs font-bold uppercase tracking-wider text-slate-600 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300">
-                            <tr>
-                              <th className="w-12 px-5 py-3.5 text-center">No.</th>
-                              <th className="px-5 py-3.5">Player Name</th>
-                              <th className="px-5 py-3.5">Role / Position</th>
-                              <th className="px-5 py-3.5">Category</th>
-                              <th className="px-5 py-3.5">Jersey</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                            {currentSelectedHistory.members.map((member, index) => (
-                              <tr
-                                key={`${member.name}-${index}`}
-                                className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
-                              >
-                                <td className="px-5 py-3.5 text-center font-mono font-bold text-slate-400">
-                                  {index + 1}
-                                </td>
-                                <td className="px-5 py-3.5">
-                                  <strong className="text-slate-900 dark:text-slate-100">
-                                    {member.name}
-                                  </strong>
-                                </td>
-                                <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
-                                  {member.position}
-                                </td>
-                                <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">
-                                  {member.category || "-"}
-                                </td>
-                                <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">
-                                  {member.jerseyNumber ? `#${member.jerseyNumber}` : "-"}
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                          ))}
                       </div>
-                    </div>
+                    ) : (
+                      renderHistoryTable(currentSelectedHistory.members)
+                    )}
                   </div>
                 ) : (
                   <div className="py-12 text-center">

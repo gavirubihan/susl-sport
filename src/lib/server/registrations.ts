@@ -4,6 +4,7 @@ import { adminDb } from "./firebaseAdmin";
 import type { Caller } from "./auth";
 import { getActiveSport } from "./sports";
 import { Errors } from "@/lib/api/errors";
+import { GENDERS, SUSL_FACULTIES, type Faculty, type Gender } from "@/lib/contracts/auth";
 import { toIsoString } from "@/lib/contracts/sports";
 import type {
   RegistrationStatus,
@@ -40,6 +41,11 @@ export async function registerStudent(
     const rawFaculty = student.get("faculty");
     const faculty =
       typeof rawFaculty === "string" && rawFaculty.trim() ? rawFaculty.trim() : null;
+    const rawGender = student.get("gender");
+    const gender: Gender | null =
+      typeof rawGender === "string" && (GENDERS as readonly string[]).includes(rawGender)
+        ? (rawGender as Gender)
+        : null;
 
     tx.set(regRef, {
       indexNo,
@@ -48,6 +54,7 @@ export async function registerStudent(
       status: "active",
       fullName: String(student.get("fullName") ?? ""),
       faculty,
+      gender,
       universityEmail: String(student.get("universityEmail") ?? ""),
       phone: String(student.get("phone") ?? ""),
       registeredAt: FieldValue.serverTimestamp(),
@@ -206,4 +213,53 @@ export async function deleteRegistrationsBySport(
     batchSize
   );
   return result.deleted;
+}
+
+/**
+ * Reads `students/{indexNo}` (`gender`, `faculty`, `otherEmail`) for an active registration,
+ * syncs `gender` and `faculty` onto `registrations/{indexNo}_{sportId}` if missing or different,
+ * and returns only `{ gender, faculty, otherEmail }`.
+ */
+export async function syncRegistrationGender(
+  sportId: string,
+  indexNo: string
+): Promise<{ gender: Gender | null; faculty: Faculty | null; otherEmail: string | null }> {
+  const regRef = adminDb.doc(`registrations/${indexNo}_${sportId}`);
+  const studentRef = adminDb.doc(`students/${indexNo}`);
+  const [regSnap, studentSnap] = await Promise.all([regRef.get(), studentRef.get()]);
+
+  if (!regSnap.exists || regSnap.get("status") !== "active") {
+    throw Errors.notFound("Active registration");
+  }
+
+  const rawGender = studentSnap.exists ? studentSnap.get("gender") : null;
+  const gender: Gender | null =
+    typeof rawGender === "string" && (GENDERS as readonly string[]).includes(rawGender)
+      ? (rawGender as Gender)
+      : null;
+
+  const rawFaculty = studentSnap.exists ? studentSnap.get("faculty") : null;
+  const trimmedFaculty = typeof rawFaculty === "string" ? rawFaculty.trim() : "";
+  const faculty: Faculty | null = (SUSL_FACULTIES as readonly string[]).includes(trimmedFaculty)
+    ? (trimmedFaculty as Faculty)
+    : null;
+
+  const rawOtherEmail = studentSnap.exists ? studentSnap.get("otherEmail") : null;
+  const otherEmail =
+    typeof rawOtherEmail === "string" && rawOtherEmail.trim()
+      ? rawOtherEmail.trim().toLowerCase()
+      : null;
+
+  const regPatch: Record<string, unknown> = {};
+  if (gender !== null && regSnap.get("gender") !== gender) {
+    regPatch.gender = gender;
+  }
+  if (faculty !== null && regSnap.get("faculty") !== faculty) {
+    regPatch.faculty = faculty;
+  }
+  if (Object.keys(regPatch).length > 0) {
+    await regRef.update(regPatch);
+  }
+
+  return { gender, faculty, otherEmail };
 }

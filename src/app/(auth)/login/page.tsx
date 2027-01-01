@@ -190,15 +190,14 @@ export default function LoginPage() {
 
       <form className="flex flex-col gap-4" onSubmit={handleLogin}>
         <FloatingField
-          autoCapitalize="characters"
+          autoCapitalize="none"
           autoComplete="username"
           autoCorrect="off"
           enterKeyHint="next"
           id="loginIndex"
           label="Index Number or Staff Email"
           onChange={(event) => {
-            const raw = event.target.value;
-            setIdentifier(raw.includes("@") ? raw : raw.toUpperCase());
+            setIdentifier(event.target.value);
             setErrorMsg("");
           }}
           placeholder="22CIS0275 or admin@sab.ac.lk"

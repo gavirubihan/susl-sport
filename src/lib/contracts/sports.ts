@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENDERS, type Gender } from "./auth";
 
 export const PARTICIPATION_TYPES = ["Team Sports", "Individual"] as const;
 export const VENUE_TYPES = ["Indoor", "Outdoor"] as const;
@@ -138,6 +139,7 @@ export interface PublicTeamMember {
   position: string;
   jerseyNumber: string | null;
   role: string;
+  gender: Gender | null;
   bio: string | null;
   appearances: number | null;
   preferredFoot: string | null;
@@ -260,12 +262,17 @@ export function toPublicTeamMember(
   data: Record<string, unknown>
 ): PublicTeamMember {
   const role = String(data.role ?? "Member");
+  const gender: Gender | null =
+    typeof data.gender === "string" && (GENDERS as readonly string[]).includes(data.gender)
+      ? (data.gender as Gender)
+      : null;
   const base: PublicTeamMember = {
     id,
     fullName: String(data.fullName ?? ""),
     position: String(data.position ?? ""),
     jerseyNumber: typeof data.jerseyNumber === "string" ? data.jerseyNumber : null,
     role,
+    gender,
     bio: typeof data.bio === "string" ? data.bio : null,
     appearances: typeof data.appearances === "number" ? data.appearances : null,
     preferredFoot: typeof data.preferredFoot === "string" ? data.preferredFoot : null,

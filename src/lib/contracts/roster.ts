@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GENDERS, type Gender } from "./auth";
 import { sportSlugSchema, toIsoString } from "./sports";
 
 export const TEAM_ROLES = ["Captain", "Vice Captain", "Member", "Development"] as const;
@@ -32,6 +33,7 @@ export const rosterMemberInputSchema = z.object({
   batch: optionalTrimmedString(40),
   role: z.enum(TEAM_ROLES).default("Member"),
   status: z.enum(TEAM_MEMBER_STATUSES).default("active"),
+  gender: z.enum(GENDERS),
   joinDate: z.string().trim().optional(),
   bio: optionalTrimmedString(600),
   appearances: z
@@ -60,6 +62,7 @@ export const rosterMemberUpdateSchema = z
     batch: z.union([z.string().trim().max(40), z.null()]),
     role: z.enum(TEAM_ROLES),
     status: z.enum(TEAM_MEMBER_STATUSES),
+    gender: z.enum(GENDERS),
     bio: z.union([z.string().trim().max(600), z.null()]),
     appearances: z.union([z.number().int().min(0).max(500), z.null()]),
     preferredFoot: z.union([z.string().trim().max(40), z.null()]),
@@ -107,6 +110,7 @@ export interface RosterMemberRecord {
   batch: string | null;
   role: TeamRole;
   status: TeamMemberStatus;
+  gender: Gender | null;
   joinDate: string | null;
   bio: string | null;
   appearances: number | null;
@@ -124,6 +128,7 @@ export interface HistoryMemberSnapshot {
   position: string;
   category: string | null;
   jerseyNumber: string | null;
+  gender: Gender | null;
   faculty: string | null;
   batch: string | null;
   contactNumber: string | null;
@@ -146,6 +151,7 @@ export interface PublicHistoricalTeamMember {
   position: string;
   category: string | null;
   jerseyNumber: string | null;
+  gender: Gender | null;
 }
 
 export interface PublicHistoricalTeamRecord {
@@ -165,6 +171,10 @@ export function toRosterMemberRecord(
     ? (String(teamData.role) as TeamRole)
     : "Member";
   const status: TeamMemberStatus = teamData.status === "inactive" ? "inactive" : "active";
+  const gender: Gender | null =
+    typeof teamData.gender === "string" && (GENDERS as readonly string[]).includes(teamData.gender)
+      ? (teamData.gender as Gender)
+      : null;
 
   return {
     id,
@@ -175,6 +185,7 @@ export function toRosterMemberRecord(
     batch: typeof teamData.batch === "string" ? teamData.batch : null,
     role,
     status,
+    gender,
     joinDate: toIsoString(teamData.joinDate),
     bio: typeof teamData.bio === "string" ? teamData.bio : null,
     appearances: typeof teamData.appearances === "number" ? teamData.appearances : null,
@@ -199,11 +210,16 @@ export function toPublicHistoricalTeamRecord(
   const rawMembers = Array.isArray(data.members) ? data.members : [];
   const members: PublicHistoricalTeamMember[] = rawMembers.map((raw) => {
     const m = (raw ?? {}) as Record<string, unknown>;
+    const gender: Gender | null =
+      typeof m.gender === "string" && (GENDERS as readonly string[]).includes(m.gender)
+        ? (m.gender as Gender)
+        : null;
     return {
       name: String(m.name ?? ""),
       position: String(m.position ?? ""),
       category: typeof m.category === "string" ? m.category : null,
       jerseyNumber: typeof m.jerseyNumber === "string" ? m.jerseyNumber : null,
+      gender,
     };
   });
 
@@ -223,6 +239,10 @@ export function toSeasonHistoryRecord(
   const rawMembers = Array.isArray(data.members) ? data.members : [];
   const members: HistoryMemberSnapshot[] = rawMembers.map((raw, idx) => {
     const m = (raw ?? {}) as Record<string, unknown>;
+    const gender: Gender | null =
+      typeof m.gender === "string" && (GENDERS as readonly string[]).includes(m.gender)
+        ? (m.gender as Gender)
+        : null;
     return {
       id: typeof m.id === "string" || typeof m.id === "number" ? m.id : idx + 1,
       name: String(m.name ?? ""),
@@ -230,6 +250,7 @@ export function toSeasonHistoryRecord(
       position: String(m.position ?? ""),
       category: typeof m.category === "string" ? m.category : null,
       jerseyNumber: typeof m.jerseyNumber === "string" ? m.jerseyNumber : null,
+      gender,
       faculty: typeof m.faculty === "string" ? m.faculty : null,
       batch: typeof m.batch === "string" ? m.batch : null,
       contactNumber: typeof m.contactNumber === "string" ? m.contactNumber : null,

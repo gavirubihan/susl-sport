@@ -4,14 +4,34 @@ match /sports/{sportId}/team/{memberId} {
     && request.resource.data.addedBy == request.auth.uid
     && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
     && request.resource.data.status in ['active', 'inactive']
+    && (
+      request.resource.data.role == 'Captain'
+      || request.resource.data.get('publicContactEmail', null) == null
+    )
+    && request.resource.data.gender in ['Male', 'Female']
     && request.resource.data.linkedIndexNo is string
     && request.resource.data.linkedIndexNo.matches('^[0-9]{2}[A-Z]{2,4}[0-9]{4}$')
     && exists(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId))
-    && get(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId)).data.status == 'active';
+    && get(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId)).data.status == 'active'
+    && (
+      get(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId)).data.get('gender', null) == null
+      || get(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId)).data.get('gender', null) == request.resource.data.gender
+    );
   allow update: if isAdminOf(sportId)
     && request.resource.data.addedBy == resource.data.addedBy
     && request.resource.data.role in ['Captain', 'Vice Captain', 'Member', 'Development']
     && request.resource.data.status in ['active', 'inactive']
-    && request.resource.data.get('linkedIndexNo', null) == resource.data.get('linkedIndexNo', null);
+    && (
+      request.resource.data.role == 'Captain'
+      || request.resource.data.get('publicContactEmail', null) == null
+    )
+    && request.resource.data.get('linkedIndexNo', null) == resource.data.get('linkedIndexNo', null)
+    && (
+      (resource.data.get('gender', null) == null
+        && (request.resource.data.get('gender', null) == null
+          || request.resource.data.get('gender', null) in ['Male', 'Female']))
+      || (resource.data.get('gender', null) in ['Male', 'Female']
+        && request.resource.data.get('gender', null) == resource.data.get('gender', null))
+    );
   allow delete: if isAdminOf(sportId);
 }

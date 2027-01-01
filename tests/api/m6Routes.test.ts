@@ -6,15 +6,41 @@ const dbStore = new Map<string, Record<string, unknown>>();
 const mockSyncSportIds = vi.fn(async (..._args: unknown[]) => []);
 const mockRevokeRefreshTokens = vi.fn(async (..._args: unknown[]) => {});
 const mockListActiveSportIds = vi.fn(async () => ["football", "badminton"]);
+const mockRequireUser = vi.fn(async (..._args: unknown[]) => ({
+  uid: "sa-1",
+  role: "superAdmin" as "student" | "superAdmin",
+  indexNo: undefined as string | undefined,
+  sportIds: [] as string[],
+}));
+const mockRequireAdminOf = vi.fn(async (..._args: unknown[]) => ({
+  uid: "sa-1",
+  role: "superAdmin" as "student" | "superAdmin",
+  indexNo: undefined as string | undefined,
+  sportIds: [] as string[],
+}));
 const mockRequireSuperAdmin = vi.fn(async (..._args: unknown[]) => ({
   uid: "sa-1",
   role: "superAdmin" as const,
-  sportIds: [],
+  sportIds: [] as string[],
+}));
+const mockRateLimit = vi.fn(async (..._args: unknown[]) => ({
+  remaining: 9,
+  resetAt: new Date(Date.now() + 3600_000),
 }));
 
 vi.mock("@/lib/server/auth", () => ({
+  requireUser: (...args: unknown[]) => mockRequireUser(...args),
+  requireAdminOf: (...args: unknown[]) => mockRequireAdminOf(...args),
   requireSuperAdmin: (...args: unknown[]) => mockRequireSuperAdmin(...args),
 }));
+
+vi.mock("@/lib/api/rateLimit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api/rateLimit")>();
+  return {
+    ...actual,
+    rateLimit: (...args: unknown[]) => mockRateLimit(...args),
+  };
+});
 
 vi.mock("@/lib/server/claims", () => ({
   syncSportIds: (...args: unknown[]) => mockSyncSportIds(...args),
@@ -193,7 +219,31 @@ describe("M6 API routes & cross-member helpers", () => {
     mockSyncSportIds.mockClear();
     mockRevokeRefreshTokens.mockClear();
     mockListActiveSportIds.mockClear();
-    mockRequireSuperAdmin.mockClear();
+    mockRequireUser.mockReset();
+    mockRequireUser.mockResolvedValue({
+      uid: "sa-1",
+      role: "superAdmin",
+      indexNo: undefined,
+      sportIds: [],
+    });
+    mockRequireAdminOf.mockReset();
+    mockRequireAdminOf.mockResolvedValue({
+      uid: "sa-1",
+      role: "superAdmin",
+      indexNo: undefined,
+      sportIds: [],
+    });
+    mockRequireSuperAdmin.mockReset();
+    mockRequireSuperAdmin.mockResolvedValue({
+      uid: "sa-1",
+      role: "superAdmin",
+      sportIds: [],
+    });
+    mockRateLimit.mockReset();
+    mockRateLimit.mockResolvedValue({
+      remaining: 9,
+      resetAt: new Date(Date.now() + 3600_000),
+    });
 
     dbStore.set("students/22CIS0275", {
       uid: "stu-1",
@@ -300,6 +350,83 @@ describe("M6 API routes & cross-member helpers", () => {
       expect(dbStore.has("adminAssignments/22CIS0275_badminton")).toBe(false);
       expect(mockSyncSportIds).not.toHaveBeenCalled();
     }
+  });
+
+  it("allows same-sport Sport Admin to promote an active player and logs real actorName", async () => {
+    dbStore.set("students/22CIS0300", {
+      uid: "admin-stu-1",
+      fullName: "Nimal Captain",
+      status: "active",
+    });
+    dbStore.set("registrations/22CIS0275_badminton", {
+      indexNo: "22CIS0275",
+      sportId: "badminton",
+      studentUid: "stu-1",
+      status: "active",
+    });
+
+    mockRequireUser.mockResolvedValueOnce({
+      uid: "admin-stu-1",
+      role: "student",
+      indexNo: "22CIS0300",
+      sportIds: ["badminton"],
+    });
+    mockRequireAdminOf.mockResolvedValueOnce({
+      uid: "admin-stu-1",
+      role: "student",
+      indexNo: "22CIS0300",
+      sportIds: ["badminton"],
+    });
+
+    const res = await assignmentsPOST(
+      new NextRequest("http://localhost:4000/api/admin-assignments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ indexNo: "22CIS0275", sportId: "badminton" }),
+      }),
+      emptyCtx
+    );
+
+    expect(res.status).toBe(200);
+    expect(mockRateLimit).toHaveBeenCalledWith(
+      "admin-assign:admin-stu-1",
+      expect.objectContaining({ limit: 10, windowSec: 3600 })
+    );
+    expect(dbStore.get("adminAssignments/22CIS0275_badminton")?.assignedBy).toBe("admin-stu-1");
+    const logEntry = [...dbStore.entries()].find(([k]) => k.startsWith("activityLog/"))?.[1];
+    expect(logEntry?.actorUid).toBe("admin-stu-1");
+    expect(logEntry?.actorName).toBe("Nimal Captain");
+  });
+
+  it("blocks cross-sport admin and regular student from POST /api/admin-assignments (403)", async () => {
+    const { Errors } = await import("@/lib/api/errors");
+    mockRequireAdminOf.mockRejectedValueOnce(Errors.forbidden());
+
+    const res = await assignmentsPOST(
+      new NextRequest("http://localhost:4000/api/admin-assignments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ indexNo: "22CIS0275", sportId: "football" }),
+      }),
+      emptyCtx
+    );
+    expect(res.status).toBe(403);
+    expect(dbStore.has("adminAssignments/22CIS0275_football")).toBe(false);
+  });
+
+  it("blocks Sport Admin from revoking via DELETE /api/admin-assignments (403)", async () => {
+    const { Errors } = await import("@/lib/api/errors");
+    mockRequireSuperAdmin.mockRejectedValueOnce(Errors.forbidden());
+
+    const res = await assignmentsDELETE(
+      new NextRequest("http://localhost:4000/api/admin-assignments", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ indexNo: "22CIS0275", sportId: "football" }),
+      }),
+      emptyCtx
+    );
+    expect(res.status).toBe(403);
   });
 
   it("revokeAllForSport revokes all active assignments for the target sport only", async () => {

@@ -336,9 +336,9 @@ export default function AdminAssignmentsManagement() {
             {/* Mobile card list */}
             <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
               {grouped.map((assignment) => (
-                <li key={assignment.indexNo} className="p-4">
+                <li key={assignment.indexNo} className="px-4 py-3.5">
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <div className="flex min-w-0 items-center gap-3">
                       <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
                         {getInitials(assignment.adminName)}
                       </span>
@@ -346,34 +346,33 @@ export default function AdminAssignmentsManagement() {
                         <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
                           {assignment.adminName}
                         </strong>
-                        <span className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                          {assignment.indexNo}
-                        </span>
+                        <p className="mt-0.5 text-xs leading-snug text-slate-500 dark:text-slate-400">
+                          <span className="font-mono">{assignment.indexNo}</span>
+                          {" · Assigned "}
+                          {formatIsoDate(assignment.assignedAt)}
+                        </p>
                       </div>
                     </div>
-                    <StatusPill tone="success" size="sm">
+                    <StatusPill tone="success" size="sm" className="shrink-0">
                       Active
                     </StatusPill>
                   </div>
-                  <div className="mt-3 flex flex-wrap gap-1.5">
-                    {assignment.sports.map((s) => (
-                      <span
-                        key={s.sportId}
-                        className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                      >
-                        {s.sportName}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <span className="text-xs text-slate-500 dark:text-slate-400">
-                      Assigned {formatIsoDate(assignment.assignedAt)}
-                    </span>
+                  <div className="mt-2.5 flex items-center justify-between gap-3 pl-12">
+                    <div className="flex min-w-0 flex-wrap gap-1.5">
+                      {assignment.sports.map((s) => (
+                        <span
+                          key={s.sportId}
+                          className="rounded-md bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                          {s.sportName}
+                        </span>
+                      ))}
+                    </div>
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => openRevoke(assignment)}
-                      className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                      className="shrink-0 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
                     >
                       <Icon name="trash" size={14} /> Revoke
                     </Button>

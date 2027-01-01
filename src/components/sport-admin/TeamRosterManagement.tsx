@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useState, useEffect, useCallback, useRef, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
@@ -22,11 +22,14 @@ import {
   removeMember,
   updateMember,
 } from "@/lib/services/roster";
-import { listActiveRegisteredStudentsForSport } from "@/lib/services/registrations";
+import {
+  listActiveRegisteredStudentsForSport,
+  syncRegistrationGender,
+} from "@/lib/services/registrations";
 import { listHistory, saveSeasonSnapshot } from "@/lib/services/history";
 import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
 import type { RegistrationRecord } from "@/lib/contracts/registrations";
-import { SUSL_FACULTIES } from "@/lib/contracts/auth";
+import { GENDERS, SUSL_FACULTIES, type Gender } from "@/lib/contracts/auth";
 import {
   SEASON_YEAR_REGEX,
   TEAM_MEMBER_STATUSES,
@@ -69,6 +72,7 @@ type MemberDraft = {
   position: string;
   role: TeamRole;
   status: TeamMemberStatus;
+  gender: Gender | "";
   jerseyNumber: string;
   linkedIndexNo: string;
   faculty: string;
@@ -85,6 +89,7 @@ const EMPTY_DRAFT: MemberDraft = {
   position: "",
   role: "Member",
   status: "active",
+  gender: "",
   jerseyNumber: "",
   linkedIndexNo: "",
   faculty: "",
@@ -95,6 +100,8 @@ const EMPTY_DRAFT: MemberDraft = {
   preferredFoot: "",
   bio: "",
 };
+
+type GenderFilter = "all" | "boys" | "girls";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -110,6 +117,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
   const [sportName, setSportName] = useState(sportId);
   const [members, setMembers] = useState<RosterMemberRecord[]>([]);
+  const [genderFilter, setGenderFilter] = useState<GenderFilter>("all");
   const [teamHistory, setTeamHistory] = useState<SeasonHistoryRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -129,6 +137,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const [registeredError, setRegisteredError] = useState("");
   const [studentSearch, setStudentSearch] = useState("");
   const [selectedStudent, setSelectedStudent] = useState<RegistrationRecord | null>(null);
+  const [resolvingStudentDetails, setResolvingStudentDetails] = useState(false);
+  const [genderNeedsManualSelect, setGenderNeedsManualSelect] = useState(false);
+  const [facultyNeedsManualSelect, setFacultyNeedsManualSelect] = useState(false);
+  const [studentOtherEmail, setStudentOtherEmail] = useState<string | null>(null);
+  const genderRequestSeqRef = useRef(0);
 
   // Remove confirmation modal
   const [removeTarget, setRemoveTarget] = useState<RosterMemberRecord | null>(null);
@@ -136,6 +149,8 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
   // Export PDF modal
   const [exportModalOpen, setExportModalOpen] = useState(false);
+  const [exportingPdf, setExportingPdf] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [selectedColumns, setSelectedColumns] = useState<Record<ColumnKey, boolean>>({
     fullName: true,
     linkedIndexNo: true,
@@ -190,6 +205,15 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     (m) => m.role === "Captain" || m.role === "Vice Captain"
   ).length;
 
+  const boysCount = members.filter((m) => m.gender === "Male").length;
+  const girlsCount = members.filter((m) => m.gender === "Female").length;
+
+  const filteredMembers = members.filter((m) => {
+    if (genderFilter === "boys") return m.gender === "Male";
+    if (genderFilter === "girls") return m.gender === "Female";
+    return true;
+  });
+
   const rosterIndexSet = new Set(
     members
       .map((m) => m.linkedIndexNo?.trim().toUpperCase())
@@ -212,6 +236,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     setEditingMember(null);
     setSelectedStudent(null);
     setStudentSearch("");
+    setResolvingStudentDetails(false);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    setStudentOtherEmail(null);
+    genderRequestSeqRef.current += 1;
     setRegisteredError("");
     setFormError("");
     setMemberModal("add");
@@ -237,46 +266,149 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         ? `0${reg.phone}`
         : reg.phone
       : "";
+    const initialFaculty =
+      reg.faculty && (SUSL_FACULTIES as readonly string[]).includes(reg.faculty)
+        ? reg.faculty
+        : "";
+    const requestId = ++genderRequestSeqRef.current;
     setSelectedStudent(reg);
     setFormError("");
+    setResolvingStudentDetails(true);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    setStudentOtherEmail(null);
     setDraft((current) => ({
       ...current,
       fullName: reg.fullName,
       linkedIndexNo: reg.indexNo.toUpperCase(),
-      faculty: reg.faculty ?? "",
+      faculty: initialFaculty,
       contactNumber: formattedPhone,
+      publicContactEmail: "",
+      gender: reg.gender ?? "",
     }));
+
+    void syncRegistrationGender(sportId, reg.indexNo)
+      .then(({ gender, faculty, otherEmail }) => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        setStudentOtherEmail(otherEmail);
+        setDraft((current) => ({
+          ...current,
+          gender: gender ?? "",
+          faculty: faculty ?? "",
+          publicContactEmail: otherEmail ?? "",
+        }));
+        setGenderNeedsManualSelect(gender === null);
+        setFacultyNeedsManualSelect(faculty === null);
+        setSelectedStudent((prev) =>
+          prev && prev.regId === reg.regId ? { ...prev, gender, faculty } : prev
+        );
+        setRegisteredStudents((prev) =>
+          prev.map((item) =>
+            item.regId === reg.regId ? { ...item, gender, faculty } : item
+          )
+        );
+      })
+      .catch((err) => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        setFormError(
+          err instanceof Error
+            ? err.message
+            : "Could not verify student details from profile."
+        );
+      })
+      .finally(() => {
+        if (genderRequestSeqRef.current === requestId) {
+          setResolvingStudentDetails(false);
+        }
+      });
   };
 
   const openEdit = (member: RosterMemberRecord) => {
+    const requestId = ++genderRequestSeqRef.current;
+    const hasValidFaculty = Boolean(
+      member.faculty && (SUSL_FACULTIES as readonly string[]).includes(member.faculty)
+    );
+    const initialFaculty = hasValidFaculty ? (member.faculty ?? "") : "";
+    const initialEmail =
+      member.role === "Captain" && member.publicContactEmail ? member.publicContactEmail : "";
+
     setEditingMember(member);
     setSelectedStudent(null);
     setStudentSearch("");
+    setStudentOtherEmail(member.publicContactEmail ?? null);
     setDraft({
       fullName: member.fullName,
       position: member.position,
       role: member.role,
       status: member.status,
+      gender: member.gender ?? "",
       jerseyNumber: member.jerseyNumber ?? "",
       linkedIndexNo: member.linkedIndexNo ?? "",
-      faculty: member.faculty ?? "",
+      faculty: initialFaculty,
       batch: member.batch ?? "",
       contactNumber: member.contactNumber ?? "",
-      publicContactEmail: member.publicContactEmail ?? "",
+      publicContactEmail: initialEmail,
       appearances: member.appearances !== null ? String(member.appearances) : "",
       preferredFoot: member.preferredFoot ?? "",
       bio: member.bio ?? "",
     });
     setFormError("");
     setMemberModal("edit");
+
+    if (!member.linkedIndexNo) {
+      setResolvingStudentDetails(false);
+      setGenderNeedsManualSelect(member.gender === null);
+      setFacultyNeedsManualSelect(!hasValidFaculty);
+      return;
+    }
+
+    setResolvingStudentDetails(true);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    void syncRegistrationGender(sportId, member.linkedIndexNo)
+      .then(({ gender, faculty, otherEmail }) => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        setStudentOtherEmail(otherEmail);
+        setDraft((current) => ({
+          ...current,
+          gender: member.gender ?? gender ?? "",
+          faculty: hasValidFaculty ? initialFaculty : (faculty ?? ""),
+          publicContactEmail: current.role === "Captain" ? (otherEmail ?? "") : "",
+        }));
+        if (member.gender === null) {
+          setGenderNeedsManualSelect(gender === null);
+        }
+        if (!hasValidFaculty) {
+          setFacultyNeedsManualSelect(faculty === null);
+        }
+      })
+      .catch(() => {
+        if (genderRequestSeqRef.current !== requestId) return;
+        if (member.gender === null) {
+          setGenderNeedsManualSelect(true);
+        }
+        if (!hasValidFaculty) {
+          setFacultyNeedsManualSelect(true);
+        }
+      })
+      .finally(() => {
+        if (genderRequestSeqRef.current === requestId) {
+          setResolvingStudentDetails(false);
+        }
+      });
   };
 
   const closeMemberModal = () => {
     if (savingMember) return;
+    genderRequestSeqRef.current += 1;
     setMemberModal(null);
     setEditingMember(null);
     setSelectedStudent(null);
     setStudentSearch("");
+    setResolvingStudentDetails(false);
+    setGenderNeedsManualSelect(false);
+    setFacultyNeedsManualSelect(false);
+    setStudentOtherEmail(null);
     setDraft(EMPTY_DRAFT);
     setFormError("");
   };
@@ -285,13 +417,22 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     event.preventDefault();
     setFormError("");
 
+    if (resolvingStudentDetails) {
+      return;
+    }
+
     if (!editingMember && !selectedStudent) {
       setFormError("Please search and select a student registered for this sport.");
       return;
     }
 
-    if (draft.fullName.trim().length < 2 || !draft.position.trim()) {
-      setFormError("Full name and position are required.");
+    if (draft.fullName.trim().length < 2) {
+      setFormError("Full name is required.");
+      return;
+    }
+
+    if (!draft.gender) {
+      setFormError("Gender is required before saving this member.");
       return;
     }
 
@@ -308,26 +449,34 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
     setSavingMember(true);
     try {
+      const resolvedPublicEmail =
+        draft.role === "Captain"
+          ? (studentOtherEmail ?? (draft.publicContactEmail.trim().toLowerCase() || null))
+          : null;
       const commonFields = {
         fullName: draft.fullName.trim(),
-        position: draft.position.trim(),
+        position: draft.position.trim() || draft.role,
         role: draft.role,
         status: draft.status,
         jerseyNumber: draft.jerseyNumber.trim() || null,
         faculty: draft.faculty.trim() || null,
         batch: draft.batch.trim() || null,
         contactNumber: draft.contactNumber.trim() || null,
-        publicContactEmail: draft.publicContactEmail.trim().toLowerCase() || null,
+        publicContactEmail: resolvedPublicEmail,
         appearances: parsedAppearances,
         preferredFoot: draft.preferredFoot.trim() || null,
         bio: draft.bio.trim() || null,
       };
 
       if (editingMember) {
-        await updateMember(sportId, editingMember.id, commonFields);
+        await updateMember(sportId, editingMember.id, {
+          ...commonFields,
+          ...(editingMember.gender === null && draft.gender ? { gender: draft.gender } : {}),
+        });
       } else {
         await addMember(sportId, {
           ...commonFields,
+          gender: draft.gender as Gender,
           linkedIndexNo: selectedStudent!.indexNo.trim().toUpperCase(),
         });
       }
@@ -407,85 +556,153 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     }
   };
 
-  const handleGeneratePDF = () => {
+  const handleGeneratePDF = async () => {
     const chosenColumns = AVAILABLE_COLUMNS.filter((col) => selectedColumns[col.key]);
-    if (chosenColumns.length === 0) return;
+    if (chosenColumns.length === 0 || exportingPdf) return;
 
-    const printContent = `
-      <!DOCTYPE html>
-      <html>
-        <head>
-          <meta charset="utf-8" />
-          <title>${escapeHtml(sportName)} Team Roster</title>
-          <style>
-            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 28px; color: #1e293b; }
-            .header-bar { border-bottom: 2px solid #7a1e2b; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: flex-end; }
-            .brand-name { font-size: 20px; font-weight: 800; color: #7a1e2b; text-transform: uppercase; }
-            .brand-sub { font-size: 11px; color: #64748b; font-weight: 600; }
-            .meta-strip { display: flex; gap: 24px; background-color: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 18px; margin-bottom: 22px; font-size: 12px; }
-            table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
-            thead th { background-color: #f1f5f9; color: #334155; text-align: left; padding: 9px 12px; font-weight: 800; text-transform: uppercase; font-size: 10px; border-top: 1px solid #cbd5e1; border-bottom: 2px solid #94a3b8; }
-            tbody td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
-            tbody tr:nth-child(even) td { background-color: #fafbfc; }
-            .footer-bar { margin-top: 36px; border-top: 1px solid #e2e8f0; padding-top: 12px; display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; }
-          </style>
-        </head>
-        <body>
-          <div class="header-bar">
-            <div>
-              <div class="brand-name">University Sports</div>
-              <div class="brand-sub">Sabaragamuwa University of Sri Lanka</div>
-            </div>
-            <div>
-              <div style="font-weight: 700; font-size: 14px;">${escapeHtml(sportName)} Official Team Roster</div>
-              <div style="font-size: 11px; color: #64748b;">Generated on: ${escapeHtml(new Date().toLocaleDateString("en-GB"))}</div>
-            </div>
-          </div>
-          <div class="meta-strip">
-            <div>Sport: <strong>${escapeHtml(sportName)}</strong></div>
-            <div>Active Squad: <strong>${activeMembers.length} Members</strong></div>
-          </div>
-          <table>
-            <thead>
-              <tr>
-                <th style="width: 38px; text-align: center;">#</th>
-                ${chosenColumns.map((col) => `<th>${escapeHtml(col.label)}</th>`).join("")}
-              </tr>
-            </thead>
-            <tbody>
-              ${activeMembers
-                .map(
-                  (m, idx) => `
-                <tr>
-                  <td style="text-align: center; color: #64748b;">${idx + 1}</td>
-                  ${chosenColumns
-                    .map((col) => {
-                      const raw = m[col.key];
-                      const val = raw !== null && raw !== undefined && raw !== "" ? String(raw) : "-";
-                      return `<td>${escapeHtml(val)}</td>`;
-                    })
-                    .join("")}
-                </tr>`
-                )
-                .join("")}
-            </tbody>
-          </table>
-          <div class="footer-bar">
-            <span>Official University Sport Record · Department of Physical Education</span>
-            <span>CONFIDENTIAL &amp; AUTHORIZED</span>
-          </div>
-        </body>
-      </html>
-    `;
+    setExportingPdf(true);
+    setExportError("");
 
-    const printWindow = window.open("", "_blank");
-    if (printWindow) {
-      printWindow.document.write(printContent);
-      printWindow.document.close();
-      printWindow.focus();
-      window.setTimeout(() => printWindow.print(), 300);
+    try {
+      const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+        import("jspdf"),
+        import("jspdf-autotable"),
+      ]);
+
+      const orientation = chosenColumns.length >= 6 ? "landscape" : "portrait";
+      const doc = new jsPDF({ orientation, unit: "mm", format: "a4" });
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const margin = 14;
+      const contentWidth = pageWidth - margin * 2;
+      const generatedDate = new Date();
+
+      // Header bar
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(16);
+      doc.setTextColor(122, 30, 43); // #7a1e2b SUSL maroon
+      doc.text("UNIVERSITY SPORTS", margin, 18);
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139); // #64748b
+      doc.text("Sabaragamuwa University of Sri Lanka", margin, 23);
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(11);
+      doc.setTextColor(30, 41, 59); // #1e293b
+      doc.text(`${sportName} Official Team Roster`, pageWidth - margin, 18, { align: "right" });
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(100, 116, 139);
+      doc.text(
+        `Generated on: ${generatedDate.toLocaleDateString("en-GB")}`,
+        pageWidth - margin,
+        23,
+        { align: "right" }
+      );
+
+      doc.setDrawColor(122, 30, 43);
+      doc.setLineWidth(0.7);
+      doc.line(margin, 27, pageWidth - margin, 27);
+
+      // Meta strip
+      doc.setFillColor(248, 250, 252); // #f8fafc
+      doc.setDrawColor(226, 232, 240); // #e2e8f0
+      doc.setLineWidth(0.3);
+      doc.roundedRect(margin, 32, contentWidth, 10, 2, 2, "FD");
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9);
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Sport: `, margin + 4, 38.2);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 41, 59);
+      doc.text(sportName, margin + 15, 38.2);
+
+      const squadOffset = margin + Math.max(58, contentWidth * 0.32);
+      doc.setFont("helvetica", "normal");
+      doc.setTextColor(71, 85, 105);
+      doc.text(`Active Squad: `, squadOffset, 38.2);
+      doc.setFont("helvetica", "bold");
+      doc.setTextColor(30, 41, 59);
+      doc.text(`${activeMembers.length} Members`, squadOffset + 22, 38.2);
+
+      // Roster table
+      const head = [["#", ...chosenColumns.map((col) => col.label.toUpperCase())]];
+      const body = activeMembers.map((m, idx) => [
+        String(idx + 1),
+        ...chosenColumns.map((col) => {
+          const raw = m[col.key];
+          return raw !== null && raw !== undefined && raw !== "" ? String(raw) : "-";
+        }),
+      ]);
+
+      autoTable(doc, {
+        head,
+        body,
+        startY: 47,
+        margin: { left: margin, right: margin, bottom: 18 },
+        theme: "grid",
+        styles: {
+          font: "helvetica",
+          fontSize: 8.5,
+          textColor: [30, 41, 59],
+          lineColor: [226, 232, 240],
+          lineWidth: 0.25,
+          cellPadding: { top: 3, right: 3, bottom: 3, left: 3 },
+          valign: "middle",
+        },
+        headStyles: {
+          fillColor: [241, 245, 249], // #f1f5f9
+          textColor: [51, 65, 85], // #334155
+          fontStyle: "bold",
+          fontSize: 7.5,
+          lineColor: [203, 213, 225],
+          lineWidth: 0.3,
+        },
+        alternateRowStyles: {
+          fillColor: [250, 251, 252], // #fafbfc
+        },
+        columnStyles: {
+          0: { halign: "center", cellWidth: 10, textColor: [100, 116, 139] },
+        },
+      });
+
+      // Footer on every page
+      const totalPages = doc.getNumberOfPages();
+      for (let i = 1; i <= totalPages; i += 1) {
+        doc.setPage(i);
+        doc.setDrawColor(226, 232, 240);
+        doc.setLineWidth(0.3);
+        doc.line(margin, pageHeight - 13, pageWidth - margin, pageHeight - 13);
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(148, 163, 184);
+        doc.text(
+          "Official University Sport Record · Department of Physical Education",
+          margin,
+          pageHeight - 8.5
+        );
+        doc.text(
+          `Page ${i} of ${totalPages} · CONFIDENTIAL & AUTHORIZED`,
+          pageWidth - margin,
+          pageHeight - 8.5,
+          { align: "right" }
+        );
+      }
+
+      const isoDate = generatedDate.toISOString().slice(0, 10);
+      const safeSlug = sportId.replace(/[^a-z0-9-]+/g, "-") || "sport";
+      doc.save(`${safeSlug}-team-roster-${isoDate}.pdf`);
+      setExportModalOpen(false);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Failed to generate PDF.");
+    } finally {
+      setExportingPdf(false);
     }
-    setExportModalOpen(false);
   };
 
   return (
@@ -610,6 +827,50 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
         </div>
       </div>
 
+      {/* Gender Filter Bar */}
+      {!loading && members.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Filter roster by team gender"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {(
+            [
+              { key: "all", label: "All", count: members.length },
+              { key: "boys", label: "Boys", count: boysCount },
+              { key: "girls", label: "Girls", count: girlsCount },
+            ] as const
+          ).map((tab) => {
+            const active = genderFilter === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setGenderFilter(tab.key)}
+                className={`inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  active
+                    ? "border-primary-700 bg-primary-700 text-white dark:border-primary-500 dark:bg-primary-600"
+                    : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
+                }`}
+              >
+                <span>{tab.label}</span>
+                <span
+                  className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                    active
+                      ? "bg-white/20 text-white"
+                      : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
+                  }`}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Roster Table */}
       {loading ? (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -627,134 +888,147 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
           />
         </section>
       ) : members.length ? (
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          {/* Mobile card list */}
-          <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-            {members.map((member) => (
-              <li key={member.id} className="p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                      {getInitials(member.fullName)}
-                    </span>
-                    <div className="min-w-0">
-                      <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
-                        {member.fullName}
-                      </strong>
-                      <span className="text-xs font-medium text-primary-700 dark:text-primary-400">
-                        {member.role} · {member.position}
+        filteredMembers.length ? (
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+            {/* Mobile card list */}
+            <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
+              {filteredMembers.map((member) => (
+                <li key={member.id} className="p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                        {getInitials(member.fullName)}
                       </span>
+                      <div className="min-w-0">
+                        <strong className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                          {member.fullName}
+                        </strong>
+                        <span className="text-xs font-medium text-primary-700 dark:text-primary-400">
+                          {member.role} · {member.position}
+                        </span>
+                      </div>
+                    </div>
+                    <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
+                      {member.status === "active" ? "Active" : "Inactive"}
+                    </StatusPill>
+                  </div>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                    <span className="font-mono">
+                      {member.linkedIndexNo || (member.jerseyNumber ? `#${member.jerseyNumber}` : "—")}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
+                        <Icon name="pencil" size={16} />
+                      </IconButton>
+                      <IconButton
+                        label={`Remove ${member.fullName}`}
+                        onClick={() => setRemoveTarget(member)}
+                        variant="danger"
+                      >
+                        <Icon name="trash" size={16} />
+                      </IconButton>
                     </div>
                   </div>
-                  <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
-                    {member.status === "active" ? "Active" : "Inactive"}
-                  </StatusPill>
-                </div>
-                <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-mono">
-                    {member.linkedIndexNo || (member.jerseyNumber ? `#${member.jerseyNumber}` : "—")}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
-                      <Icon name="pencil" size={16} />
-                    </IconButton>
-                    <IconButton
-                      label={`Remove ${member.fullName}`}
-                      onClick={() => setRemoveTarget(member)}
-                      variant="danger"
-                    >
-                      <Icon name="trash" size={16} />
-                    </IconButton>
-                  </div>
-                </div>
-              </li>
-            ))}
-          </ul>
+                </li>
+              ))}
+            </ul>
 
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto md:block">
-            <table className="w-full min-w-[740px] text-left text-sm">
-              <thead className="border-b border-slate-100 bg-slate-50/40 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
-                <tr>
-                  <th className="px-5 py-3.5">Player</th>
-                  <th className="px-5 py-3.5">Role / Position</th>
-                  <th className="px-5 py-3.5">Student ID</th>
-                  <th className="px-5 py-3.5">Faculty / Batch</th>
-                  <th className="px-5 py-3.5">Private Contact</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                {members.map((member) => (
-                  <tr
-                    key={member.id}
-                    onClick={() => openEdit(member)}
-                    className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                  >
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center gap-3">
-                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                          {getInitials(member.fullName)}
-                        </span>
-                        <div>
-                          <strong className="block font-bold text-slate-900 dark:text-slate-100">
-                            {member.fullName}
-                          </strong>
-                          {member.jerseyNumber && (
-                            <span className="text-xs text-slate-500 dark:text-slate-400">
-                              Jersey #{member.jerseyNumber}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <strong className="block text-xs font-semibold text-primary-700 dark:text-primary-400">
-                        {member.role}
-                      </strong>
-                      <span className="text-slate-500 dark:text-slate-400">{member.position}</span>
-                    </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-slate-700 dark:text-slate-300">
-                      {member.linkedIndexNo || "—"}
-                    </td>
-                    <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
-                      <div>{member.faculty || "—"}</div>
-                      {member.batch && <div className="text-xs">{member.batch}</div>}
-                    </td>
-                    <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-400">
-                      {member.contactNumber || "—"}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
-                        {member.status === "active" ? "Active" : "Inactive"}
-                      </StatusPill>
-                    </td>
-                    <td className="px-5 py-3.5 text-right">
-                      <div
-                        className="flex items-center justify-end gap-1"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
-                          <Icon name="pencil" size={15} />
-                        </IconButton>
-                        <IconButton
-                          label={`Remove ${member.fullName}`}
-                          onClick={() => setRemoveTarget(member)}
-                          variant="danger"
-                        >
-                          <Icon name="trash" size={15} />
-                        </IconButton>
-                      </div>
-                    </td>
+            {/* Desktop table */}
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[740px] text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/40 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+                  <tr>
+                    <th className="px-5 py-3.5">Player</th>
+                    <th className="px-5 py-3.5">Role / Position</th>
+                    <th className="px-5 py-3.5">Student ID</th>
+                    <th className="px-5 py-3.5">Faculty / Batch</th>
+                    <th className="px-5 py-3.5">Private Contact</th>
+                    <th className="px-5 py-3.5">Status</th>
+                    <th className="px-5 py-3.5 text-right">
+                      <span className="sr-only">Actions</span>
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                  {filteredMembers.map((member) => (
+                    <tr
+                      key={member.id}
+                      onClick={() => openEdit(member)}
+                      className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                    >
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center gap-3">
+                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                            {getInitials(member.fullName)}
+                          </span>
+                          <div>
+                            <strong className="block font-bold text-slate-900 dark:text-slate-100">
+                              {member.fullName}
+                            </strong>
+                            {member.jerseyNumber && (
+                              <span className="text-xs text-slate-500 dark:text-slate-400">
+                                Jersey #{member.jerseyNumber}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <strong className="block text-xs font-semibold text-primary-700 dark:text-primary-400">
+                          {member.role}
+                        </strong>
+                        <span className="text-slate-500 dark:text-slate-400">{member.position}</span>
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-700 dark:text-slate-300">
+                        {member.linkedIndexNo || "—"}
+                      </td>
+                      <td className="px-5 py-3.5 text-slate-500 dark:text-slate-400">
+                        <div>{member.faculty || "—"}</div>
+                        {member.batch && <div className="text-xs">{member.batch}</div>}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-slate-600 dark:text-slate-400">
+                        {member.contactNumber || "—"}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusPill tone={member.status === "active" ? "success" : "neutral"} size="sm">
+                          {member.status === "active" ? "Active" : "Inactive"}
+                        </StatusPill>
+                      </td>
+                      <td className="px-5 py-3.5 text-right">
+                        <div
+                          className="flex items-center justify-end gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <IconButton label={`Edit ${member.fullName}`} onClick={() => openEdit(member)}>
+                            <Icon name="pencil" size={15} />
+                          </IconButton>
+                          <IconButton
+                            label={`Remove ${member.fullName}`}
+                            onClick={() => setRemoveTarget(member)}
+                            variant="danger"
+                          >
+                            <Icon name="trash" size={15} />
+                          </IconButton>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : (
+          <EmptyState
+            icon="people"
+            title="No members in this team filter"
+            description="Switch filters or add a member matching this team."
+            action={
+              <Button variant="ghost" onClick={() => setGenderFilter("all")} size="sm">
+                Show All Members
+              </Button>
+            }
+          />
+        )
       ) : (
         <EmptyState
           icon="people"
@@ -941,7 +1215,13 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                         variant="ghost"
                         size="sm"
                         onClick={() => {
+                          genderRequestSeqRef.current += 1;
                           setSelectedStudent(null);
+                          setResolvingStudentDetails(false);
+                          setGenderNeedsManualSelect(false);
+                          setFacultyNeedsManualSelect(false);
+                          setStudentOtherEmail(null);
+                          setDraft(EMPTY_DRAFT);
                           setFormError("");
                         }}
                       >
@@ -949,167 +1229,237 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                       </Button>
                     </div>
                     <p className="mt-2 text-xs text-emerald-900/80 dark:text-emerald-200/80">
-                      Auto-filled from student registration. You can edit the public display details
-                      below before adding.
+                      Student details (name, gender, index number, faculty, contact number, and
+                      email) are auto-filled from registration and locked.
                     </p>
                   </div>
                 )}
               </div>
             )}
 
-            {/* Step 2: Editable Roster Details */}
+            {/* Step 2: Student Details & Squad Details */}
             {(editingMember || selectedStudent) && (
-              <>
-                <FloatingField
-                  helper="Shown publicly on the sport roster — editable"
-                  id="rosterMemberName"
-                  label="Full Name"
-                  onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
-                  required
-                  type="text"
-                  value={draft.fullName}
-                />
+              <div className="flex flex-col gap-5">
+                {/* Student Details (auto-filled from registration) */}
+                <div className="flex flex-col gap-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <FloatingField
+                      disabled={!editingMember}
+                      id="rosterMemberName"
+                      label="Full Name"
+                      onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
+                      required
+                      type="text"
+                      value={draft.fullName}
+                    />
+                    <FloatingField
+                      disabled
+                      id="rosterIndexNo"
+                      label="Linked Index No."
+                      onChange={() => {}}
+                      type="text"
+                      value={draft.linkedIndexNo}
+                    />
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FloatingField
-                    id="rosterPosition"
-                    label="Position"
-                    onChange={(e) => setDraft((c) => ({ ...c, position: e.target.value }))}
-                    placeholder="e.g. Midfielder"
-                    required
-                    type="text"
-                    value={draft.position}
-                  />
-                  <Dropdown
-                    fullWidth
-                    id="rosterRole"
-                    label="Team Role"
-                    onChange={(val) => setDraft((c) => ({ ...c, role: val as TeamRole }))}
-                    options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
-                    size="lg"
-                    value={draft.role}
-                  />
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    {resolvingStudentDetails && (!editingMember || editingMember.gender === null) ? (
+                      <FloatingField
+                        disabled
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={() => {}}
+                        type="text"
+                        value="Loading..."
+                      />
+                    ) : genderNeedsManualSelect && (!editingMember || editingMember.gender === null) ? (
+                      <Dropdown
+                        fullWidth
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
+                        options={GENDERS.map((g) => ({ value: g, label: g }))}
+                        placeholder="Select gender"
+                        required
+                        size="lg"
+                        value={draft.gender}
+                      />
+                    ) : (
+                      <FloatingField
+                        disabled
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={() => {}}
+                        type="text"
+                        value={draft.gender}
+                      />
+                    )}
+
+                    {resolvingStudentDetails &&
+                    (!editingMember ||
+                      !editingMember.faculty ||
+                      !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
+                      <FloatingField
+                        disabled
+                        id="rosterFaculty"
+                        label="Faculty"
+                        onChange={() => {}}
+                        type="text"
+                        value="Loading..."
+                      />
+                    ) : facultyNeedsManualSelect &&
+                      (!editingMember ||
+                        !editingMember.faculty ||
+                        !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
+                      <Dropdown
+                        fullWidth
+                        id="rosterFaculty"
+                        label="Faculty"
+                        onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
+                        options={SUSL_FACULTIES.map((f) => ({ value: f, label: f }))}
+                        placeholder="Select faculty"
+                        size="lg"
+                        value={draft.faculty}
+                      />
+                    ) : (
+                      <FloatingField
+                        disabled
+                        id="rosterFaculty"
+                        label="Faculty"
+                        onChange={() => {}}
+                        type="text"
+                        value={draft.faculty}
+                      />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <FloatingField
+                      disabled={!editingMember}
+                      helper="Admins only"
+                      id="rosterContact"
+                      label="Private Contact Number"
+                      onChange={(e) => setDraft((c) => ({ ...c, contactNumber: e.target.value }))}
+                      placeholder="e.g. 0771234567"
+                      type="tel"
+                      value={draft.contactNumber}
+                    />
+                    <FloatingField
+                      disabled
+                      helper={
+                        resolvingStudentDetails
+                          ? undefined
+                          : !(studentOtherEmail ?? (draft.role === "Captain" ? draft.publicContactEmail : null))
+                            ? "No personal email added"
+                            : draft.role === "Captain"
+                              ? "Public for Captain"
+                              : "Public only for Captain"
+                      }
+                      id="rosterPublicEmail"
+                      label="Public Contact Email"
+                      onChange={() => {}}
+                      type="email"
+                      value={
+                        resolvingStudentDetails
+                          ? "Loading..."
+                          : draft.role === "Captain"
+                            ? draft.publicContactEmail
+                            : (studentOtherEmail ?? "")
+                      }
+                    />
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <FloatingField
-                    id="rosterJersey"
-                    label="Jersey No."
-                    onChange={(e) => setDraft((c) => ({ ...c, jerseyNumber: e.target.value }))}
-                    placeholder="e.g. 10"
-                    type="text"
-                    value={draft.jerseyNumber}
-                  />
-                  <FloatingField
-                    disabled
-                    helper="Verified from sport registration"
-                    id="rosterIndexNo"
-                    label="Linked Index No."
-                    onChange={() => {}}
-                    type="text"
-                    value={draft.linkedIndexNo}
-                  />
-                  <Dropdown
-                    fullWidth
-                    id="rosterStatus"
-                    label="Status"
-                    onChange={(val) => setDraft((c) => ({ ...c, status: val as TeamMemberStatus }))}
-                    options={TEAM_MEMBER_STATUSES.map((s) => ({
-                      value: s,
-                      label: s === "active" ? "Active" : "Inactive",
-                    }))}
-                    size="lg"
-                    value={draft.status}
-                  />
-                </div>
+                {/* Squad Details (editable by admin) */}
+                <div className="flex flex-col gap-3.5">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <Dropdown
+                      fullWidth
+                      id="rosterRole"
+                      label="Team Role"
+                      onChange={(val) => {
+                        const nextRole = val as TeamRole;
+                        setDraft((c) => ({
+                          ...c,
+                          role: nextRole,
+                          publicContactEmail:
+                            nextRole === "Captain" ? (studentOtherEmail ?? "") : "",
+                        }));
+                      }}
+                      options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
+                      size="lg"
+                      value={draft.role}
+                    />
+                    <FloatingField
+                      id="rosterJersey"
+                      label="Jersey No."
+                      onChange={(e) => setDraft((c) => ({ ...c, jerseyNumber: e.target.value }))}
+                      placeholder="e.g. 10"
+                      type="text"
+                      value={draft.jerseyNumber}
+                    />
+                    <Dropdown
+                      fullWidth
+                      id="rosterStatus"
+                      label="Status"
+                      onChange={(val) => setDraft((c) => ({ ...c, status: val as TeamMemberStatus }))}
+                      options={TEAM_MEMBER_STATUSES.map((s) => ({
+                        value: s,
+                        label: s === "active" ? "Active" : "Inactive",
+                      }))}
+                      size="lg"
+                      value={draft.status}
+                    />
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Dropdown
-                    fullWidth
-                    id="rosterFaculty"
-                    label="Faculty"
-                    onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
-                    options={[
-                      { value: "", label: "Not specified" },
-                      ...(draft.faculty &&
-                      !(SUSL_FACULTIES as readonly string[]).includes(draft.faculty)
-                        ? [{ value: draft.faculty, label: draft.faculty }]
-                        : []),
-                      ...SUSL_FACULTIES.map((f) => ({ value: f, label: f })),
-                    ]}
-                    size="lg"
-                    value={draft.faculty}
-                  />
-                  <Dropdown
-                    fullWidth
-                    id="rosterBatch"
-                    label="Batch"
-                    onChange={(val) => setDraft((c) => ({ ...c, batch: val }))}
-                    options={[
-                      { value: "", label: "Not specified" },
-                      ...BATCHES.map((b) => ({ value: b, label: b })),
-                    ]}
-                    size="lg"
-                    value={draft.batch}
-                  />
-                </div>
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <Dropdown
+                      fullWidth
+                      id="rosterBatch"
+                      label="Batch"
+                      onChange={(val) => setDraft((c) => ({ ...c, batch: val }))}
+                      options={[
+                        { value: "", label: "Not specified" },
+                        ...BATCHES.map((b) => ({ value: b, label: b })),
+                      ]}
+                      size="lg"
+                      value={draft.batch}
+                    />
+                    <FloatingField
+                      id="rosterAppearances"
+                      label="Appearances"
+                      onChange={(e) => setDraft((c) => ({ ...c, appearances: e.target.value }))}
+                      placeholder="Optional"
+                      type="number"
+                      value={draft.appearances}
+                    />
+                    <FloatingField
+                      id="rosterPreferred"
+                      label="Preferred Foot / Hand"
+                      onChange={(e) => setDraft((c) => ({ ...c, preferredFoot: e.target.value }))}
+                      placeholder="e.g. Right"
+                      type="text"
+                      value={draft.preferredFoot}
+                    />
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FloatingField
-                    helper="Stored privately (admins only)"
-                    id="rosterContact"
-                    label="Private Contact Number"
-                    onChange={(e) => setDraft((c) => ({ ...c, contactNumber: e.target.value }))}
-                    placeholder="e.g. 0771234567"
-                    type="tel"
-                    value={draft.contactNumber}
-                  />
-                  <FloatingField
-                    helper="Shown publicly only for Captain"
-                    id="rosterPublicEmail"
-                    label="Public Contact Email"
-                    onChange={(e) => setDraft((c) => ({ ...c, publicContactEmail: e.target.value }))}
-                    placeholder="Optional"
-                    type="email"
-                    value={draft.publicContactEmail}
-                  />
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="rosterBio"
+                      className="text-xs font-semibold text-slate-600 dark:text-slate-400"
+                    >
+                      Public Player Bio (optional)
+                    </label>
+                    <textarea
+                      id="rosterBio"
+                      rows={2}
+                      className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
+                      value={draft.bio}
+                    />
+                  </div>
                 </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FloatingField
-                    id="rosterAppearances"
-                    label="Appearances"
-                    onChange={(e) => setDraft((c) => ({ ...c, appearances: e.target.value }))}
-                    placeholder="Optional"
-                    type="number"
-                    value={draft.appearances}
-                  />
-                  <FloatingField
-                    id="rosterPreferred"
-                    label="Preferred Foot / Hand"
-                    onChange={(e) => setDraft((c) => ({ ...c, preferredFoot: e.target.value }))}
-                    placeholder="e.g. Right"
-                    type="text"
-                    value={draft.preferredFoot}
-                  />
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="rosterBio"
-                    className="text-xs font-semibold text-slate-600 dark:text-slate-400"
-                  >
-                    Public Player Bio (optional)
-                  </label>
-                  <textarea
-                    id="rosterBio"
-                    rows={2}
-                    className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
-                    value={draft.bio}
-                  />
-                </div>
-              </>
+              </div>
             )}
 
             {formError && (
@@ -1151,7 +1501,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 variant="primary"
                 size="sm"
                 type="submit"
-                disabled={savingMember || (!editingMember && !selectedStudent)}
+                disabled={savingMember || resolvingStudentDetails || (!editingMember && !selectedStudent)}
               >
                 {savingMember ? "Saving..." : editingMember ? "Save Changes" : "Add Member"}
               </Button>
@@ -1515,7 +1865,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       {/* PDF Export Modal */}
       <Modal
         isOpen={exportModalOpen}
-        onClose={() => setExportModalOpen(false)}
+        onClose={() => {
+          setExportError("");
+          setExportModalOpen(false);
+        }}
         size="md"
         ariaLabelledBy="export-pdf-title"
       >
@@ -1567,17 +1920,34 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
             ))}
           </div>
 
+          {exportError && (
+            <div
+              role="alert"
+              className="mt-4 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+            >
+              {exportError}
+            </div>
+          )}
+
           <footer className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <Button variant="ghost" size="sm" onClick={() => setExportModalOpen(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={exportingPdf}
+              onClick={() => {
+                setExportError("");
+                setExportModalOpen(false);
+              }}
+            >
               Cancel
             </Button>
             <Button
               variant="primary"
               size="sm"
-              disabled={Object.values(selectedColumns).filter(Boolean).length === 0}
-              onClick={handleGeneratePDF}
+              disabled={Object.values(selectedColumns).filter(Boolean).length === 0 || exportingPdf}
+              onClick={() => void handleGeneratePDF()}
             >
-              Generate PDF
+              {exportingPdf ? "Generating..." : "Generate PDF"}
             </Button>
           </footer>
         </div>

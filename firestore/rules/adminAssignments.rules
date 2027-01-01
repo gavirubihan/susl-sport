@@ -1,5 +1,6 @@
 match /adminAssignments/{assignmentId} {
   allow read: if isSuperAdmin()
-    || (isStudent() && resource.data.indexNo == myIndexNo());
+    || (isStudent() && resource.data.indexNo == myIndexNo())
+    || isSportAdmin(resource.data.sportId);
   allow create, update, delete: if false; // managed by POST/DELETE /api/admin-assignments
 }

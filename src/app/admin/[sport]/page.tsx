@@ -279,13 +279,11 @@ export default function SportAdminDashboardPage({ params }: PageProps) {
               desc: "Student applications",
               icon: "check",
             },
-          ].map((m, index) => (
+          ].map((m) => (
             <Link
               key={m.title}
               href={m.href}
-              className={`group flex flex-col rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-primary-400 hover:shadow-xs sm:p-4 dark:border-slate-700/60 dark:hover:border-primary-600 ${
-                index === 4 ? "col-span-2 sm:col-span-1" : ""
-              }`}
+              className="group flex flex-col rounded-xl border border-slate-200 p-3.5 transition-colors hover:border-primary-400 hover:shadow-xs sm:p-4 dark:border-slate-700/60 dark:hover:border-primary-600"
             >
               <span className="mb-3 flex h-9 w-9 items-center justify-center rounded-lg bg-primary-50 text-primary-700 transition-transform group-hover:scale-105 dark:bg-primary-950/60 dark:text-primary-300">
                 <Icon name={m.icon as IconName} size={18} />

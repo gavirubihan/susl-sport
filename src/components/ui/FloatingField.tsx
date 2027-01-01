@@ -44,7 +44,7 @@ export default function FloatingField({
           aria-describedby={hasMessage ? messageId : undefined}
           aria-required={required || undefined}
           required={required}
-          className={`h-12 w-full rounded-lg border-0 bg-white px-3 py-2 text-base text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:outline-none md:text-sm dark:bg-slate-800 dark:text-slate-100 ${
+          className={`h-12 w-full rounded-lg border-0 bg-white px-3 py-2 text-base text-slate-900 transition-colors duration-150 placeholder:text-slate-400 focus:outline-none disabled:cursor-not-allowed disabled:text-slate-400 md:text-sm dark:bg-slate-800 dark:text-slate-100 dark:disabled:text-slate-500 ${
             prefix ? "pl-12" : ""
           } ${action ? "pr-12" : valid ? "pr-10" : "pr-3"} ${
             hasError

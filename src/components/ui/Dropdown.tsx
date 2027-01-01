@@ -481,7 +481,10 @@ export default function Dropdown(props: DropdownProps) {
             }`}
           >
             <legend className="invisible block h-[12px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-xs font-semibold leading-none">
-              <span>{label}</span>
+              <span>
+                {label}
+                {required ? " *" : ""}
+              </span>
             </legend>
           </fieldset>
         )}
@@ -501,6 +504,11 @@ export default function Dropdown(props: DropdownProps) {
             id={labelId}
           >
             {label}
+            {required && (
+              <span aria-hidden="true" className="ml-0.5 text-red-600 dark:text-red-400">
+                *
+              </span>
+            )}
           </label>
         )}
       </div>

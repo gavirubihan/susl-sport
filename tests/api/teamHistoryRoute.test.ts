@@ -145,6 +145,7 @@ describe("GET /api/team-history & deleteHistoryBySport", () => {
           position: "Midfielder",
           category: "Captain",
           jerseyNumber: "10",
+          gender: "Male",
           faculty: "Computing",
           batch: "3rd Year",
           contactNumber: "0771234567",
@@ -190,6 +191,8 @@ describe("GET /api/team-history & deleteHistoryBySport", () => {
       "football_2024-2025",
       "football_2023-2024",
     ]);
+    expect(json.data[0].members[0].gender).toBe("Male");
+    expect(json.data[1].members[0].gender).toBeNull();
   });
 
   it("filters by year using either YYYY/YYYY or YYYY-YYYY format", async () => {

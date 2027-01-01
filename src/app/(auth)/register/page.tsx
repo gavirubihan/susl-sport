@@ -185,7 +185,7 @@ export default function RegisterPage() {
         </div>
       )}
 
-      <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
+      <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit}>
         <FloatingField
           autoComplete="name"
           error={
@@ -414,6 +414,11 @@ export default function RegisterPage() {
             I agree to the university sports regulations and code of conduct.
           </span>
         </label>
+        {submitted && !form.terms && (
+          <span role="alert" className="-mt-2 px-1 text-xs text-red-600 dark:text-red-400">
+            Please agree to the university sports regulations to continue
+          </span>
+        )}
 
         <Button
           variant="primary"
