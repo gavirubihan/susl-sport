@@ -207,6 +207,12 @@ describe("M6 API routes & cross-member helpers", () => {
     });
     dbStore.set("sports/football", { name: "Football", status: "active" });
     dbStore.set("sports/badminton", { name: "Badminton", status: "active" });
+    dbStore.set("registrations/22CIS0275_football", {
+      indexNo: "22CIS0275",
+      sportId: "football",
+      studentUid: "stu-1",
+      status: "active",
+    });
   });
 
   it("POST /api/admin-assignments creates assignment, rejects duplicates (409), and reactivates revoked", async () => {
@@ -255,6 +261,45 @@ describe("M6 API routes & cross-member helpers", () => {
       emptyCtx
     );
     expect(res.status).toBe(403);
+  });
+
+  it("POST /api/admin-assignments rejects assigning a student not registered for the sport (400)", async () => {
+    const res = await assignmentsPOST(
+      new NextRequest("http://localhost:4000/api/admin-assignments", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ indexNo: "22CIS0275", sportId: "badminton" }),
+      }),
+      emptyCtx
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.code).toBe("NOT_REGISTERED_FOR_SPORT");
+    expect(dbStore.has("adminAssignments/22CIS0275_badminton")).toBe(false);
+    expect(mockSyncSportIds).not.toHaveBeenCalled();
+  });
+
+  it("POST /api/admin-assignments rejects cancelled and waitlisted registrations (400)", async () => {
+    for (const status of ["cancelled", "waitlisted"] as const) {
+      dbStore.set("registrations/22CIS0275_badminton", {
+        indexNo: "22CIS0275",
+        sportId: "badminton",
+        studentUid: "stu-1",
+        status,
+      });
+
+      const res = await assignmentsPOST(
+        new NextRequest("http://localhost:4000/api/admin-assignments", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ indexNo: "22CIS0275", sportId: "badminton" }),
+        }),
+        emptyCtx
+      );
+      expect(res.status).toBe(400);
+      expect((await res.json()).error.code).toBe("NOT_REGISTERED_FOR_SPORT");
+      expect(dbStore.has("adminAssignments/22CIS0275_badminton")).toBe(false);
+      expect(mockSyncSportIds).not.toHaveBeenCalled();
+    }
   });
 
   it("revokeAllForSport revokes all active assignments for the target sport only", async () => {
