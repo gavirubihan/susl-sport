@@ -1167,235 +1167,229 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               </div>
             )}
 
-            {/* Step 2: Editable Roster Details */}
+            {/* Step 2: Student Details & Squad Details */}
             {(editingMember || selectedStudent) && (
-              <>
-                <FloatingField
-                  disabled={!editingMember}
-                  helper={
-                    editingMember
-                      ? "Shown publicly on the sport roster — editable"
-                      : "Verified from student registration"
-                  }
-                  id="rosterMemberName"
-                  label="Full Name"
-                  onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
-                  required
-                  type="text"
-                  value={draft.fullName}
-                />
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <Dropdown
-                    fullWidth
-                    id="rosterRole"
-                    label="Team Role"
-                    onChange={(val) => {
-                      const nextRole = val as TeamRole;
-                      setDraft((c) => ({
-                        ...c,
-                        role: nextRole,
-                        publicContactEmail:
-                          nextRole === "Captain" ? (studentOtherEmail ?? "") : "",
-                      }));
-                    }}
-                    options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
-                    size="lg"
-                    value={draft.role}
-                  />
-                  {resolvingStudentDetails && (!editingMember || editingMember.gender === null) ? (
+              <div className="flex flex-col gap-5">
+                {/* Student Details (auto-filled from registration) */}
+                <div className="flex flex-col gap-3.5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <FloatingField
-                      disabled
-                      helper="Checking student registration..."
-                      id="rosterGender"
-                      label="Gender"
-                      onChange={() => {}}
-                      type="text"
-                      value="Loading..."
-                    />
-                  ) : genderNeedsManualSelect && (!editingMember || editingMember.gender === null) ? (
-                    <Dropdown
-                      fullWidth
-                      helper="Student profile has no gender — select team"
-                      id="rosterGender"
-                      label="Gender"
-                      onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
-                      options={GENDERS.map((g) => ({ value: g, label: g }))}
-                      placeholder="Select gender"
+                      disabled={!editingMember}
+                      id="rosterMemberName"
+                      label="Full Name"
+                      onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
                       required
-                      size="lg"
-                      value={draft.gender}
+                      type="text"
+                      value={draft.fullName}
                     />
-                  ) : (
                     <FloatingField
                       disabled
-                      helper="From student registration"
-                      id="rosterGender"
-                      label="Gender"
+                      id="rosterIndexNo"
+                      label="Linked Index No."
                       onChange={() => {}}
                       type="text"
-                      value={draft.gender}
+                      value={draft.linkedIndexNo}
                     />
-                  )}
-                </div>
+                  </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <FloatingField
-                    id="rosterJersey"
-                    label="Jersey No."
-                    onChange={(e) => setDraft((c) => ({ ...c, jerseyNumber: e.target.value }))}
-                    placeholder="e.g. 10"
-                    type="text"
-                    value={draft.jerseyNumber}
-                  />
-                  <FloatingField
-                    disabled
-                    helper="Verified from sport registration"
-                    id="rosterIndexNo"
-                    label="Linked Index No."
-                    onChange={() => {}}
-                    type="text"
-                    value={draft.linkedIndexNo}
-                  />
-                  <Dropdown
-                    fullWidth
-                    id="rosterStatus"
-                    label="Status"
-                    onChange={(val) => setDraft((c) => ({ ...c, status: val as TeamMemberStatus }))}
-                    options={TEAM_MEMBER_STATUSES.map((s) => ({
-                      value: s,
-                      label: s === "active" ? "Active" : "Inactive",
-                    }))}
-                    size="lg"
-                    value={draft.status}
-                  />
-                </div>
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    {resolvingStudentDetails && (!editingMember || editingMember.gender === null) ? (
+                      <FloatingField
+                        disabled
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={() => {}}
+                        type="text"
+                        value="Loading..."
+                      />
+                    ) : genderNeedsManualSelect && (!editingMember || editingMember.gender === null) ? (
+                      <Dropdown
+                        fullWidth
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={(val) => setDraft((c) => ({ ...c, gender: val as Gender }))}
+                        options={GENDERS.map((g) => ({ value: g, label: g }))}
+                        placeholder="Select gender"
+                        required
+                        size="lg"
+                        value={draft.gender}
+                      />
+                    ) : (
+                      <FloatingField
+                        disabled
+                        id="rosterGender"
+                        label="Gender"
+                        onChange={() => {}}
+                        type="text"
+                        value={draft.gender}
+                      />
+                    )}
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  {resolvingStudentDetails &&
-                  (!editingMember ||
-                    !editingMember.faculty ||
-                    !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
-                    <FloatingField
-                      disabled
-                      helper="Checking student registration..."
-                      id="rosterFaculty"
-                      label="Faculty"
-                      onChange={() => {}}
-                      type="text"
-                      value="Loading..."
-                    />
-                  ) : facultyNeedsManualSelect &&
+                    {resolvingStudentDetails &&
                     (!editingMember ||
                       !editingMember.faculty ||
                       !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
-                    <Dropdown
-                      fullWidth
-                      helper="Student profile has no faculty — select faculty"
-                      id="rosterFaculty"
-                      label="Faculty"
-                      onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
-                      options={SUSL_FACULTIES.map((f) => ({ value: f, label: f }))}
-                      placeholder="Select faculty"
-                      size="lg"
-                      value={draft.faculty}
+                      <FloatingField
+                        disabled
+                        id="rosterFaculty"
+                        label="Faculty"
+                        onChange={() => {}}
+                        type="text"
+                        value="Loading..."
+                      />
+                    ) : facultyNeedsManualSelect &&
+                      (!editingMember ||
+                        !editingMember.faculty ||
+                        !(SUSL_FACULTIES as readonly string[]).includes(editingMember.faculty)) ? (
+                      <Dropdown
+                        fullWidth
+                        id="rosterFaculty"
+                        label="Faculty"
+                        onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
+                        options={SUSL_FACULTIES.map((f) => ({ value: f, label: f }))}
+                        placeholder="Select faculty"
+                        size="lg"
+                        value={draft.faculty}
+                      />
+                    ) : (
+                      <FloatingField
+                        disabled
+                        id="rosterFaculty"
+                        label="Faculty"
+                        onChange={() => {}}
+                        type="text"
+                        value={draft.faculty}
+                      />
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                    <FloatingField
+                      disabled={!editingMember}
+                      helper="Admins only"
+                      id="rosterContact"
+                      label="Private Contact Number"
+                      onChange={(e) => setDraft((c) => ({ ...c, contactNumber: e.target.value }))}
+                      placeholder="e.g. 0771234567"
+                      type="tel"
+                      value={draft.contactNumber}
                     />
-                  ) : (
                     <FloatingField
                       disabled
-                      helper="From student registration"
-                      id="rosterFaculty"
-                      label="Faculty"
+                      helper={
+                        resolvingStudentDetails
+                          ? undefined
+                          : !(studentOtherEmail ?? (draft.role === "Captain" ? draft.publicContactEmail : null))
+                            ? "No personal email added"
+                            : draft.role === "Captain"
+                              ? "Public for Captain"
+                              : "Public only for Captain"
+                      }
+                      id="rosterPublicEmail"
+                      label="Public Contact Email"
                       onChange={() => {}}
-                      type="text"
-                      value={draft.faculty}
-                    />
-                  )}
-                  <Dropdown
-                    fullWidth
-                    id="rosterBatch"
-                    label="Batch"
-                    onChange={(val) => setDraft((c) => ({ ...c, batch: val }))}
-                    options={[
-                      { value: "", label: "Not specified" },
-                      ...BATCHES.map((b) => ({ value: b, label: b })),
-                    ]}
-                    size="lg"
-                    value={draft.batch}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FloatingField
-                    disabled={!editingMember}
-                    helper="Stored privately (admins only)"
-                    id="rosterContact"
-                    label="Private Contact Number"
-                    onChange={(e) => setDraft((c) => ({ ...c, contactNumber: e.target.value }))}
-                    placeholder="e.g. 0771234567"
-                    type="tel"
-                    value={draft.contactNumber}
-                  />
-                  <FloatingField
-                    disabled
-                    helper={
-                      resolvingStudentDetails
-                        ? "Checking student profile..."
-                        : !(studentOtherEmail ?? (draft.role === "Captain" ? draft.publicContactEmail : null))
-                          ? "No personal email added"
+                      type="email"
+                      value={
+                        resolvingStudentDetails
+                          ? "Loading..."
                           : draft.role === "Captain"
-                            ? "Shown publicly for Captain"
-                            : "Saved publicly only when Team Role is Captain"
-                    }
-                    id="rosterPublicEmail"
-                    label="Public Contact Email"
-                    onChange={() => {}}
-                    type="email"
-                    value={
-                      resolvingStudentDetails
-                        ? "Loading..."
-                        : draft.role === "Captain"
-                          ? draft.publicContactEmail
-                          : (studentOtherEmail ?? "")
-                    }
-                  />
+                            ? draft.publicContactEmail
+                            : (studentOtherEmail ?? "")
+                      }
+                    />
+                  </div>
                 </div>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <FloatingField
-                    id="rosterAppearances"
-                    label="Appearances"
-                    onChange={(e) => setDraft((c) => ({ ...c, appearances: e.target.value }))}
-                    placeholder="Optional"
-                    type="number"
-                    value={draft.appearances}
-                  />
-                  <FloatingField
-                    id="rosterPreferred"
-                    label="Preferred Foot / Hand"
-                    onChange={(e) => setDraft((c) => ({ ...c, preferredFoot: e.target.value }))}
-                    placeholder="e.g. Right"
-                    type="text"
-                    value={draft.preferredFoot}
-                  />
-                </div>
+                {/* Squad Details (editable by admin) */}
+                <div className="flex flex-col gap-3.5">
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <Dropdown
+                      fullWidth
+                      id="rosterRole"
+                      label="Team Role"
+                      onChange={(val) => {
+                        const nextRole = val as TeamRole;
+                        setDraft((c) => ({
+                          ...c,
+                          role: nextRole,
+                          publicContactEmail:
+                            nextRole === "Captain" ? (studentOtherEmail ?? "") : "",
+                        }));
+                      }}
+                      options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
+                      size="lg"
+                      value={draft.role}
+                    />
+                    <FloatingField
+                      id="rosterJersey"
+                      label="Jersey No."
+                      onChange={(e) => setDraft((c) => ({ ...c, jerseyNumber: e.target.value }))}
+                      placeholder="e.g. 10"
+                      type="text"
+                      value={draft.jerseyNumber}
+                    />
+                    <Dropdown
+                      fullWidth
+                      id="rosterStatus"
+                      label="Status"
+                      onChange={(val) => setDraft((c) => ({ ...c, status: val as TeamMemberStatus }))}
+                      options={TEAM_MEMBER_STATUSES.map((s) => ({
+                        value: s,
+                        label: s === "active" ? "Active" : "Inactive",
+                      }))}
+                      size="lg"
+                      value={draft.status}
+                    />
+                  </div>
 
-                <div className="flex flex-col gap-1">
-                  <label
-                    htmlFor="rosterBio"
-                    className="text-xs font-semibold text-slate-600 dark:text-slate-400"
-                  >
-                    Public Player Bio (optional)
-                  </label>
-                  <textarea
-                    id="rosterBio"
-                    rows={2}
-                    className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
-                    value={draft.bio}
-                  />
+                  <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
+                    <Dropdown
+                      fullWidth
+                      id="rosterBatch"
+                      label="Batch"
+                      onChange={(val) => setDraft((c) => ({ ...c, batch: val }))}
+                      options={[
+                        { value: "", label: "Not specified" },
+                        ...BATCHES.map((b) => ({ value: b, label: b })),
+                      ]}
+                      size="lg"
+                      value={draft.batch}
+                    />
+                    <FloatingField
+                      id="rosterAppearances"
+                      label="Appearances"
+                      onChange={(e) => setDraft((c) => ({ ...c, appearances: e.target.value }))}
+                      placeholder="Optional"
+                      type="number"
+                      value={draft.appearances}
+                    />
+                    <FloatingField
+                      id="rosterPreferred"
+                      label="Preferred Foot / Hand"
+                      onChange={(e) => setDraft((c) => ({ ...c, preferredFoot: e.target.value }))}
+                      placeholder="e.g. Right"
+                      type="text"
+                      value={draft.preferredFoot}
+                    />
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="rosterBio"
+                      className="text-xs font-semibold text-slate-600 dark:text-slate-400"
+                    >
+                      Public Player Bio (optional)
+                    </label>
+                    <textarea
+                      id="rosterBio"
+                      rows={2}
+                      className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
+                      value={draft.bio}
+                    />
+                  </div>
                 </div>
-              </>
+              </div>
             )}
 
             {formError && (
