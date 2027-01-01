@@ -3,6 +3,10 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "packageManager": "pnpm@12.8.1",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "free-port": "node scripts/free-port.mjs 4000",
     "predev": "node scripts/free-port.mjs 4000",
