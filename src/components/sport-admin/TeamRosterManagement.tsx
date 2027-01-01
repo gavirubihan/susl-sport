@@ -98,7 +98,7 @@ const EMPTY_DRAFT: MemberDraft = {
   bio: "",
 };
 
-type GenderFilter = "all" | "boys" | "girls" | "unassigned";
+type GenderFilter = "all" | "boys" | "girls";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -197,12 +197,10 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
   const boysCount = members.filter((m) => m.gender === "Male").length;
   const girlsCount = members.filter((m) => m.gender === "Female").length;
-  const unassignedGenderCount = members.filter((m) => m.gender === null).length;
 
   const filteredMembers = members.filter((m) => {
     if (genderFilter === "boys") return m.gender === "Male";
     if (genderFilter === "girls") return m.gender === "Female";
-    if (genderFilter === "unassigned") return m.gender === null;
     return true;
   });
 
@@ -649,7 +647,6 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               { key: "all", label: "All", count: members.length },
               { key: "boys", label: "Boys", count: boysCount },
               { key: "girls", label: "Girls", count: girlsCount },
-              { key: "unassigned", label: "Unassigned", count: unassignedGenderCount },
             ] as const
           ).map((tab) => {
             const active = genderFilter === tab.key;
