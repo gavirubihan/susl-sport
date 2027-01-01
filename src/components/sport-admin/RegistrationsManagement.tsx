@@ -8,12 +8,14 @@ import Modal from "../ui/Modal";
 import EmptyState from "../ui/EmptyState";
 import { ResponsiveTableSkeleton } from "../ui/Skeleton";
 import { useAdminReady } from "../layout/AdminAuthContext";
+import { useAuth } from "@/hooks/useAuth";
 import Icon from "../icons/Icon";
 import {
   exportRegistrationsCsv,
   listSportRegistrations,
   setRegistrationStatus,
 } from "@/lib/services/registrations";
+import { assignAdmin, listAssignments, revokeAdmin } from "@/lib/services/assignments";
 import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
 import type { RegistrationRecord, RegistrationStatus } from "@/lib/contracts/registrations";
 
@@ -23,6 +25,7 @@ export type RegistrationsManagementProps = {
 
 export default function RegistrationsManagement({ sport }: RegistrationsManagementProps) {
   const adminReady = useAdminReady();
+  const { isSuperAdmin } = useAuth();
   const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
   const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -34,6 +37,87 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedRegistration, setSelectedRegistration] = useState<RegistrationRecord | null>(null);
+
+  const [activeAdminIndexes, setActiveAdminIndexes] = useState<Set<string>>(() => new Set());
+  const [promoteTarget, setPromoteTarget] = useState<RegistrationRecord | null>(null);
+  const [promoting, setPromoting] = useState(false);
+  const [promoteError, setPromoteError] = useState("");
+  const [promoteSuccess, setPromoteSuccess] = useState("");
+
+  const [revokeTarget, setRevokeTarget] = useState<RegistrationRecord | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const [revokeError, setRevokeError] = useState("");
+
+  useEffect(() => {
+    if (!adminReady) return;
+    let mounted = true;
+    listAssignments({ sportId, status: "active" })
+      .then((records) => {
+        if (!mounted) return;
+        setActiveAdminIndexes(
+          new Set(records.map((r) => r.indexNo.trim().toUpperCase()).filter(Boolean))
+        );
+      })
+      .catch((err) => {
+        console.warn("Failed to load active sport admins:", err);
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [adminReady, sportId]);
+
+  const sportLabel = sportId
+    .split("-")
+    .map((part) => (part ? part[0].toUpperCase() + part.slice(1) : ""))
+    .join(" ");
+
+  const handleConfirmPromote = async () => {
+    if (!promoteTarget || promoting) return;
+    setPromoting(true);
+    setPromoteError("");
+    setPromoteSuccess("");
+    try {
+      await assignAdmin(promoteTarget.indexNo, sportId);
+      const upperIndex = promoteTarget.indexNo.trim().toUpperCase();
+      setActiveAdminIndexes((prev) => new Set(prev).add(upperIndex));
+      setPromoteSuccess(
+        `${promoteTarget.fullName} has been promoted to ${sportLabel} Sport Admin. Access activates automatically on next tab focus or sign-in.`
+      );
+      setPromoteTarget(null);
+    } catch (err) {
+      setPromoteError(
+        err instanceof Error ? err.message : "Failed to promote student to Sport Admin."
+      );
+    } finally {
+      setPromoting(false);
+    }
+  };
+
+  const handleConfirmRevoke = async () => {
+    if (!revokeTarget || revoking) return;
+    setRevoking(true);
+    setRevokeError("");
+    setPromoteSuccess("");
+    try {
+      await revokeAdmin(revokeTarget.indexNo, sportId);
+      const upperIndex = revokeTarget.indexNo.trim().toUpperCase();
+      setActiveAdminIndexes((prev) => {
+        const next = new Set(prev);
+        next.delete(upperIndex);
+        return next;
+      });
+      setPromoteSuccess(
+        `Revoked ${sportLabel} Sport Admin access for ${revokeTarget.fullName}. Their session has been invalidated.`
+      );
+      setRevokeTarget(null);
+    } catch (err) {
+      setRevokeError(
+        err instanceof Error ? err.message : "Failed to revoke Sport Admin access."
+      );
+    } finally {
+      setRevoking(false);
+    }
+  };
 
   const fetchPage = useCallback(
     async (cursor?: string) => {
@@ -179,6 +263,26 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
         </div>
       </div>
 
+      {promoteSuccess && (
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
+        >
+          <span className="flex items-center gap-2">
+            <Icon name="check" size={16} className="shrink-0" />
+            <span>{promoteSuccess}</span>
+          </span>
+          <button
+            aria-label="Dismiss notification"
+            className="cursor-pointer rounded p-1 text-emerald-700 hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+            onClick={() => setPromoteSuccess("")}
+            type="button"
+          >
+            <Icon name="x" size={14} />
+          </button>
+        </div>
+      )}
+
       {/* Registrations Table Card */}
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-6 py-3 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
@@ -204,14 +308,11 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
           <ResponsiveTableSkeleton
             rows={4}
             headers={[
-              "Index Number",
-              "Name",
-              "Faculty",
-              "Email",
-              "Mobile",
-              "Registered Date",
+              "Student",
+              "Contact",
+              "Registered",
               "Status",
-              { label: "Actions", align: "right" },
+              { label: "Action", align: "right" },
             ]}
           />
         ) : registrations.length ? (
@@ -226,8 +327,14 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                         {getInitials(registration.fullName || registration.indexNo)}
                       </span>
                       <div className="min-w-0">
-                        <strong className="block truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                          {registration.fullName}
+                        <strong className="flex flex-wrap items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-slate-100">
+                          <span className="truncate">{registration.fullName}</span>
+                          {activeAdminIndexes.has(registration.indexNo.trim().toUpperCase()) && (
+                            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold text-primary-700 dark:bg-primary-950/70 dark:text-primary-300">
+                              <Icon name="shield" size={10} />
+                              <span>Sport Admin</span>
+                            </span>
+                          )}
                         </strong>
                         <span className="block truncate font-mono text-xs text-slate-500 dark:text-slate-400">
                           {registration.indexNo}
@@ -279,90 +386,123 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
 
             {/* Desktop table */}
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[780px] text-left text-sm">
-                <thead className="border-b border-slate-100 bg-slate-50/30 text-xs font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-slate-100 bg-slate-50/40 text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-400">
                   <tr>
-                    <th className="px-6 py-3.5">Index Number</th>
-                    <th className="px-6 py-3.5">Name</th>
-                    <th className="px-6 py-3.5">Faculty</th>
-                    <th className="px-6 py-3.5">Email</th>
-                    <th className="px-6 py-3.5">Mobile</th>
-                    <th className="px-6 py-3.5">Registered Date</th>
-                    <th className="px-6 py-3.5">Status</th>
-                    <th className="px-6 py-3.5 text-right">
-                      <span className="sr-only">Actions</span>
-                    </th>
+                    <th className="whitespace-nowrap px-5 py-3">Student</th>
+                    <th className="whitespace-nowrap px-4 py-3">Contact</th>
+                    <th className="whitespace-nowrap px-4 py-3">Registered</th>
+                    <th className="whitespace-nowrap px-4 py-3">Status</th>
+                    <th className="whitespace-nowrap px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                  {registrations.map((registration) => (
-                    <tr
-                      key={registration.regId}
-                      onClick={() => setSelectedRegistration(registration)}
-                      className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
-                    >
-                      <td className="px-6 py-3.5 font-mono font-bold text-slate-900 dark:text-slate-100">
-                        {registration.indexNo}
-                      </td>
-                      <td className="px-6 py-3.5">
-                        <div className="flex items-center gap-2.5">
-                          <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                            {getInitials(registration.fullName || registration.indexNo)}
-                          </span>
-                          <span className="font-semibold text-slate-800 dark:text-slate-200">
-                            {registration.fullName}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-600 dark:text-slate-300">
-                        {registration.faculty || "—"}
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
-                        {registration.universityEmail}
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
-                        +94 {registration.phone}
-                      </td>
-                      <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
-                        {formatIsoDate(registration.registeredAt)}
-                      </td>
-                      <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
-                        <Dropdown
-                          ariaLabel={`Change status for ${registration.fullName}`}
-                          disabled={updatingId === registration.regId}
-                          onChange={(value) =>
-                            void updateStatus(registration.regId, value as RegistrationStatus)
-                          }
-                          options={[
-                            { value: "active", label: "Active" },
-                            { value: "waitlisted", label: "Waitlisted" },
-                            { value: "cancelled", label: "Cancelled" },
-                          ]}
-                          size="xs"
-                          tone={
-                            registration.status === "active"
-                              ? "success"
-                              : registration.status === "cancelled"
-                              ? "danger"
-                              : "neutral"
-                          }
-                          value={registration.status}
-                          variant="pill"
-                        />
-                      </td>
-                      <td className="px-6 py-3.5 text-right">
-                        <IconButton
-                          label={`View details for ${registration.fullName}`}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            setSelectedRegistration(registration);
-                          }}
-                        >
-                          <Icon name="chevron" size={16} />
-                        </IconButton>
-                      </td>
-                    </tr>
-                  ))}
+                  {registrations.map((registration) => {
+                    const isAdmin = activeAdminIndexes.has(
+                      registration.indexNo.trim().toUpperCase()
+                    );
+                    return (
+                      <tr
+                        key={registration.regId}
+                        onClick={() => setSelectedRegistration(registration)}
+                        className="cursor-pointer transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                      >
+                        <td className="px-5 py-3">
+                          <div className="flex items-center gap-2 whitespace-nowrap">
+                            <span className="font-semibold text-slate-900 dark:text-slate-100">
+                              {registration.fullName}
+                            </span>
+                            {isAdmin && (
+                              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-primary-50 px-2 py-0.5 text-[10px] font-bold leading-none text-primary-700 dark:bg-primary-950/70 dark:text-primary-300">
+                                <Icon name="shield" size={10} />
+                                <span>Admin</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                            <span className="font-mono font-medium">{registration.indexNo}</span>
+                            {registration.faculty ? ` · ${registration.faculty}` : ""}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="whitespace-nowrap text-xs text-slate-700 dark:text-slate-300">
+                            {registration.universityEmail}
+                          </div>
+                          <div className="mt-0.5 whitespace-nowrap font-mono text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                            +94 {registration.phone}
+                          </div>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                          {formatIsoDate(registration.registeredAt)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                          <Dropdown
+                            ariaLabel={`Change status for ${registration.fullName}`}
+                            disabled={updatingId === registration.regId}
+                            onChange={(value) =>
+                              void updateStatus(registration.regId, value as RegistrationStatus)
+                            }
+                            options={[
+                              { value: "active", label: "Active" },
+                              { value: "waitlisted", label: "Waitlisted" },
+                              { value: "cancelled", label: "Cancelled" },
+                            ]}
+                            size="xs"
+                            tone={
+                              registration.status === "active"
+                                ? "success"
+                                : registration.status === "cancelled"
+                                ? "danger"
+                                : "neutral"
+                            }
+                            value={registration.status}
+                            variant="pill"
+                          />
+                        </td>
+                        <td className="whitespace-nowrap px-5 py-3 text-right">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {registration.status === "active" && !isAdmin && (
+                              <button
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-semibold text-primary-700 transition-colors hover:border-primary-300 hover:bg-primary-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/30 dark:border-slate-700 dark:bg-slate-800 dark:text-primary-300 dark:hover:border-primary-700 dark:hover:bg-primary-950/40"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setPromoteError("");
+                                  setPromoteTarget(registration);
+                                }}
+                                type="button"
+                              >
+                                <Icon name="shield" size={13} />
+                                <span>Promote</span>
+                              </button>
+                            )}
+                            {isSuperAdmin && isAdmin && (
+                              <button
+                                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-red-200/80 bg-red-50/50 px-2.5 text-xs font-semibold text-red-600 transition-colors hover:border-red-300 hover:bg-red-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500/30 dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-400 dark:hover:bg-red-950/60"
+                                onClick={(event) => {
+                                  event.stopPropagation();
+                                  setRevokeError("");
+                                  setRevokeTarget(registration);
+                                }}
+                                type="button"
+                              >
+                                <Icon name="trash" size={13} />
+                                <span>Revoke</span>
+                              </button>
+                            )}
+                            <IconButton
+                              label={`View details for ${registration.fullName}`}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setSelectedRegistration(registration);
+                              }}
+                            >
+                              <Icon name="chevron" size={16} />
+                            </IconButton>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -522,7 +662,50 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                 <p>Handle student contact information according to university privacy policy.</p>
               </div>
 
-              <footer className="mt-2 flex justify-end border-t border-slate-100 pt-4 dark:border-slate-800">
+              <footer className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeAdminIndexes.has(selectedRegistration.indexNo.trim().toUpperCase()) ? (
+                    isSuperAdmin ? (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                        onClick={() => {
+                          const target = selectedRegistration;
+                          setSelectedRegistration(null);
+                          setRevokeError("");
+                          setRevokeTarget(target);
+                        }}
+                        type="button"
+                      >
+                        <Icon name="trash" size={14} />
+                        <span>Revoke Admin</span>
+                      </Button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-50 px-3 py-1.5 text-xs font-semibold text-primary-700 dark:bg-primary-950/70 dark:text-primary-300">
+                        <Icon name="shield" size={14} />
+                        <span>Already Sport Admin</span>
+                      </span>
+                    )
+                  ) : (
+                    selectedRegistration.status === "active" && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          const target = selectedRegistration;
+                          setSelectedRegistration(null);
+                          setPromoteError("");
+                          setPromoteTarget(target);
+                        }}
+                        type="button"
+                      >
+                        <Icon name="shield" size={14} />
+                        <span>Promote to Admin</span>
+                      </Button>
+                    )
+                  )}
+                </div>
                 <Button
                   variant="ghost"
                   size="sm"
@@ -532,6 +715,151 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   Done
                 </Button>
               </footer>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Promote to Sport Admin Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(promoteTarget)}
+        onClose={() => {
+          if (!promoting) {
+            setPromoteTarget(null);
+            setPromoteError("");
+          }
+        }}
+        ariaLabelledBy="promote-admin-title"
+        size="sm"
+      >
+        {promoteTarget && (
+          <div className="flex flex-col items-center text-center">
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+              <Icon name="shield" size={24} />
+            </span>
+            <h2
+              id="promote-admin-title"
+              className="text-lg font-bold text-slate-900 dark:text-slate-100"
+            >
+              Promote to Sport Admin?
+            </h2>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+              Promote{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {promoteTarget.fullName}
+              </strong>{" "}
+              (<span className="font-mono">{promoteTarget.indexNo}</span>) to manage{" "}
+              <strong className="text-slate-900 dark:text-slate-100">{sportLabel}</strong>?
+            </p>
+            <p className="mt-3 rounded-lg bg-amber-50 p-3 text-left text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              This grants full Sport Admin access to {sportLabel} (details, roster, timetable,
+              events, registrations, and promoting co-admins). Only a Super Admin can revoke this
+              access.
+            </p>
+
+            {promoteError && (
+              <p
+                role="alert"
+                className="mt-3 w-full rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {promoteError}
+              </p>
+            )}
+
+            <div className="mt-5 flex w-full justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={promoting}
+                onClick={() => {
+                  setPromoteTarget(null);
+                  setPromoteError("");
+                }}
+                type="button"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={promoting}
+                onClick={() => void handleConfirmPromote()}
+                type="button"
+              >
+                {promoting ? "Promoting..." : "Confirm Promotion"}
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Revoke Sport Admin Confirmation Modal (Super Admin only) */}
+      <Modal
+        isOpen={Boolean(revokeTarget)}
+        onClose={() => {
+          if (!revoking) {
+            setRevokeTarget(null);
+            setRevokeError("");
+          }
+        }}
+        ariaLabelledBy="revoke-admin-title"
+        size="sm"
+      >
+        {revokeTarget && (
+          <div className="flex flex-col items-center text-center">
+            <span className="mb-3 grid h-12 w-12 place-items-center rounded-full bg-red-50 text-red-600 dark:bg-red-950 dark:text-red-400">
+              <Icon name="trash" size={24} />
+            </span>
+            <h2
+              id="revoke-admin-title"
+              className="text-lg font-bold text-slate-900 dark:text-slate-100"
+            >
+              Revoke Sport Admin?
+            </h2>
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
+              Remove{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {revokeTarget.fullName}
+              </strong>{" "}
+              (<span className="font-mono">{revokeTarget.indexNo}</span>) as Sport Admin for{" "}
+              <strong className="text-slate-900 dark:text-slate-100">{sportLabel}</strong>?
+            </p>
+            <small className="mt-2 text-xs text-slate-500 dark:text-slate-400">
+              Their {sportLabel} management access ends immediately and their refresh tokens will be
+              revoked.
+            </small>
+
+            {revokeError && (
+              <p
+                role="alert"
+                className="mt-3 w-full rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {revokeError}
+              </p>
+            )}
+
+            <div className="mt-5 flex w-full justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={revoking}
+                onClick={() => {
+                  setRevokeTarget(null);
+                  setRevokeError("");
+                }}
+                type="button"
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={revoking}
+                onClick={() => void handleConfirmRevoke()}
+                type="button"
+              >
+                {revoking ? "Revoking..." : "Confirm Revoke"}
+              </Button>
             </div>
           </div>
         )}

@@ -73,10 +73,21 @@ export async function assignSportAdmin(
     });
   });
 
+  let actorName = "Super Admin";
+  if (actor.role !== "superAdmin") {
+    if (actor.indexNo) {
+      const actorSnap = await adminDb.doc(`students/${actor.indexNo}`).get();
+      const rawName = actorSnap.exists ? String(actorSnap.get("fullName") ?? "").trim() : "";
+      actorName = rawName || actor.indexNo;
+    } else {
+      actorName = "Sport Admin";
+    }
+  }
+
   await syncSportIds(indexNo);
   await logActivityServer({
     actorUid: actor.uid,
-    actorName: "Super Admin",
+    actorName,
     action: "assignment.grant",
     sportId,
     targetId: assignmentRef.id,
