@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AirDatepicker from "air-datepicker";
+import localeEn from "air-datepicker/locale/en";
+import "air-datepicker/air-datepicker.css";
 import FloatingField from "@/components/ui/FloatingField";
 import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
@@ -25,6 +28,33 @@ export default function RegisterPage() {
   const [submitted, setSubmitted] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [passwordFocused, setPasswordFocused] = useState(false);
+  const dobWrapperRef = useRef<HTMLDivElement>(null);
+  const dobPickerRef = useRef<AirDatepicker<HTMLInputElement> | null>(null);
+
+  useEffect(() => {
+    const input = dobWrapperRef.current?.querySelector("input");
+    if (!input) return;
+
+    const picker = new AirDatepicker(input, {
+      classes: "susl-datepicker",
+      locale: localeEn,
+      dateFormat: "yyyy-MM-dd",
+      view: "years",
+      maxDate: new Date(),
+      autoClose: true,
+      position: "bottom left",
+      onSelect({ formattedDate }) {
+        const value = typeof formattedDate === "string" ? formattedDate : "";
+        setForm((current) => ({ ...current, dob: value }));
+      },
+    });
+
+    dobPickerRef.current = picker;
+    return () => {
+      picker.destroy();
+      dobPickerRef.current = null;
+    };
+  }, []);
 
   const indexValid = /^\d{2}[A-Za-z]{2,4}\d{4}$/.test(form.index);
   const universityEmailValid = /^[A-Za-z0-9._%+-]+@ms\.sab\.ac\.lk$/i.test(form.universityEmail);
@@ -104,16 +134,40 @@ export default function RegisterPage() {
             value={form.index}
           />
 
-          <FloatingField
-            error={submitted && !form.dob ? "Date of birth is required" : ""}
-            id="dob"
-            label="Date of Birth"
-            onChange={(event) => update("dob", event.target.value)}
-            required
-            type="date"
-            valid={Boolean(form.dob)}
-            value={form.dob}
-          />
+          <div ref={dobWrapperRef}>
+            <FloatingField
+              action={
+                <button
+                  aria-label="Open date of birth picker"
+                  className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                  onClick={() => {
+                    const picker = dobPickerRef.current;
+                    if (!picker) return;
+                    if (picker.visible) {
+                      picker.hide();
+                    } else {
+                      picker.show();
+                    }
+                  }}
+                  type="button"
+                >
+                  <Icon name="calendar" size={16} />
+                </button>
+              }
+              autoComplete="bday"
+              className="[&_input]:cursor-pointer"
+              error={submitted && !form.dob ? "Date of birth is required" : ""}
+              id="dob"
+              label="Date of Birth"
+              onChange={() => {}}
+              placeholder="YYYY-MM-DD"
+              readOnly
+              required
+              type="text"
+              valid={Boolean(form.dob)}
+              value={form.dob}
+            />
+          </div>
         </div>
 
         <Dropdown
