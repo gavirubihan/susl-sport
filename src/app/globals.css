@@ -1,13 +1,125 @@
 @import "tailwindcss";
 @config "../../tailwind.config.js";
 
+@theme inline {
+  --font-sans: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-display: var(--font-plus-jakarta), var(--font-inter), system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
   --maroon: #7a1e2b;
   --maroon-dark: #621722;
 }
 
-body {
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+@layer base {
+  body {
+    font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-plus-jakarta), var(--font-inter), system-ui, sans-serif;
+    letter-spacing: -0.02em;
+  }
+}
+
+/* Hide native browser password reveal/clear icons so custom toggles don't duplicate */
+input::-ms-reveal,
+input::-ms-clear {
+  display: none;
+}
+
+/* Scoped Air Datepicker theme override used across all date fields */
+.air-datepicker.susl-datepicker {
+  --adp-font-family: var(--font-inter), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --adp-font-size: 13px;
+  --adp-padding: 6px;
+  --adp-z-index: 10050;
+  --adp-overlay-z-index: 10040;
+  font-variant-numeric: tabular-nums;
+  box-shadow:
+    0 20px 25px -5px rgb(15 23 42 / 0.14),
+    0 8px 10px -6px rgb(15 23 42 / 0.1);
+  --adp-background-color: #ffffff;
+  --adp-background-color-hover: #fbf4f5;
+  --adp-background-color-active: #f6e5e8;
+  --adp-color: #0f172a;
+  --adp-color-secondary: #64748b;
+  --adp-color-other-month: #94a3b8;
+  --adp-color-other-month-hover: #475569;
+  --adp-color-disabled: #cbd5e1;
+  --adp-accent-color: #7a1e2b;
+  --adp-color-current-date: #7a1e2b;
+  --adp-border-color: #e2e8f0;
+  --adp-border-color-inner: #e2e8f0;
+  --adp-border-color-inline: #e2e8f0;
+  --adp-border-radius: 12px;
+  --adp-cell-border-radius: 8px;
+  --adp-nav-arrow-color: #475569;
+  --adp-nav-color-secondary: #475569;
+  --adp-day-name-color: #64748b;
+  --adp-day-name-color-hover: #7a1e2b;
+  --adp-cell-background-color-hover: #fbf4f5;
+  --adp-cell-background-color-selected: #7a1e2b;
+  --adp-cell-background-color-selected-hover: #621722;
+  --adp-background-color-selected-other-month: #9b3242;
+  --adp-background-color-selected-other-month-focused: #7a1e2b;
+  --adp-btn-color: #7a1e2b;
+  --adp-btn-color-hover: #621722;
+  --adp-btn-background-color-hover: #fbf4f5;
+  --adp-btn-background-color-active: #f6e5e8;
+}
+
+.dark .air-datepicker.susl-datepicker {
+  box-shadow:
+    0 20px 25px -5px rgb(0 0 0 / 0.45),
+    0 8px 10px -6px rgb(0 0 0 / 0.35);
+  --adp-background-color: #1e293b;
+  --adp-background-color-hover: rgba(122, 30, 43, 0.25);
+  --adp-background-color-active: rgba(122, 30, 43, 0.35);
+  --adp-color: #f1f5f9;
+  --adp-color-secondary: #94a3b8;
+  --adp-color-other-month: #64748b;
+  --adp-color-other-month-hover: #cbd5e1;
+  --adp-color-disabled: #475569;
+  --adp-accent-color: #cd7f8e;
+  --adp-color-current-date: #cd7f8e;
+  --adp-border-color: #334155;
+  --adp-border-color-inner: #334155;
+  --adp-border-color-inline: #334155;
+  --adp-nav-arrow-color: #cbd5e1;
+  --adp-nav-color-secondary: #cbd5e1;
+  --adp-day-name-color: #94a3b8;
+  --adp-day-name-color-hover: #cd7f8e;
+  --adp-cell-background-color-hover: rgba(122, 30, 43, 0.25);
+  --adp-cell-background-color-selected: #9b3242;
+  --adp-cell-background-color-selected-hover: #7a1e2b;
+  --adp-background-color-selected-other-month: #7a1e2b;
+  --adp-background-color-selected-other-month-focused: #621722;
+  --adp-btn-color: #cd7f8e;
+  --adp-btn-color-hover: #f6e5e8;
+  --adp-btn-background-color-hover: rgba(122, 30, 43, 0.25);
+  --adp-btn-background-color-active: rgba(122, 30, 43, 0.35);
+}
+
+.air-datepicker.susl-datepicker .air-datepicker--pointer:after {
+  background: var(--adp-background-color);
+  border-top-color: var(--adp-border-color);
+  border-right-color: var(--adp-border-color);
+}
+
+.air-datepicker.susl-datepicker .air-datepicker-buttons {
+  gap: 6px;
+}
+
+.air-datepicker.susl-datepicker .air-datepicker-button {
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
 /* Utilities to cleanly hide native scrollbars */

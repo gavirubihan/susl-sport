@@ -1,37 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import FloatingField from "@/components/ui/FloatingField";
+import DatePickerField from "@/components/ui/DatePickerField";
 import Dropdown from "@/components/ui/Dropdown";
 import Button from "@/components/ui/Button";
 import Icon from "@/components/icons/Icon";
-import {
-  INDEX_NO_REGEX,
-  PHONE_9_DIGIT_REGEX,
-  UNIVERSITY_EMAIL_REGEX,
-} from "@/lib/contracts/auth";
-
-interface ApiEnvelope<T> {
-  ok: boolean;
-  data?: T;
-  error?: {
-    code: string;
-    message: string;
-    fields?: Record<string, string>;
-  };
-}
-
-function meetsPasswordPolicy(password: string): boolean {
-  if (password.length < 8 || password.length > 128) return false;
-  let classes = 0;
-  if (/[A-Z]/.test(password)) classes += 1;
-  if (/[a-z]/.test(password)) classes += 1;
-  if (/\d/.test(password)) classes += 1;
-  if (/[^A-Za-z0-9]/.test(password)) classes += 1;
-  return classes >= 3;
-}
 
 export default function RegisterPage() {
   const router = useRouter();
@@ -48,94 +24,42 @@ export default function RegisterPage() {
     terms: false,
   });
   const [submitted, setSubmitted] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [serverError, setServerError] = useState("");
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showPassword, setShowPassword] = useState(false);
+  const [passwordFocused, setPasswordFocused] = useState(false);
+  const maxDobDate = useMemo(() => new Date(), []);
 
-  const normalizedIndex = form.index.trim().toUpperCase();
-  const normalizedEmail = form.universityEmail.trim().toLowerCase();
-  const indexValid = INDEX_NO_REGEX.test(normalizedIndex);
-  const msLocalMismatch =
-    normalizedEmail.endsWith("@ms.sab.ac.lk") &&
-    indexValid &&
-    normalizedEmail.split("@")[0] !== normalizedIndex.toLowerCase();
-  const universityEmailValid =
-    UNIVERSITY_EMAIL_REGEX.test(normalizedEmail) && !msLocalMismatch;
-  const passwordValid = meetsPasswordPolicy(form.password);
-  const phoneValid = PHONE_9_DIGIT_REGEX.test(form.phone);
+  const indexValid = /^\d{2}[A-Za-z]{2,4}\d{4}$/.test(form.index);
+  const universityEmailValid = /^[A-Za-z0-9._%+-]+@ms\.sab\.ac\.lk$/i.test(form.universityEmail);
+  const passwordRules = [
+    { key: "length", label: "8+ characters", met: form.password.length >= 8 },
+    { key: "uppercase", label: "Uppercase letter", met: /[A-Z]/.test(form.password) },
+    { key: "number", label: "Number (0-9)", met: /\d/.test(form.password) },
+    { key: "symbol", label: "Special symbol", met: /[^A-Za-z0-9]/.test(form.password) },
+  ];
+  const passwordStrength = passwordRules.filter((rule) => rule.met).length;
+  const passwordValid = passwordStrength >= 3;
+  const showPasswordFeedback = passwordFocused;
 
   const update = (field: keyof typeof form, value: string | boolean) => {
     setForm((current) => ({ ...current, [field]: value }));
-    setServerError("");
-    setFieldErrors((prev) => {
-      if (!prev[field]) return prev;
-      const next = { ...prev };
-      delete next[field];
-      return next;
-    });
   };
 
-  const handleSubmit = async (event: FormEvent) => {
+  const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setSubmitted(true);
-    setServerError("");
-    setFieldErrors({});
-
     const valid =
-      form.fullName.trim().length >= 3 &&
+      form.fullName.trim().length > 2 &&
       indexValid &&
-      Boolean(form.dob) &&
-      (form.gender === "Male" || form.gender === "Female") &&
+      form.dob &&
+      form.gender &&
       universityEmailValid &&
-      phoneValid &&
+      /^\d{9}$/.test(form.phone) &&
       passwordValid &&
       form.password === form.confirmPassword &&
       form.terms;
 
-    if (!valid) return;
-
-    setSubmitting(true);
-    try {
-      const res = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          fullName: form.fullName.trim(),
-          indexNo: normalizedIndex,
-          dob: form.dob,
-          gender: form.gender,
-          universityEmail: normalizedEmail,
-          otherEmail: form.otherEmail.trim() || null,
-          phone: form.phone,
-          password: form.password,
-        }),
-      });
-
-      const json = (await res.json().catch(() => null)) as ApiEnvelope<{
-        indexNo: string;
-        maskedEmail: string;
-      }> | null;
-
-      if (!res.ok || !json?.ok || !json.data) {
-        if (json?.error?.fields) {
-          setFieldErrors(json.error.fields);
-        }
-        setServerError(
-          json?.error?.message ?? "Registration failed. Please check your details and try again."
-        );
-        return;
-      }
-
-      router.push(
-        `/verify?indexNo=${encodeURIComponent(json.data.indexNo)}&email=${encodeURIComponent(
-          json.data.maskedEmail
-        )}`
-      );
-    } catch {
-      setServerError("Network error while creating your account. Please try again.");
-    } finally {
-      setSubmitting(false);
+    if (valid) {
+      router.push(`/verify?email=${encodeURIComponent(form.universityEmail)}`);
     }
   };
 
@@ -153,38 +77,24 @@ export default function RegisterPage() {
         </p>
       </div>
 
-      {serverError && (
-        <div
-          role="alert"
-          className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
-        >
-          {serverError}
-        </div>
-      )}
-
       <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
         <FloatingField
           autoComplete="name"
-          error={
-            fieldErrors.fullName ||
-            (submitted && form.fullName.trim().length < 3 ? "Please enter your full name" : "")
-          }
+          error={submitted && form.fullName.trim().length <= 2 ? "Please enter your full name" : ""}
           id="fullName"
           label="Full Name"
           onChange={(event) => update("fullName", event.target.value)}
           placeholder="Kasun Perera"
           required
           type="text"
-          valid={form.fullName.trim().length >= 3 && !fieldErrors.fullName}
+          valid={form.fullName.trim().length > 2}
           value={form.fullName}
         />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FloatingField
             autoCapitalize="characters"
-            error={
-              fieldErrors.indexNo || (submitted && !indexValid ? "Format: 22CIS0275" : "")
-            }
+            error={submitted && !indexValid ? "Format: 22CIS0275" : ""}
             helper="University index number"
             id="indexNumber"
             label="Index Number"
@@ -192,28 +102,26 @@ export default function RegisterPage() {
             placeholder="22CIS0275"
             required
             type="text"
-            valid={indexValid && !fieldErrors.indexNo}
+            valid={indexValid}
             value={form.index}
           />
 
-          <FloatingField
-            error={
-              fieldErrors.dob || (submitted && !form.dob ? "Date of birth is required" : "")
-            }
+          <DatePickerField
+            autoComplete="bday"
+            error={submitted && !form.dob ? "Date of birth is required" : ""}
             id="dob"
             label="Date of Birth"
-            onChange={(event) => update("dob", event.target.value)}
+            maxDate={maxDobDate}
+            onChange={(value) => update("dob", value)}
             required
-            type="date"
-            valid={Boolean(form.dob) && !fieldErrors.dob}
+            valid={Boolean(form.dob)}
             value={form.dob}
+            view="years"
           />
         </div>
 
         <Dropdown
-          error={
-            fieldErrors.gender || (submitted && !form.gender ? "Please select your gender" : "")
-          }
+          error={submitted && !form.gender ? "Please select your gender" : ""}
           fullWidth
           id="gender"
           label="Gender"
@@ -221,6 +129,7 @@ export default function RegisterPage() {
           options={[
             { value: "Male", label: "Male" },
             { value: "Female", label: "Female" },
+            { value: "Other", label: "Other" },
           ]}
           placeholder="Select gender"
           required
@@ -230,29 +139,21 @@ export default function RegisterPage() {
 
         <FloatingField
           autoComplete="email"
-          error={
-            fieldErrors.universityEmail ||
-            (submitted && msLocalMismatch
-              ? "For @ms.sab.ac.lk, the part before @ must match your index number"
-              : submitted && !universityEmailValid
-              ? "Must be a valid sab.ac.lk university email"
-              : "")
-          }
-          helper="Your official university email (e.g. @ms.sab.ac.lk or faculty domain)"
+          error={submitted && !universityEmailValid ? "Must end in @ms.sab.ac.lk" : ""}
+          helper="Your official university email"
           id="universityEmail"
           label="University Email"
           onChange={(event) => update("universityEmail", event.target.value)}
           placeholder="22cis0275@ms.sab.ac.lk"
           required
           type="email"
-          valid={universityEmailValid && !fieldErrors.universityEmail}
+          valid={universityEmailValid}
           value={form.universityEmail}
         />
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FloatingField
             autoComplete="email"
-            error={fieldErrors.otherEmail}
             helper="Optional backup email"
             id="otherEmail"
             label="Personal Email"
@@ -264,10 +165,7 @@ export default function RegisterPage() {
 
           <FloatingField
             autoComplete="tel"
-            error={
-              fieldErrors.phone ||
-              (submitted && !phoneValid ? "9 digits (e.g. 771234567)" : "")
-            }
+            error={submitted && !/^\d{9}$/.test(form.phone) ? "9 digits (e.g. 771234567)" : ""}
             id="phone"
             label="Mobile Number"
             onChange={(event) => update("phone", event.target.value.replace(/\D/g, "").slice(0, 9))}
@@ -275,44 +173,83 @@ export default function RegisterPage() {
             prefix="+94"
             required
             type="tel"
-            valid={phoneValid && !fieldErrors.phone}
+            valid={/^\d{9}$/.test(form.phone)}
             value={form.phone}
           />
         </div>
 
-        <FloatingField
-          action={
-            <button
-              aria-label={showPassword ? "Hide password" : "Show password"}
-              className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-              onClick={() => setShowPassword((visible) => !visible)}
-              type="button"
+        <div className="flex flex-col gap-2">
+          <FloatingField
+            action={
+              <button
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="grid h-8 w-8 cursor-pointer place-items-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+                onClick={() => setShowPassword((visible) => !visible)}
+                type="button"
+              >
+                <Icon name={showPassword ? "eye-off" : "eye"} size={17} />
+              </button>
+            }
+            aria-describedby="password-requirements"
+            autoComplete="new-password"
+            error={submitted && !passwordValid ? "Min 8 chars with uppercase & number" : ""}
+            helper={showPasswordFeedback ? undefined : "Meet at least 3 of 4 requirements"}
+            id="password"
+            label="Password"
+            onBlur={() => setPasswordFocused(false)}
+            onChange={(event) => update("password", event.target.value)}
+            onFocus={() => setPasswordFocused(true)}
+            required
+            type={showPassword ? "text" : "password"}
+            valid={passwordValid}
+            value={form.password}
+          />
+
+          {showPasswordFeedback && (
+            <ul
+              className="grid grid-cols-1 gap-x-4 gap-y-1.5 px-1 min-[380px]:grid-cols-2"
+              id="password-requirements"
             >
-              <Icon name={showPassword ? "eye-off" : "eye"} size={17} />
-            </button>
-          }
-          autoComplete="new-password"
-          error={
-            fieldErrors.password ||
-            (submitted && !passwordValid
-              ? "Min 8 chars with at least 3 of: uppercase, lowercase, digit, symbol"
-              : "")
-          }
-          helper="Min 8 chars with 3 of: uppercase, lowercase, number, symbol"
-          id="password"
-          label="Password"
-          onChange={(event) => update("password", event.target.value)}
-          required
-          type={showPassword ? "text" : "password"}
-          valid={passwordValid && !fieldErrors.password}
-          value={form.password}
-        />
+              {passwordRules.map((rule) => {
+                const showMissingError = submitted && !passwordValid && !rule.met;
+
+                return (
+                  <li
+                    className={`flex items-center gap-1.5 text-[11px] leading-tight transition-colors duration-150 ease-out motion-reduce:transition-none ${
+                      rule.met
+                        ? "font-medium text-green-700 dark:text-green-400"
+                        : showMissingError
+                        ? "text-red-600 dark:text-red-400"
+                        : "text-slate-500 dark:text-slate-400"
+                    }`}
+                    key={rule.key}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`grid h-3.5 w-3.5 shrink-0 place-items-center rounded-full border transition-colors duration-150 ease-out motion-reduce:transition-none ${
+                        rule.met
+                          ? "border-transparent bg-green-600/10 text-green-600 dark:bg-green-500/15 dark:text-green-400"
+                          : showMissingError
+                          ? "border-red-600/60 dark:border-red-500/60"
+                          : "border-slate-300 dark:border-slate-600"
+                      }`}
+                    >
+                      {rule.met && <Icon name="check" size={11} />}
+                    </span>
+                    <span>
+                      {rule.label}
+                      <span className="sr-only">{rule.met ? " (met)" : " (not met)"}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
 
         <FloatingField
           autoComplete="new-password"
-          error={
-            submitted && form.password !== form.confirmPassword ? "Passwords do not match" : ""
-          }
+          error={submitted && form.password !== form.confirmPassword ? "Passwords do not match" : ""}
           id="confirmPassword"
           label="Confirm Password"
           onChange={(event) => update("confirmPassword", event.target.value)}
@@ -322,7 +259,7 @@ export default function RegisterPage() {
           value={form.confirmPassword}
         />
 
-        <label className="mt-1 flex cursor-pointer items-start gap-2.5 text-xs text-slate-600 dark:text-slate-400">
+        <label className="flex items-start gap-2.5 text-xs text-slate-600 cursor-pointer dark:text-slate-400 mt-1">
           <input
             checked={form.terms}
             className="mt-0.5 rounded border-slate-300 text-primary-700 focus:ring-primary-700"
@@ -330,26 +267,20 @@ export default function RegisterPage() {
             required
             type="checkbox"
           />
-          <span>I agree to the university sports regulations and code of conduct.</span>
+          <span>
+            I agree to the university sports regulations and code of conduct.
+          </span>
         </label>
 
-        <Button
-          variant="primary"
-          type="submit"
-          disabled={submitting}
-          className="mt-3 w-full justify-center"
-        >
-          <span>{submitting ? "Registering..." : "Register & Send OTP"}</span>
-          {!submitting && <Icon name="arrow" size={17} />}
+        <Button variant="primary" type="submit" className="mt-3 w-full justify-center">
+          <span>Register &amp; Send Code</span>
+          <Icon name="arrow" size={17} />
         </Button>
       </form>
 
       <p className="mt-6 text-center text-xs text-slate-500 dark:text-slate-400">
         Already registered?{" "}
-        <Link
-          href="/login"
-          className="font-semibold text-primary-700 hover:underline dark:text-primary-400"
-        >
+        <Link href="/login" className="font-semibold text-primary-700 hover:underline dark:text-primary-400">
           Log in
         </Link>
       </p>

@@ -4,6 +4,7 @@ import SiteFooter from "@/components/layout/SiteFooter";
 import Hero from "@/components/home/Hero";
 import SectionHeading from "@/components/home/SectionHeading";
 import Icon, { type IconName } from "@/components/icons/Icon";
+import SportLogo from "@/components/icons/SportLogo";
 import { listPublicSports } from "@/lib/server/sports";
 import { listPublicEvents } from "@/lib/server/events";
 import { adminDb } from "@/lib/server/firebaseAdmin";
@@ -131,16 +132,25 @@ export default async function HomePage() {
                         </div>
                       </div>
 
-                      {/* Bottom Content: Title, Member Count, and Circular Arrow Button */}
-                      <div className="flex flex-1 items-center justify-between p-5 dark:bg-slate-900">
-                        <div>
-                          <h3 className="text-base font-bold text-slate-900 transition-colors group-hover:text-primary-700 dark:text-slate-100 dark:group-hover:text-primary-400">
-                            {sport.name}
-                          </h3>
-                          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-                            <Icon name="people" size={15} />
-                            <span>{sport.memberCount} registered</span>
-                          </p>
+                      {/* Bottom Content: Logo/Icon, Title, Member Count, and Circular Arrow Button */}
+                      <div className="flex flex-1 items-center justify-between gap-3 p-5 dark:bg-slate-900">
+                        <div className="flex min-w-0 items-center gap-3">
+                          <SportLogo
+                            logoUrl={sport.logoUrl}
+                            name={sport.name}
+                            slug={sport.slug}
+                            variant="tile"
+                            size="sm"
+                          />
+                          <div className="min-w-0">
+                            <h3 className="truncate text-base font-bold text-slate-900 transition-colors group-hover:text-primary-700 dark:text-slate-100 dark:group-hover:text-primary-400">
+                              {sport.name}
+                            </h3>
+                            <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
+                              <Icon name="people" size={15} />
+                              <span>{sport.memberCount} registered</span>
+                            </p>
+                          </div>
                         </div>
 
                         <span

@@ -129,3 +129,30 @@ export async function searchStudents(
     };
   });
 }
+
+/**
+ * Lists sport slugs where the given student currently has an active registration.
+ * Backed by the existing composite index `registrations (indexNo ASC, status ASC)`.
+ */
+export async function listStudentActiveRegisteredSportIds(indexNo: string): Promise<string[]> {
+  const normalized = indexNo.trim().toUpperCase();
+  if (!normalized) {
+    return [];
+  }
+
+  const snap = await getDocs(
+    query(
+      collection(db, "registrations"),
+      where("indexNo", "==", normalized),
+      where("status", "==", "active")
+    )
+  );
+
+  return [
+    ...new Set(
+      snap.docs
+        .map((d) => String(d.data()?.sportId ?? ""))
+        .filter(Boolean)
+    ),
+  ];
+}

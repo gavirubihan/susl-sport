@@ -4,11 +4,13 @@ import { Errors } from "@/lib/api/errors";
 import { requireActiveStudent, requireAdminOf } from "@/lib/server/auth";
 import {
   ALLOWED_UPLOAD_FORMATS,
+  UPLOAD_OUTPUT_FORMAT,
   uploadSignatureRequestSchema,
   type UploadPurpose,
 } from "@/lib/contracts/uploads";
 
 const SPORT_FOLDER_MAP: Record<Exclude<UploadPurpose, "profile-photo">, string> = {
+  "sport-logo": "logo",
   "sport-cover": "cover",
   "sport-gallery": "gallery",
   "event-post": "events",
@@ -50,6 +52,7 @@ export const POST = route(async (req) => {
   const signedParams: Record<string, string> = {
     allowed_formats: allowedFormatsStr,
     folder,
+    format: UPLOAD_OUTPUT_FORMAT,
     timestamp: String(timestamp),
     ...(uploadPreset ? { upload_preset: uploadPreset } : {}),
   };
@@ -63,6 +66,7 @@ export const POST = route(async (req) => {
     signature,
     folder,
     allowedFormats: [...ALLOWED_UPLOAD_FORMATS],
+    format: UPLOAD_OUTPUT_FORMAT,
     ...(uploadPreset ? { uploadPreset } : {}),
   };
 });

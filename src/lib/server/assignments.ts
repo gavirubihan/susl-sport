@@ -4,7 +4,7 @@ import { adminAuth, adminDb } from "./firebaseAdmin";
 import type { Caller } from "./auth";
 import { syncSportIds } from "./claims";
 import { logActivityServer } from "./activity";
-import { Errors } from "@/lib/api/errors";
+import { ApiError, Errors } from "@/lib/api/errors";
 import {
   toAdminAssignmentRecord,
   type AdminAssignmentRecord,
@@ -22,6 +22,7 @@ export async function assignSportAdmin(
 ): Promise<{ assignment: AdminAssignmentRecord; claimsRefreshRequired: true }> {
   const studentRef = adminDb.doc(`students/${indexNo}`);
   const sportRef = adminDb.doc(`sports/${sportId}`);
+  const regRef = adminDb.doc(`registrations/${indexNo}_${sportId}`);
   const assignmentRef = adminDb.doc(`adminAssignments/${indexNo}_${sportId}`);
 
   const [studentSnap, sportSnap] = await Promise.all([studentRef.get(), sportRef.get()]);
@@ -41,7 +42,19 @@ export async function assignSportAdmin(
 
   let previousStatus: string | null = null;
   await adminDb.runTransaction(async (tx) => {
-    const existing = await tx.get(assignmentRef);
+    const [regSnap, existing] = await Promise.all([tx.get(regRef), tx.get(assignmentRef)]);
+    const regStudentUid = regSnap.exists ? String(regSnap.get("studentUid") ?? "") : "";
+    if (
+      !regSnap.exists ||
+      regSnap.get("status") !== "active" ||
+      (studentUid && regStudentUid && regStudentUid !== studentUid)
+    ) {
+      throw new ApiError(
+        400,
+        "NOT_REGISTERED_FOR_SPORT",
+        `Student must have an active registration for ${sportName} before being assigned as a Sport Admin.`
+      );
+    }
     if (existing.exists && existing.get("status") === "active") {
       throw Errors.conflict("ASSIGNMENT_EXISTS", "This student is already an admin for this sport");
     }

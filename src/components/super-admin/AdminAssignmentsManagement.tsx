@@ -10,6 +10,7 @@ import Icon from "../icons/Icon";
 import {
   assignAdmin,
   listAssignments,
+  listStudentActiveRegisteredSportIds,
   revokeAdmin,
   searchStudents,
 } from "@/lib/services/assignments";
@@ -64,6 +65,9 @@ export default function AdminAssignmentsManagement() {
   const [searchResults, setSearchResults] = useState<StudentSearchHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<StudentSearchHit | null>(null);
+  const [registeredSportIds, setRegisteredSportIds] = useState<string[]>([]);
+  const [loadingRegisteredSports, setLoadingRegisteredSports] = useState(false);
+  const [registeredSportsError, setRegisteredSportsError] = useState("");
   const [selectedSportIds, setSelectedSportIds] = useState<string[]>([]);
   const [assigning, setAssigning] = useState(false);
   const [assignError, setAssignError] = useState("");
@@ -116,8 +120,59 @@ export default function AdminAssignmentsManagement() {
     return () => window.clearTimeout(timer);
   }, [assignModalOpen, studentPrefix, selectedStudent]);
 
+  // Fetch active sport registrations for the selected student so only eligible sports can be assigned
+  useEffect(() => {
+    if (!assignModalOpen || !selectedStudent) {
+      setRegisteredSportIds([]);
+      setLoadingRegisteredSports(false);
+      setRegisteredSportsError("");
+      setSelectedSportIds([]);
+      return;
+    }
+
+    let cancelled = false;
+    setLoadingRegisteredSports(true);
+    setRegisteredSportsError("");
+    setSelectedSportIds([]);
+
+    listStudentActiveRegisteredSportIds(selectedStudent.indexNo)
+      .then((ids) => {
+        if (!cancelled) setRegisteredSportIds(ids);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRegisteredSportIds([]);
+          setRegisteredSportsError(
+            "Could not verify this student's registered sports. Please try again."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRegisteredSports(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [assignModalOpen, selectedStudent]);
+
   const grouped = groupAssignments(rawAssignments);
   const sportNameBySlug = new Map(sports.map((s) => [s.slug, s.name]));
+  const alreadyAssignedSportIds = new Set(
+    rawAssignments
+      .filter((a) => selectedStudent && a.indexNo === selectedStudent.indexNo)
+      .map((a) => a.sportId)
+  );
+  const registeredSports = sports.filter((s) => registeredSportIds.includes(s.slug));
+  const assignableSportOptions = registeredSports.map((s) => {
+    const isAlreadyAssigned = alreadyAssignedSportIds.has(s.slug);
+    return {
+      value: s.slug,
+      label: isAlreadyAssigned ? `${s.name} (Already assigned)` : s.name,
+      disabled: isAlreadyAssigned,
+    };
+  });
+  const hasAssignableSports = assignableSportOptions.some((opt) => !opt.disabled);
 
   const closeAssignModal = () => {
     if (assigning) return;
@@ -125,6 +180,9 @@ export default function AdminAssignmentsManagement() {
     setStudentPrefix("");
     setSearchResults([]);
     setSelectedStudent(null);
+    setRegisteredSportIds([]);
+    setLoadingRegisteredSports(false);
+    setRegisteredSportsError("");
     setSelectedSportIds([]);
     setAssignError("");
   };
@@ -160,11 +218,14 @@ export default function AdminAssignmentsManagement() {
     setNotice(
       `Assigned ${selectedStudent.fullName} (${selectedStudent.indexNo}) to ${succeeded} sport${
         succeeded === 1 ? "" : "s"
-      }. They will receive access the next time their session refreshes.`
+      }. They can start managing immediately after signing in or refreshing the page.`
     );
     setAssignModalOpen(false);
     setStudentPrefix("");
     setSelectedStudent(null);
+    setRegisteredSportIds([]);
+    setLoadingRegisteredSports(false);
+    setRegisteredSportsError("");
     setSelectedSportIds([]);
     window.setTimeout(() => setNotice(""), 6000);
   };
@@ -342,7 +403,7 @@ export default function AdminAssignmentsManagement() {
         <header className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <span className="text-[10px] font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-              System access
+              Sport administration
             </span>
             <h2 id="assign-admin-title" className="text-xl font-bold text-slate-900 dark:text-slate-100">
               Assign New Admin
@@ -446,20 +507,64 @@ export default function AdminAssignmentsManagement() {
               </span>
               <Dropdown
                 ariaLabelledBy="assignSportsLabel"
+                disabled={
+                  !selectedStudent ||
+                  loadingRegisteredSports ||
+                  Boolean(registeredSportsError) ||
+                  !hasAssignableSports
+                }
+                emptyMessage="This student is not registered for any sports"
                 formatValue={(selected) =>
                   `${selected.length} sport${selected.length > 1 ? "s" : ""} selected`
                 }
                 fullWidth
                 multiple
                 onValuesChange={setSelectedSportIds}
-                options={sports.map((s) => ({
-                  value: s.slug,
-                  label: s.name,
-                }))}
-                placeholder="Select one or more sports"
+                options={assignableSportOptions}
+                placeholder={
+                  !selectedStudent
+                    ? "Select a student first"
+                    : loadingRegisteredSports
+                      ? "Loading student's registered sports..."
+                      : !registeredSports.length
+                        ? "No active sport registrations found"
+                        : !hasAssignableSports
+                          ? "Already assigned to all registered sports"
+                          : "Select one or more registered sports"
+                }
                 size="md"
                 values={selectedSportIds}
               />
+
+              {registeredSportsError && (
+                <div
+                  role="alert"
+                  className="mt-1.5 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                >
+                  {registeredSportsError}
+                </div>
+              )}
+
+              {!registeredSportsError &&
+                selectedStudent &&
+                !loadingRegisteredSports &&
+                registeredSports.length === 0 && (
+                  <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] font-medium text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300">
+                    This student is not registered for any sport yet. A student must have an
+                    active registration for a sport before being assigned as its Sport Admin.
+                  </p>
+                )}
+
+              {!registeredSportsError &&
+                selectedStudent &&
+                !loadingRegisteredSports &&
+                registeredSports.length > 0 &&
+                !hasAssignableSports && (
+                  <p className="mt-1.5 rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    This student is already assigned as a Sport Admin for all of their registered
+                    sports.
+                  </p>
+                )}
 
               {selectedSportIds.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
@@ -478,7 +583,8 @@ export default function AdminAssignmentsManagement() {
             <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               <Icon name="shield" size={16} className="shrink-0" />
               <p>
-                The selected student will receive management access only to the assigned sports.
+                Only students with an active registration for a sport can be assigned as its Sport
+                Admin. They will receive management access only to the assigned sports.
               </p>
             </div>
 
@@ -505,7 +611,14 @@ export default function AdminAssignmentsManagement() {
             <Button
               variant="primary"
               size="sm"
-              disabled={assigning || !selectedStudent || selectedSportIds.length === 0}
+              disabled={
+                assigning ||
+                !selectedStudent ||
+                loadingRegisteredSports ||
+                Boolean(registeredSportsError) ||
+                !hasAssignableSports ||
+                selectedSportIds.length === 0
+              }
               type="submit"
             >
               {assigning ? "Assigning..." : "Confirm Assignment"}

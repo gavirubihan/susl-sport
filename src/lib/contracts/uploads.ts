@@ -1,17 +1,21 @@
 import { z } from "zod";
 
 export const UPLOAD_PURPOSES = [
+  "sport-logo",
   "sport-cover",
   "sport-gallery",
   "event-post",
   "profile-photo",
 ] as const;
 
-export const ALLOWED_UPLOAD_FORMATS = ["jpg", "png", "webp"] as const;
+export const UPLOAD_OUTPUT_FORMAT = "webp" as const;
+
+export const ALLOWED_UPLOAD_FORMATS = ["webp"] as const;
 
 export const ALLOWED_UPLOAD_MIME_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 
-export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB
+export const MAX_RAW_UPLOAD_BYTES = 15 * 1024 * 1024; // 15 MB pre-conversion limit
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5 MB post-conversion WebP limit
 
 /**
  * Sport slugs use lowercase letters, digits, and hyphens only (no underscores),
@@ -46,6 +50,7 @@ export interface UploadSignatureResponse {
   signature: string;
   folder: string;
   allowedFormats: string[];
+  format: string;
   uploadPreset?: string;
 }
 

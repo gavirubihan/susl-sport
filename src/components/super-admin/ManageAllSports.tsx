@@ -9,6 +9,8 @@ import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
+import SportIcon from "../icons/SportsIconLibrary";
+import SportLogo from "../icons/SportLogo";
 import {
   createSport,
   deleteSport,
@@ -19,7 +21,6 @@ import {
 } from "@/lib/services/sportsAdmin";
 import { listAssignments } from "@/lib/services/assignments";
 import { uploadImage } from "@/lib/services/cloudinary";
-import { getSportIcon } from "@/lib/utils/sportIcon";
 import {
   SPORT_SLUG_REGEX,
   type ManagedSport,
@@ -81,9 +82,12 @@ export default function ManageAllSports() {
   const [slugTouched, setSlugTouched] = useState(false);
   const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState("");
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [logoPreview, setLogoPreview] = useState("");
   const [formError, setFormError] = useState("");
   const [creating, setCreating] = useState(false);
   const coverInput = useRef<HTMLInputElement | null>(null);
+  const logoInput = useRef<HTMLInputElement | null>(null);
 
   // Delete modal state
   const [deleteTarget, setDeleteTarget] = useState<ManagedSport | null>(null);
@@ -149,6 +153,9 @@ export default function ManageAllSports() {
     if (coverPreview) URL.revokeObjectURL(coverPreview);
     setCoverFile(null);
     setCoverPreview("");
+    if (logoPreview) URL.revokeObjectURL(logoPreview);
+    setLogoFile(null);
+    setLogoPreview("");
     setFormError("");
   };
 
@@ -165,7 +172,7 @@ export default function ManageAllSports() {
       return;
     }
     if (!SPORT_SLUG_REGEX.test(trimmedSlug)) {
-      setFormError("Slug must contain lowercase letters, digits, and hyphens only.");
+      setFormError("Web address must use lowercase letters, numbers, and hyphens only.");
       return;
     }
     if (trimmedDesc.length < 10) {
@@ -177,10 +184,17 @@ export default function ManageAllSports() {
     try {
       let coverImageUrl = "";
       let coverImagePublicId = "";
+      let logoUrl = "";
+      let logoPublicId = "";
       if (coverFile) {
         const uploaded = await uploadImage(coverFile, "sport-cover", trimmedSlug);
         coverImageUrl = uploaded.url;
         coverImagePublicId = uploaded.publicId;
+      }
+      if (logoFile) {
+        const uploadedLogo = await uploadImage(logoFile, "sport-logo", trimmedSlug);
+        logoUrl = uploadedLogo.url;
+        logoPublicId = uploadedLogo.publicId;
       }
 
       await createSport({
@@ -192,6 +206,8 @@ export default function ManageAllSports() {
         status: draft.status,
         coverImageUrl,
         coverImagePublicId,
+        logoUrl,
+        logoPublicId,
         coachName: draft.coachName.trim(),
         contactEmail: draft.contactEmail.trim().toLowerCase(),
         contactPhone: draft.contactPhone.trim(),
@@ -205,6 +221,9 @@ export default function ManageAllSports() {
       if (coverPreview) URL.revokeObjectURL(coverPreview);
       setCoverFile(null);
       setCoverPreview("");
+      if (logoPreview) URL.revokeObjectURL(logoPreview);
+      setLogoFile(null);
+      setLogoPreview("");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to create sport.");
       setCreating(false);
@@ -293,7 +312,7 @@ export default function ManageAllSports() {
           <input
             type="search"
             className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            placeholder="Search sports by name or slug..."
+            placeholder="Search sports by name..."
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -334,34 +353,49 @@ export default function ManageAllSports() {
                 key={sport.slug}
                 className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="relative flex h-36 items-center justify-center overflow-hidden bg-slate-50 text-primary-700 dark:bg-slate-800/60 dark:text-primary-400">
+                <div className="relative h-36 w-full overflow-hidden bg-slate-950">
                   {sport.coverImageUrl ? (
-                    <img
-                      src={sport.coverImageUrl}
-                      alt={sport.name}
-                      className="h-full w-full object-cover"
-                    />
+                    <>
+                      <img
+                        src={sport.coverImageUrl}
+                        alt={sport.name}
+                        className="h-full w-full object-cover"
+                      />
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-950/50 via-transparent to-slate-950/20" />
+                    </>
                   ) : (
-                    <Icon name={getSportIcon(sport.slug)} size={48} />
+                    <div className="relative h-full w-full bg-gradient-to-br from-[#671c26] via-[#4a141c] to-slate-950">
+                      <SportIcon
+                        sport={sport.slug}
+                        size={116}
+                        strokeWidth={1.15}
+                        className="pointer-events-none absolute -bottom-4 -right-4 text-white/[0.09]"
+                      />
+                    </div>
                   )}
-                  <span className="absolute right-3 top-3">
+                  <span className="absolute right-3 top-3 z-10">
                     <StatusPill tone={isActive ? "success" : "neutral"} size="sm">
                       {isActive ? "Active" : "Inactive"}
                     </StatusPill>
                   </span>
                 </div>
 
-                <div className="flex flex-1 flex-col p-5">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                        {sport.name}
-                      </h3>
-                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                        {sport.participationType} · {sport.venueType}
-                      </span>
-                    </div>
+                <div className="flex flex-1 flex-col px-5 pb-5 pt-0">
+                  <div className="-mt-7 mb-3 flex items-end justify-between gap-2">
+                    <SportLogo
+                      slug={sport.slug}
+                      name={sport.name}
+                      logoUrl={sport.logoUrl}
+                      variant="crest"
+                      className="relative z-10"
+                    />
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      {sport.participationType} · {sport.venueType}
+                    </span>
                   </div>
+                  <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                    {sport.name}
+                  </h3>
                   <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
                     {sport.description}
                   </p>
@@ -510,9 +544,9 @@ export default function ManageAllSports() {
                 value={draft.name}
               />
               <FloatingField
-                helper="URL identifier (lowercase & hyphens)"
+                helper="Used in the page link (e.g. /sports/hockey)"
                 id="newSportSlug"
-                label="URL Slug"
+                label="Sport Web Address"
                 onChange={(event) => {
                   setSlugTouched(true);
                   setDraft((current) => ({
@@ -609,6 +643,63 @@ export default function ManageAllSports() {
             </div>
 
             <div className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
+              <SportLogo
+                slug={draft.slug || draft.name || "default"}
+                name={draft.name || "Sport"}
+                logoUrl={logoPreview}
+                variant="tile"
+                size="md"
+              />
+              <div className="flex flex-col gap-1">
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  Sport logo
+                </strong>
+                <p className="text-[11px] text-slate-400">
+                  Optional. JPG, PNG, or WebP (max 5 MB).
+                </p>
+                <input
+                  type="file"
+                  ref={logoInput}
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) {
+                      if (logoPreview) URL.revokeObjectURL(logoPreview);
+                      setLogoFile(file);
+                      setLogoPreview(URL.createObjectURL(file));
+                    }
+                  }}
+                />
+                <div className="mt-1 flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    type="button"
+                    onClick={() => logoInput.current?.click()}
+                  >
+                    {logoFile ? "Change Logo" : "Choose Logo"}
+                  </Button>
+                  {logoFile && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      type="button"
+                      className="text-rose-600 hover:bg-rose-50 dark:text-rose-400"
+                      onClick={() => {
+                        if (logoPreview) URL.revokeObjectURL(logoPreview);
+                        setLogoFile(null);
+                        setLogoPreview("");
+                      }}
+                    >
+                      Remove
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-400 dark:bg-slate-700">
                 {coverPreview ? (
                   <img alt="Preview" src={coverPreview} className="h-full w-full object-cover" />
@@ -618,11 +709,9 @@ export default function ManageAllSports() {
               </div>
               <div className="flex flex-col gap-1">
                 <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">
-                  Cover image (Cloudinary)
+                  Cover image
                 </strong>
-                <p className="text-[11px] text-slate-400">
-                  JPG, PNG, or WebP. Max 5MB. Uploaded automatically on save.
-                </p>
+                <p className="text-[11px] text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>
                 <input
                   type="file"
                   ref={coverInput}

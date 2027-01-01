@@ -57,6 +57,8 @@ describe("Firestore rules: sports", () => {
         status: "active",
         coverImageUrl: "",
         coverImagePublicId: "",
+        logoUrl: "",
+        logoPublicId: "",
         coachName: "Coach A",
         contactEmail: "football@sab.ac.lk",
         contactPhone: "0452280000",
@@ -73,6 +75,8 @@ describe("Firestore rules: sports", () => {
         status: "inactive",
         coverImageUrl: "",
         coverImagePublicId: "",
+        logoUrl: "",
+        logoPublicId: "",
         coachName: "",
         contactEmail: "",
         contactPhone: "",
@@ -127,6 +131,8 @@ describe("Firestore rules: sports", () => {
     await assertSucceeds(
       updateDoc(doc(footballAdmin, "sports", "football"), {
         coachName: "Coach B",
+        logoUrl: "https://res.cloudinary.com/demo/image/upload/v1/sports/football/logo/badge.webp",
+        logoPublicId: "sports/football/logo/badge",
         updatedAt: Timestamp.now(),
       })
     );

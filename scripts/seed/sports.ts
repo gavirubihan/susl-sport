@@ -156,6 +156,8 @@ export async function seed(): Promise<void> {
         status: "active",
         coverImageUrl: sport.coverImageUrl,
         coverImagePublicId: "",
+        logoUrl: "",
+        logoPublicId: "",
         coachName: "",
         contactEmail: "",
         contactPhone: "",

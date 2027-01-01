@@ -282,6 +282,7 @@ export async function deleteSportCascade(
   }
 
   const coverImagePublicId = String(sportSnap.get("coverImagePublicId") ?? "");
+  const logoPublicId = String(sportSnap.get("logoPublicId") ?? "");
   const budgetMs = opts.budgetMs ?? 8000;
   const deadline = Date.now() + budgetMs;
 
@@ -356,10 +357,12 @@ export async function deleteSportCascade(
   markDone("subcollections");
   if (outOfBudget()) return { deleted: false, remaining, counts };
 
-  // 6. Delete Cloudinary cover asset if configured.
-  if (coverImagePublicId) {
+  // 6. Delete Cloudinary cover and logo assets if configured.
+  const mediaPublicIds = [coverImagePublicId, logoPublicId].filter(Boolean);
+  if (mediaPublicIds.length > 0) {
     const destroyFn = opts.deleteCloudinaryAsset ?? defaultDeleteCloudinaryAsset;
-    counts.cloudinaryDeleted = await destroyFn(coverImagePublicId);
+    const results = await Promise.all(mediaPublicIds.map((publicId) => destroyFn(publicId)));
+    counts.cloudinaryDeleted = results.every(Boolean);
   }
   markDone("cloudinary");
   if (outOfBudget()) return { deleted: false, remaining, counts };

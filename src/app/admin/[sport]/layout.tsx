@@ -264,7 +264,7 @@ export default function SportAdminLayout({
           userSubtitle={isSuperAdmin ? "University Sports Center" : user?.indexNo ?? undefined}
         />
 
-        <main className="min-w-0 flex-1 overflow-x-hidden p-4 sm:p-6 lg:p-8">
+        <main className="min-w-0 flex-1 overflow-x-clip p-4 sm:p-6 lg:p-8">
           <div className="mx-auto w-full max-w-[1400px]">{children}</div>
         </main>
       </div>

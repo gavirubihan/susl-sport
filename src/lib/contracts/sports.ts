@@ -36,6 +36,8 @@ export const createSportSchema = z.object({
   status: z.enum(SPORT_STATUSES).default("active"),
   coverImageUrl: optionalUrlSchema.default(""),
   coverImagePublicId: z.string().trim().max(300).default(""),
+  logoUrl: optionalUrlSchema.default(""),
+  logoPublicId: z.string().trim().max(300).default(""),
   coachName: z.string().trim().max(100).default(""),
   contactEmail: z
     .union([z.string().trim().toLowerCase().email("Invalid contact email"), z.literal("")])
@@ -55,6 +57,8 @@ export const superAdminSportUpdateSchema = z
     status: z.enum(SPORT_STATUSES),
     coverImageUrl: optionalUrlSchema,
     coverImagePublicId: z.string().trim().max(300),
+    logoUrl: optionalUrlSchema,
+    logoPublicId: z.string().trim().max(300),
     coachName: z.string().trim().max(100),
     contactEmail: z.union([z.string().trim().toLowerCase().email(), z.literal("")]),
     contactPhone: z.string().trim().max(30),
@@ -73,6 +77,8 @@ export const sportAdminDetailsUpdateSchema = z
     contactPhone: z.string().trim().max(30),
     coverImageUrl: optionalUrlSchema,
     coverImagePublicId: z.string().trim().max(300),
+    logoUrl: optionalUrlSchema,
+    logoPublicId: z.string().trim().max(300),
   })
   .partial()
   .strict();
@@ -109,6 +115,7 @@ export interface PublicSportListItem {
   participationType: ParticipationType;
   venueType: VenueType;
   coverImageUrl: string;
+  logoUrl: string;
   memberCount: number;
 }
 
@@ -119,6 +126,7 @@ export interface PublicSportDetail {
   participationType: ParticipationType;
   venueType: VenueType;
   coverImageUrl: string;
+  logoUrl: string;
   coachName: string;
   contactEmail: string;
   contactPhone: string;
@@ -182,6 +190,8 @@ export interface ManagedSport {
   status: SportStatus;
   coverImageUrl: string;
   coverImagePublicId: string;
+  logoUrl: string;
+  logoPublicId: string;
   coachName: string;
   contactEmail: string;
   contactPhone: string;
@@ -215,6 +225,7 @@ export function toPublicSportListItem(
       : "Team Sports") as ParticipationType,
     venueType: (data.venueType === "Indoor" ? "Indoor" : "Outdoor") as VenueType,
     coverImageUrl: String(data.coverImageUrl ?? ""),
+    logoUrl: String(data.logoUrl ?? ""),
     memberCount,
   };
 }
@@ -232,6 +243,7 @@ export function toPublicSportDetail(
       : "Team Sports") as ParticipationType,
     venueType: (data.venueType === "Indoor" ? "Indoor" : "Outdoor") as VenueType,
     coverImageUrl: String(data.coverImageUrl ?? ""),
+    logoUrl: String(data.logoUrl ?? ""),
     coachName: String(data.coachName ?? ""),
     contactEmail: String(data.contactEmail ?? ""),
     contactPhone: String(data.contactPhone ?? ""),
@@ -321,6 +333,8 @@ export function toManagedSport(slug: string, data: Record<string, unknown>): Man
     status: (data.status === "inactive" ? "inactive" : "active") as SportStatus,
     coverImageUrl: String(data.coverImageUrl ?? ""),
     coverImagePublicId: String(data.coverImagePublicId ?? ""),
+    logoUrl: String(data.logoUrl ?? ""),
+    logoPublicId: String(data.logoPublicId ?? ""),
     coachName: String(data.coachName ?? ""),
     contactEmail: String(data.contactEmail ?? ""),
     contactPhone: String(data.contactPhone ?? ""),

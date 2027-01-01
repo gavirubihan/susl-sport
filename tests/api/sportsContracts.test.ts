@@ -4,6 +4,8 @@ import {
   sportAdminDetailsUpdateSchema,
   sportSlugSchema,
   superAdminSportUpdateSchema,
+  toPublicSportDetail,
+  toPublicSportListItem,
   toPublicTeamMember,
 } from "@/lib/contracts/sports";
 
@@ -20,6 +22,8 @@ describe("lib/contracts/sports", () => {
       sportAdminDetailsUpdateSchema.safeParse({
         coachName: "Coach Silva",
         contactEmail: "coach@sab.ac.lk",
+        logoUrl: "https://res.cloudinary.com/demo/image/upload/v1/sports/football/logo/emblem.webp",
+        logoPublicId: "sports/football/logo/emblem",
       }).success
     ).toBe(true);
     expect(sportAdminDetailsUpdateSchema.safeParse({ name: "Renamed" }).success).toBe(false);
@@ -46,7 +50,36 @@ describe("lib/contracts/sports", () => {
     });
     expect(parsed.status).toBe("active");
     expect(parsed.coverImageUrl).toBe("");
+    expect(parsed.logoUrl).toBe("");
+    expect(parsed.logoPublicId).toBe("");
     expect(parsed.coachName).toBe("");
+  });
+
+  it("exposes logoUrl publicly without leaking logoPublicId or coverImagePublicId", () => {
+    const raw = {
+      name: "Football",
+      slug: "football",
+      description: "Varsity football club.",
+      participationType: "Team Sports",
+      venueType: "Outdoor",
+      coverImageUrl: "https://res.cloudinary.com/demo/cover.webp",
+      coverImagePublicId: "sports/football/cover/abc",
+      logoUrl: "https://res.cloudinary.com/demo/logo.webp",
+      logoPublicId: "sports/football/logo/xyz",
+      coachName: "Coach Silva",
+      contactEmail: "football@sab.ac.lk",
+      contactPhone: "0452280000",
+    };
+
+    const listItem = toPublicSportListItem("football", raw, 12);
+    expect(listItem.logoUrl).toBe("https://res.cloudinary.com/demo/logo.webp");
+    expect("logoPublicId" in listItem).toBe(false);
+    expect("coverImagePublicId" in listItem).toBe(false);
+
+    const detail = toPublicSportDetail("football", raw);
+    expect(detail.logoUrl).toBe("https://res.cloudinary.com/demo/logo.webp");
+    expect("logoPublicId" in detail).toBe(false);
+    expect("coverImagePublicId" in detail).toBe(false);
   });
 
   it("strips private fields in toPublicTeamMember and exposes publicContactEmail for Captain only", () => {

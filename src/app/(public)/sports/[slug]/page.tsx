@@ -3,18 +3,19 @@
 import { use, useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
 import Icon from "@/components/icons/Icon";
+import SportLogo from "@/components/icons/SportLogo";
 import Button from "@/components/ui/Button";
 import Dropdown from "@/components/ui/Dropdown";
 import Modal from "@/components/ui/Modal";
 import EmptyState from "@/components/ui/EmptyState";
 import SportEventsSection from "@/components/sports/SportEventsSection";
 import { useAuth } from "@/hooks/useAuth";
-import { registerForSport } from "@/lib/services/registrations";
+import { listMyRegistrations, registerForSport } from "@/lib/services/registrations";
+import type { RegistrationStatus } from "@/lib/contracts/registrations";
 import {
   formatIsoDate,
   getFallbackSportCover,
   getInitials,
-  getSportIcon,
 } from "@/lib/utils/sportIcon";
 import type { PublicSportBundle, PublicTeamMember } from "@/lib/contracts/sports";
 import type { PublicHistoricalTeamRecord } from "@/lib/contracts/roster";
@@ -56,6 +57,8 @@ export default function SportDetailPage({ params }: PageProps) {
   const [registrationComplete, setRegistrationComplete] = useState(false);
   const [registering, setRegistering] = useState(false);
   const [regError, setRegError] = useState("");
+  const [myRegistrationStatus, setMyRegistrationStatus] = useState<RegistrationStatus | null>(null);
+  const [checkingRegistration, setCheckingRegistration] = useState(false);
 
   const [historicalTeams, setHistoricalTeams] = useState<PublicHistoricalTeamRecord[]>([]);
   const [selectedSeason, setSelectedSeason] = useState("");
@@ -156,6 +159,37 @@ export default function SportDetailPage({ params }: PageProps) {
     };
   }, [slug]);
 
+  useEffect(() => {
+    if (!isAuthenticated || isSuperAdmin || !user?.uid) {
+      setMyRegistrationStatus(null);
+      setCheckingRegistration(false);
+      return;
+    }
+
+    let isMounted = true;
+    setCheckingRegistration(true);
+
+    listMyRegistrations()
+      .then((items) => {
+        if (!isMounted) return;
+        const match = items.find((item) => item.sportId === slug);
+        setMyRegistrationStatus(match?.status ?? null);
+      })
+      .catch((err) => {
+        if (isMounted) {
+          console.warn("Failed to check existing registration:", err);
+          setMyRegistrationStatus(null);
+        }
+      })
+      .finally(() => {
+        if (isMounted) setCheckingRegistration(false);
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [isAuthenticated, isSuperAdmin, user?.uid, slug]);
+
   const galleryPhotos = useMemo<GalleryPhoto[]>(() => {
     if (!bundle) return [];
     const items: GalleryPhoto[] = [];
@@ -200,6 +234,7 @@ export default function SportDetailPage({ params }: PageProps) {
     setRegError("");
     try {
       await registerForSport(bundle.sport.slug);
+      setMyRegistrationStatus("active");
       setRegistrationComplete(true);
     } catch (err) {
       setRegError(err instanceof Error ? err.message : "Registration failed. Please try again.");
@@ -263,7 +298,6 @@ export default function SportDetailPage({ params }: PageProps) {
   }
 
   const { sport, team, practiceSessions, events } = bundle;
-  const iconName = getSportIcon(sport.slug);
   const heroImage = sport.coverImageUrl || getFallbackSportCover(sport.slug);
   const canManageSport = isSuperAdmin || sportIds.includes(sport.slug);
 
@@ -303,9 +337,12 @@ export default function SportDetailPage({ params }: PageProps) {
 
             <div className="relative z-10 flex flex-col justify-between gap-6 sm:gap-8 lg:flex-row lg:items-center">
               <div className="flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:gap-6">
-                <div className="relative grid h-16 w-16 shrink-0 place-items-center overflow-hidden rounded-2xl border border-white/10 bg-slate-900/60 text-white shadow-md backdrop-blur-md sm:h-20 sm:w-20">
-                  <Icon name={iconName} size={36} className="stroke-[1.75] text-white" />
-                </div>
+                <SportLogo
+                  logoUrl={sport.logoUrl}
+                  name={sport.name}
+                  slug={sport.slug}
+                  variant="hero"
+                />
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-300">
                     <span className="text-[10px] font-bold uppercase tracking-widest text-[#f2b8c1]">
@@ -351,16 +388,45 @@ export default function SportDetailPage({ params }: PageProps) {
                   </Link>
                 )}
 
-                {!isSuperAdmin && (
-                  <button
-                    onClick={() => setRegistrationOpen(true)}
-                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-[#671c26] shadow-sm transition-all hover:bg-slate-100 hover:shadow-md active:scale-[0.98]"
-                    type="button"
-                  >
-                    <span>Register for this Sport</span>
-                    <Icon name="arrow" size={16} />
-                  </button>
-                )}
+                {!isSuperAdmin &&
+                  (myRegistrationStatus === "active" ? (
+                    <button
+                      aria-label={`Already registered for ${sport.name}`}
+                      className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-emerald-400/40 bg-emerald-500/20 px-6 py-3.5 text-sm font-semibold text-emerald-200 shadow-sm backdrop-blur-md"
+                      disabled
+                      type="button"
+                    >
+                      <Icon name="check" size={16} />
+                      <span>Registered</span>
+                    </button>
+                  ) : myRegistrationStatus === "waitlisted" ? (
+                    <button
+                      aria-label={`Waitlisted for ${sport.name}`}
+                      className="inline-flex shrink-0 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-amber-400/40 bg-amber-500/20 px-6 py-3.5 text-sm font-semibold text-amber-200 shadow-sm backdrop-blur-md"
+                      disabled
+                      type="button"
+                    >
+                      <Icon name="clock" size={16} />
+                      <span>Waitlisted</span>
+                    </button>
+                  ) : (
+                    <button
+                      disabled={checkingRegistration}
+                      onClick={() => {
+                        if (checkingRegistration) return;
+                        setRegistrationOpen(true);
+                      }}
+                      className={`inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-[#671c26] shadow-sm transition-all ${
+                        checkingRegistration
+                          ? "cursor-wait opacity-80"
+                          : "cursor-pointer hover:bg-slate-100 hover:shadow-md active:scale-[0.98]"
+                      }`}
+                      type="button"
+                    >
+                      <span>Register for this Sport</span>
+                      <Icon name="arrow" size={16} />
+                    </button>
+                  ))}
               </div>
             </div>
           </div>
@@ -669,7 +735,7 @@ export default function SportDetailPage({ params }: PageProps) {
                             Season {currentSelectedHistory.year} Official Roster
                           </strong>
                           <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Verified historical snapshot · {currentSelectedHistory.memberCount}{" "}
+                            Official season archive · {currentSelectedHistory.memberCount}{" "}
                             players
                           </span>
                         </div>
@@ -1104,10 +1170,14 @@ export default function SportDetailPage({ params }: PageProps) {
       >
         <div>
           <div className="flex items-center justify-between border-b border-slate-100 pb-3 dark:border-slate-800">
-            <span className="flex items-center gap-2 font-bold text-slate-900 dark:text-slate-100">
-              <span className="flex h-6 w-6 items-center justify-center overflow-hidden rounded-md text-primary-700 dark:text-primary-400">
-                <Icon name={iconName} size={22} />
-              </span>
+            <span className="flex items-center gap-2.5 font-bold text-slate-900 dark:text-slate-100">
+              <SportLogo
+                logoUrl={sport.logoUrl}
+                name={sport.name}
+                size="sm"
+                slug={sport.slug}
+                variant="tile"
+              />
               <span>Register for {sport.name}</span>
             </span>
             <button

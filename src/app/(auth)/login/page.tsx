@@ -182,7 +182,7 @@ export default function LoginPage() {
             onClick={() => void handleResendAndVerify()}
             type="button"
           >
-            {resending ? "Sending..." : "Resend OTP"}
+            {resending ? "Sending..." : "Resend Code"}
           </button>
         </div>
       )}

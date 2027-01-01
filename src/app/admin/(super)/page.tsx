@@ -288,10 +288,10 @@ export default function SuperAdminDashboardPage() {
           {/* Recent Activity */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs dark:border-slate-800 dark:bg-slate-900">
             <h2 className="mb-1 text-base font-bold text-slate-900 dark:text-slate-100">
-              Recent System Activity
+              Recent Activity
             </h2>
             <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
-              Latest admin operations log
+              Latest updates across the portal
             </p>
             {loading ? (
               <div className="space-y-3">
@@ -301,7 +301,7 @@ export default function SuperAdminDashboardPage() {
               </div>
             ) : activity.length === 0 ? (
               <p className="py-6 text-center text-xs text-slate-400">
-                No system activity logged yet.
+                No recent activity yet.
               </p>
             ) : (
               <div className="space-y-3 text-xs">

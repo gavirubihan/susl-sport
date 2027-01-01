@@ -63,11 +63,12 @@ describe("POST /api/upload-signature", () => {
     const json = await res.json();
     expect(json.ok).toBe(true);
     expect(json.data.folder).toBe("profiles/22CIS0275");
-    expect(json.data.allowedFormats).toEqual(["jpg", "png", "webp"]);
+    expect(json.data.allowedFormats).toEqual(["webp"]);
+    expect(json.data.format).toBe("webp");
 
     const expectedSig = createHash("sha1")
       .update(
-        `allowed_formats=jpg,png,webp&folder=profiles/22CIS0275&timestamp=${json.data.timestamp}test-secret`
+        `allowed_formats=webp&folder=profiles/22CIS0275&format=webp&timestamp=${json.data.timestamp}test-secret`
       )
       .digest("hex");
     expect(json.data.signature).toBe(expectedSig);
@@ -105,6 +106,29 @@ describe("POST /api/upload-signature", () => {
     const denyRes = await POST(makeReq({ purpose: "sport-gallery", sportId: "badminton" }), emptyCtx);
     expect(denyRes.status).toBe(403);
     expect((await denyRes.json()).error.code).toBe("FORBIDDEN");
+  });
+
+  it("supports sport-logo uploads into sports/{sportId}/logo with WebP signature enforcement", async () => {
+    mockRequireAdminOf.mockResolvedValueOnce({
+      uid: "u1",
+      role: "student",
+      indexNo: "22CIS0275",
+      sportIds: ["football"],
+    });
+    const res = await POST(makeReq({ purpose: "sport-logo", sportId: "football" }), emptyCtx);
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.data.folder).toBe("sports/football/logo");
+    expect(json.data.allowedFormats).toEqual(["webp"]);
+    expect(json.data.format).toBe("webp");
+
+    const expectedSig = createHash("sha1")
+      .update(
+        `allowed_formats=webp&folder=sports/football/logo&format=webp&timestamp=${json.data.timestamp}test-secret`
+      )
+      .digest("hex");
+    expect(json.data.signature).toBe(expectedSig);
+    expect(mockRequireAdminOf).toHaveBeenCalledWith(expect.any(Request), "football");
   });
 
   it("builds firestore.rules and firestore.indexes.json properly", () => {
