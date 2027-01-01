@@ -63,6 +63,16 @@ export default function ProfilePage() {
   } = useAuth();
 
   const [activeTab, setActiveTab] = useState("Profile Details");
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const tabParam = new URLSearchParams(window.location.search).get("tab");
+    if (tabParam === "manage" && isSportAdmin) {
+      setActiveTab("Manage Sport");
+    } else if (tabParam === "registrations") {
+      setActiveTab("Registered Sports");
+    }
+  }, [isSportAdmin]);
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [registrations, setRegistrations] = useState<StudentRegistrationItem[]>([]);
   const [allSports, setAllSports] = useState<PublicSportListItem[]>([]);
@@ -376,55 +386,79 @@ export default function ProfilePage() {
     <div className="min-h-screen bg-slate-50/60 pb-20 transition-colors dark:bg-slate-950">
       <ProfileNav
         activeTab={activeTab}
+        isSportAdmin={isSportAdmin}
         onLogout={handleSignOut}
         onSelectTab={setActiveTab}
         photoURL={profile.photoURL}
+        sportIds={sportIds}
         userName={profile.fullName}
       />
 
       <main className="mx-auto w-[min(1200px,calc(100%-48px))] max-[720px]:w-[min(100%-32px,1200px)]">
         {/* Profile Header Identity */}
         <section className="my-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8 dark:border-slate-800 dark:bg-slate-900">
-          <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-            <div className="flex flex-col items-center gap-2">
-              <StudentAvatar name={profile.fullName} photoURL={profile.photoURL} size="large" />
-              <input
-                accept="image/jpeg,image/png,image/webp"
-                className="hidden"
-                onChange={(e) => void handlePhotoChange(e)}
-                ref={fileInputRef}
-                type="file"
-              />
-              <button
-                type="button"
-                disabled={uploadingPhoto}
-                onClick={() => fileInputRef.current?.click()}
-                className="cursor-pointer text-[11px] font-semibold text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-400"
-              >
-                {uploadingPhoto ? "Uploading..." : "Change photo"}
-              </button>
-              {photoError && (
-                <span className="max-w-[160px] text-center text-[10px] font-medium text-red-600 dark:text-red-400">
-                  {photoError}
-                </span>
-              )}
-            </div>
-            <div className="text-center sm:text-left">
-              <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
-                <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-slate-100">
-                  {profile.fullName}
-                </h1>
-                {isSportAdmin && (
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 dark:border-primary-900 dark:bg-primary-950 dark:text-primary-300">
-                    <Icon name="shield" size={13} />
-                    <span>Sport Admin</span>
+          <div className="flex flex-col items-center justify-between gap-6 sm:flex-row sm:items-center">
+            <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+              <div className="flex flex-col items-center gap-2">
+                <StudentAvatar name={profile.fullName} photoURL={profile.photoURL} size="large" />
+                <input
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => void handlePhotoChange(e)}
+                  ref={fileInputRef}
+                  type="file"
+                />
+                <button
+                  type="button"
+                  disabled={uploadingPhoto}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="cursor-pointer text-[11px] font-semibold text-primary-700 hover:underline disabled:opacity-50 dark:text-primary-400"
+                >
+                  {uploadingPhoto ? "Uploading..." : "Change photo"}
+                </button>
+                {photoError && (
+                  <span className="max-w-[160px] text-center text-[10px] font-medium text-red-600 dark:text-red-400">
+                    {photoError}
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                {profile.indexNo} · {profile.faculty || "Sabaragamuwa University"}
-              </p>
+              <div className="text-center sm:text-left">
+                <div className="flex flex-wrap items-center justify-center gap-3 sm:justify-start">
+                  <h1 className="text-2xl font-extrabold text-slate-900 sm:text-3xl dark:text-slate-100">
+                    {profile.fullName}
+                  </h1>
+                  {isSportAdmin && (
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-primary-200 bg-primary-50 px-3 py-1 text-xs font-semibold text-primary-700 dark:border-primary-900 dark:bg-primary-950 dark:text-primary-300">
+                      <Icon name="shield" size={13} />
+                      <span>Sport Admin</span>
+                    </span>
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  {profile.indexNo} · {profile.faculty || "Sabaragamuwa University"}
+                </p>
+              </div>
             </div>
+
+            {isSportAdmin && sportIds.length > 0 && activeTab !== "Manage Sport" && (
+              <div className="flex shrink-0 items-center justify-center sm:justify-end">
+                <Button
+                  variant="primary"
+                  size="md"
+                  onClick={() => setActiveTab("Manage Sport")}
+                  className="gap-2"
+                >
+                  <Icon name="shield" size={16} />
+                  <span>Manage Sport</span>
+                  {sportIds.length > 1 && (
+                    <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-bold leading-none text-white">
+                      {sportIds.length}
+                    </span>
+                  )}
+                  <Icon name="arrow" size={16} />
+                </Button>
+              </div>
+            )}
           </div>
         </section>
 
@@ -436,7 +470,7 @@ export default function ProfilePage() {
         >
           {tabs.map((tab) => (
             <button
-              className={`cursor-pointer whitespace-nowrap border-b-2 px-5 py-3 text-xs font-bold transition-all ${
+              className={`inline-flex cursor-pointer items-center gap-2 whitespace-nowrap border-b-2 px-5 py-3 text-xs font-bold transition-all ${
                 activeTab === tab
                   ? "border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-400"
                   : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
@@ -445,7 +479,12 @@ export default function ProfilePage() {
               onClick={() => setActiveTab(tab)}
               type="button"
             >
-              {tab}
+              <span>{tab}</span>
+              {tab === "Manage Sport" && (
+                <span className="rounded-full bg-primary-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                  {sportIds.length}
+                </span>
+              )}
             </button>
           ))}
         </div>

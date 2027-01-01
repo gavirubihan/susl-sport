@@ -225,6 +225,7 @@ export default function SportAdminLayout({
         { label: `View Public ${displayName}`, href: `/sports/${sport}`, icon: "external-link" as const },
       ]
     : [
+        { label: "Manage Sport", href: "/profile?tab=manage", icon: "shield" as const },
         { label: "My Student Profile", href: "/profile", icon: "people" as const },
         { label: `View Public ${displayName}`, href: `/sports/${sport}`, icon: "external-link" as const },
       ];

@@ -40,7 +40,7 @@ export default function SportDetailPage({ params }: PageProps) {
   const resolvedParams = use(params);
   const slug = (resolvedParams.slug || "").toLowerCase();
 
-  const { user, isAuthenticated, isSuperAdmin } = useAuth();
+  const { user, isAuthenticated, isSuperAdmin, sportIds } = useAuth();
 
   const [bundle, setBundle] = useState<PublicSportBundle | null>(null);
   const [loading, setLoading] = useState(true);
@@ -265,6 +265,7 @@ export default function SportDetailPage({ params }: PageProps) {
   const { sport, team, practiceSessions, events } = bundle;
   const iconName = getSportIcon(sport.slug);
   const heroImage = sport.coverImageUrl || getFallbackSportCover(sport.slug);
+  const canManageSport = isSuperAdmin || sportIds.includes(sport.slug);
 
   return (
     <div className="min-h-screen bg-slate-50/60 py-8 transition-colors dark:bg-slate-950">
@@ -334,14 +335,33 @@ export default function SportDetailPage({ params }: PageProps) {
                 </div>
               </div>
 
-              <button
-                onClick={() => setRegistrationOpen(true)}
-                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 self-start rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-[#671c26] shadow-sm transition-all hover:bg-slate-100 hover:shadow-md active:scale-[0.98] lg:self-center"
-                type="button"
-              >
-                <span>Register for this Sport</span>
-                <Icon name="arrow" size={16} />
-              </button>
+              <div className="flex shrink-0 flex-wrap items-center gap-3 self-start lg:self-center">
+                {canManageSport && (
+                  <Link
+                    href={`/admin/${sport.slug}`}
+                    className={`inline-flex items-center justify-center gap-2 rounded-xl px-5 py-3.5 text-sm font-semibold shadow-sm transition-all active:scale-[0.98] ${
+                      isSuperAdmin
+                        ? "bg-white text-[#671c26] hover:bg-slate-100 hover:shadow-md"
+                        : "border border-white/35 bg-white/15 text-white backdrop-blur-md hover:border-white/60 hover:bg-white/25"
+                    }`}
+                  >
+                    <Icon name="shield" size={16} />
+                    <span>Manage Sport</span>
+                    {isSuperAdmin && <Icon name="arrow" size={16} />}
+                  </Link>
+                )}
+
+                {!isSuperAdmin && (
+                  <button
+                    onClick={() => setRegistrationOpen(true)}
+                    className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-[#671c26] shadow-sm transition-all hover:bg-slate-100 hover:shadow-md active:scale-[0.98]"
+                    type="button"
+                  >
+                    <span>Register for this Sport</span>
+                    <Icon name="arrow" size={16} />
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 

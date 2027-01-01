@@ -7,6 +7,7 @@ import Brand from "./Brand";
 import Icon from "../icons/Icon";
 import StudentAvatar from "../ui/StudentAvatar";
 import { useTheme } from "../ThemeProvider";
+import { useAuth } from "@/hooks/useAuth";
 import { logout } from "@/lib/services/auth";
 
 export type ProfileNavProps = {
@@ -14,6 +15,8 @@ export type ProfileNavProps = {
   onSelectTab?: (tab: string) => void;
   userName?: string;
   photoURL?: string | null;
+  isSportAdmin?: boolean;
+  sportIds?: string[];
   onLogout?: () => void | Promise<void>;
 };
 
@@ -22,12 +25,19 @@ export default function ProfileNav({
   onSelectTab,
   userName = "Student",
   photoURL,
+  isSportAdmin: propIsSportAdmin,
+  sportIds: propSportIds,
   onLogout,
 }: ProfileNavProps) {
   const router = useRouter();
   const { dark, toggleDark } = useTheme();
+  const authState = useAuth();
   const [avatarMenu, setAvatarMenu] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
+
+  const isSportAdmin = propIsSportAdmin ?? authState.isSportAdmin;
+  const sportIds = propSportIds ?? authState.sportIds;
+  const hasManagedSports = isSportAdmin && sportIds.length > 0;
 
   useEffect(() => {
     if (!avatarMenu) return;
@@ -47,6 +57,15 @@ export default function ProfileNav({
     };
   }, [avatarMenu]);
 
+  const handleOpenManageSport = () => {
+    setAvatarMenu(false);
+    if (onSelectTab) {
+      onSelectTab("Manage Sport");
+      return;
+    }
+    router.push("/profile?tab=manage");
+  };
+
   const handleSignOut = async () => {
     setAvatarMenu(false);
     if (onLogout) {
@@ -63,6 +82,18 @@ export default function ProfileNav({
         <Brand />
 
         <div className="flex items-center gap-1.5 sm:gap-2.5">
+          {hasManagedSports && (
+            <button
+              type="button"
+              onClick={handleOpenManageSport}
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-xl bg-primary-700 px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-primary-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 dark:bg-primary-600 dark:hover:bg-primary-700"
+            >
+              <Icon name="shield" size={14} />
+              <span className="sm:hidden">Manage</span>
+              <span className="hidden sm:inline">Manage Sport</span>
+            </button>
+          )}
+
           <Link
             href="/sports"
             className="hidden h-9 items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-3 text-xs font-semibold text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-50 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 sm:inline-flex dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
@@ -103,8 +134,14 @@ export default function ProfileNav({
                 <strong className="block max-w-[140px] truncate text-xs font-semibold leading-tight text-slate-900 dark:text-white">
                   {userName}
                 </strong>
-                <span className="block text-[10px] leading-tight text-slate-500 dark:text-slate-400">
-                  Student Portal
+                <span
+                  className={`block text-[10px] leading-tight ${
+                    hasManagedSports
+                      ? "font-semibold text-primary-700 dark:text-primary-400"
+                      : "text-slate-500 dark:text-slate-400"
+                  }`}
+                >
+                  {hasManagedSports ? "Sport Administrator" : "Student Portal"}
                 </span>
               </div>
               <Icon
@@ -120,7 +157,7 @@ export default function ProfileNav({
               <div
                 role="menu"
                 aria-label="Account menu"
-                className="absolute right-0 top-[calc(100%+8px)] z-50 w-60 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl ring-1 ring-slate-950/5 dark:border-slate-800 dark:bg-slate-900 dark:ring-white/5"
+                className="absolute right-0 top-[calc(100%+8px)] z-50 w-64 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xl ring-1 ring-slate-950/5 dark:border-slate-800 dark:bg-slate-900 dark:ring-white/5"
               >
                 <div className="border-b border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/40">
                   <div className="flex items-center gap-2.5">
@@ -129,12 +166,42 @@ export default function ProfileNav({
                       <strong className="block truncate text-xs font-bold text-slate-900 dark:text-white">
                         {userName}
                       </strong>
-                      <span className="text-[10px] text-slate-500 dark:text-slate-400">
-                        Student Account
+                      <span
+                        className={`text-[10px] ${
+                          hasManagedSports
+                            ? "font-semibold text-primary-700 dark:text-primary-400"
+                            : "text-slate-500 dark:text-slate-400"
+                        }`}
+                      >
+                        {hasManagedSports ? "Sport Administrator" : "Student Account"}
                       </span>
                     </div>
                   </div>
                 </div>
+
+                {hasManagedSports && (
+                  <div className="border-b border-slate-100 p-1.5 dark:border-slate-800">
+                    <span className="block px-3 pb-1 pt-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Sport Administration
+                    </span>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={handleOpenManageSport}
+                      className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-semibold text-primary-700 transition-colors hover:bg-primary-50 dark:text-primary-300 dark:hover:bg-primary-950/50"
+                    >
+                      <span className="flex items-center gap-2.5">
+                        <Icon name="shield" size={15} />
+                        <span>Manage Sport</span>
+                      </span>
+                      {sportIds.length > 1 && (
+                        <span className="rounded-full bg-primary-100 px-1.5 py-0.5 text-[10px] font-bold leading-none text-primary-800 dark:bg-primary-950 dark:text-primary-300">
+                          {sportIds.length}
+                        </span>
+                      )}
+                    </button>
+                  </div>
+                )}
 
                 <div className="p-1.5">
                   <button
