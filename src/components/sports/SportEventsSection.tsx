@@ -5,6 +5,7 @@ import Icon from "@/components/icons/Icon";
 import StatusPill from "@/components/ui/StatusPill";
 import Modal from "@/components/ui/Modal";
 import { formatIsoDate, getFallbackSportCover } from "@/lib/utils/sportIcon";
+import { formatTime12h } from "@/lib/utils/dateInput";
 import type { PublicSportEvent } from "@/lib/contracts/sports";
 
 export type SportEventsSectionProps = {
@@ -46,7 +47,7 @@ export default function SportEventsSection({
       type: ev.type || "Event",
       isoDate: ev.date,
       dateLabel: formatIsoDate(ev.date),
-      time: ev.time || "Time TBA",
+      time: ev.time ? formatTime12h(ev.time) || ev.time : "Time TBA",
       location: ev.location || "University Grounds",
       status,
       description: ev.description || "Official university sports event fixture.",

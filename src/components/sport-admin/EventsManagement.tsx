@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useRef, useCallback, type FormEvent, type ChangeEvent } from "react";
 import FloatingField from "../ui/FloatingField";
+import DatePickerField from "../ui/DatePickerField";
+import TimePickerField from "../ui/TimePickerField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
@@ -15,6 +17,7 @@ import {
   updateSportEvent,
 } from "@/lib/services/events";
 import { uploadImage } from "@/lib/services/cloudinary";
+import { formatTime12h, formatTime24h, parseTimeString } from "@/lib/utils/dateInput";
 import type { EventStatus, EventType, SportEventRecord } from "@/lib/contracts/events";
 
 export type EventsManagementProps = {
@@ -115,11 +118,12 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
   };
 
   const openEditEvent = (event: SportEventRecord) => {
+    const parsedTime = parseTimeString(event.time);
     setDraft({
       title: event.title,
       type: event.type,
       date: toDateInputValue(event.date),
-      time: event.time,
+      time: parsedTime ? formatTime24h(parsedTime.hours, parsedTime.minutes) : event.time,
       location: event.location,
       description: event.description,
       status: event.status,
@@ -179,6 +183,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
     }
 
     const isoDate = `${draft.date}T00:00:00.000Z`;
+    const normalizedTime = formatTime12h(draft.time) || draft.time.trim();
     setSaving(true);
     try {
       if (editingId) {
@@ -186,7 +191,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           title: draft.title.trim(),
           type: draft.type,
           date: isoDate,
-          time: draft.time.trim(),
+          time: normalizedTime,
           location: draft.location.trim(),
           description: draft.description.trim(),
           status: draft.status,
@@ -198,7 +203,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           title: draft.title.trim(),
           type: draft.type,
           date: isoDate,
-          time: draft.time.trim(),
+          time: normalizedTime,
           location: draft.location.trim(),
           description: draft.description.trim(),
           status: draft.status,
@@ -427,7 +432,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                   <div className="mt-1 flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
                     <span className="flex items-center gap-1">
                       <Icon name="clock" size={13} />
-                      {event.time}
+                      {formatTime12h(event.time) || event.time}
                     </span>
                     <span className="flex items-center gap-1">
                       <Icon name="location" size={13} />
@@ -711,22 +716,20 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <FloatingField
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <DatePickerField
+                buttons={["today", "clear"]}
                 id="managedEventDate"
                 label="Date"
-                onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))}
+                onChange={(value) => setDraft((current) => ({ ...current, date: value }))}
                 required
-                type="date"
                 value={draft.date}
               />
-              <FloatingField
+              <TimePickerField
                 id="managedEventTime"
                 label="Time"
-                onChange={(event) => setDraft((current) => ({ ...current, time: event.target.value }))}
-                placeholder="e.g. 16:00 or 4:00 PM"
+                onChange={(value) => setDraft((current) => ({ ...current, time: value }))}
                 required
-                type="text"
                 value={draft.time}
               />
             </div>

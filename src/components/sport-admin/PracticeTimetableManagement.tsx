@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, type FormEvent } from "react";
 import FloatingField from "../ui/FloatingField";
+import TimePickerField from "../ui/TimePickerField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
@@ -19,6 +20,7 @@ import {
   type SessionType,
 } from "@/lib/contracts/events";
 import { WEEKDAY_ORDER, type Weekday } from "@/lib/contracts/sports";
+import { formatTime12h } from "@/lib/utils/dateInput";
 
 export type PracticeTimetableManagementProps = {
   sport: string;
@@ -43,10 +45,7 @@ const EMPTY_DRAFT: SessionDraft = {
 };
 
 function formatTime(time: string): string {
-  const [h, m] = time.split(":").map(Number);
-  if (Number.isNaN(h) || Number.isNaN(m)) return time;
-  const d = new Date(2000, 0, 1, h, m);
-  return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return formatTime12h(time) || time;
 }
 
 export default function PracticeTimetableManagement({ sport }: PracticeTimetableManagementProps) {
@@ -422,25 +421,23 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
               />
             </div>
 
-            <div className="grid grid-cols-2 gap-4">
-              <FloatingField
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <TimePickerField
                 id="sessionStart"
                 label="Start Time"
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, startTime: event.target.value }))
+                onChange={(value) =>
+                  setDraft((current) => ({ ...current, startTime: value }))
                 }
                 required
-                type="time"
                 value={draft.startTime}
               />
-              <FloatingField
+              <TimePickerField
                 id="sessionEnd"
                 label="End Time"
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, endTime: event.target.value }))
+                onChange={(value) =>
+                  setDraft((current) => ({ ...current, endTime: value }))
                 }
                 required
-                type="time"
                 value={draft.endTime}
               />
             </div>
