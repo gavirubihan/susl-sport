@@ -9,6 +9,6 @@ type PageProps = {
 
 export default function RosterPage({ params }: PageProps) {
   const resolvedParams = use(params);
-  const sportName = resolvedParams.sport.charAt(0).toUpperCase() + resolvedParams.sport.slice(1);
-  return <TeamRosterManagement sport={sportName} />;
+  const sportId = decodeURIComponent(resolvedParams.sport).toLowerCase();
+  return <TeamRosterManagement sport={sportId} />;
 }

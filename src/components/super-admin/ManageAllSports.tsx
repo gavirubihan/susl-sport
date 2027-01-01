@@ -1,296 +1,452 @@
 "use client";
 
-import { useState, useEffect, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, useCallback, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import FloatingField from "../ui/FloatingField";
+import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
 import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
-import type { ManagedSportRecord } from "../../types/sport";
+import {
+  createSport,
+  deleteSport,
+  getSportCounts,
+  listAllSportsAdmin,
+  setSportStatus,
+  type SportCounts,
+} from "@/lib/services/sportsAdmin";
+import { listAssignments } from "@/lib/services/assignments";
+import { uploadImage } from "@/lib/services/cloudinary";
+import { getSportIcon } from "@/lib/utils/sportIcon";
+import {
+  SPORT_SLUG_REGEX,
+  type ManagedSport,
+  type ParticipationType,
+  type SportStatus,
+  type VenueType,
+} from "@/lib/contracts/sports";
+import type { AdminAssignmentRecord } from "@/lib/contracts/assignments";
+
+function slugifyName(name: string): string {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 60);
+}
+
+type DraftSport = {
+  name: string;
+  slug: string;
+  participationType: ParticipationType;
+  venueType: VenueType;
+  description: string;
+  coachName: string;
+  contactEmail: string;
+  contactPhone: string;
+  status: SportStatus;
+};
+
+const EMPTY_DRAFT: DraftSport = {
+  name: "",
+  slug: "",
+  participationType: "Team Sports",
+  venueType: "Outdoor",
+  description: "",
+  coachName: "",
+  contactEmail: "",
+  contactPhone: "",
+  status: "active",
+};
 
 export default function ManageAllSports() {
   const router = useRouter();
+  const [sports, setSports] = useState<ManagedSport[]>([]);
+  const [counts, setCounts] = useState<Record<string, SportCounts>>({});
+  const [assignments, setAssignments] = useState<AdminAssignmentRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
+
   const [query, setQuery] = useState("");
-  const [sports, setSports] = useState<ManagedSportRecord[]>([
-    {
-      id: 1,
-      name: "Football",
-      slug: "football",
-      category: "Team Sports",
-      description: "Competitive university football programme.",
-      icon: "football",
-      status: "Active",
-      registrations: 248,
-      members: 22,
-      admin: "Kasun Perera",
-      adminEmail: "kasun.p@staff.sab.ac.lk",
-      lastUpdated: "2025-05-12",
-    },
-    {
-      id: 2,
-      name: "Basketball",
-      slug: "basketball",
-      category: "Team Sports",
-      description: "Indoor basketball for university teams.",
-      icon: "basketball",
-      status: "Active",
-      registrations: 186,
-      members: 18,
-      admin: "Shanika Silva",
-      adminEmail: "shanika.s@staff.sab.ac.lk",
-      lastUpdated: "2025-05-10",
-    },
-    {
-      id: 3,
-      name: "Badminton",
-      slug: "badminton",
-      category: "Indoor",
-      description: "Social and competitive badminton.",
-      icon: "badminton",
-      status: "Active",
-      registrations: 142,
-      members: 18,
-      admin: "Kasun Perera",
-      adminEmail: "kasun.p@staff.sab.ac.lk",
-      lastUpdated: "2025-05-09",
-    },
-    {
-      id: 4,
-      name: "Athletics",
-      slug: "athletics",
-      category: "Individual",
-      description: "Track and field training and competition.",
-      icon: "athletics",
-      status: "Active",
-      registrations: 109,
-      members: 26,
-      admin: "Dinesh Jayawardena",
-      adminEmail: "dinesh.j@staff.sab.ac.lk",
-      lastUpdated: "2025-05-05",
-    },
-    {
-      id: 5,
-      name: "Swimming",
-      slug: "swimming",
-      category: "Individual",
-      description: "University swimming and aquatic training.",
-      icon: "swimming",
-      status: "Inactive",
-      registrations: 94,
-      members: 14,
-      admin: null,
-      adminEmail: null,
-      lastUpdated: "2025-04-20",
-    },
-    {
-      id: 6,
-      name: "Cricket",
-      slug: "cricket",
-      category: "Outdoor",
-      description: "Campus cricket teams and tournaments.",
-      icon: "cricket",
-      status: "Active",
-      registrations: 172,
-      members: 24,
-      admin: "Ruwan Fernando",
-      adminEmail: "ruwan.f@staff.sab.ac.lk",
-      lastUpdated: "2025-05-01",
-    },
-  ]);
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [togglingSlug, setTogglingSlug] = useState<string | null>(null);
 
-  const emptySport: ManagedSportRecord = {
-    id: 0,
-    name: "",
-    slug: "",
-    category: "General",
-    description: "",
-    icon: "trophy",
-    status: "Active",
-    registrations: 0,
-    members: 0,
-    admin: null,
-    adminEmail: null,
-    lastUpdated: new Date().toISOString().split("T")[0],
-  };
-
+  // Create modal state
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [draft, setDraft] = useState<ManagedSportRecord>(emptySport);
+  const [draft, setDraft] = useState<DraftSport>(EMPTY_DRAFT);
+  const [slugTouched, setSlugTouched] = useState(false);
+  const [coverFile, setCoverFile] = useState<File | null>(null);
   const [coverPreview, setCoverPreview] = useState("");
   const [formError, setFormError] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<ManagedSportRecord | null>(null);
+  const [creating, setCreating] = useState(false);
   const coverInput = useRef<HTMLInputElement | null>(null);
 
-  useEffect(() => {
-    const syncTeamCounts = () => {
-      setSports((current) =>
-        current.map((sport) => {
-          const savedCount = localStorage.getItem(`team_capacity_${sport.slug}`);
-          if (savedCount) {
-            const parsed = parseInt(savedCount, 10);
-            if (!isNaN(parsed) && parsed > 0) {
-              return { ...sport, members: parsed };
-            }
+  // Delete modal state
+  const [deleteTarget, setDeleteTarget] = useState<ManagedSport | null>(null);
+  const [deleteConfirmName, setDeleteConfirmName] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [deleting, setDeleting] = useState(false);
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [sportsList, activeAssignments] = await Promise.all([
+        listAllSportsAdmin(),
+        listAssignments({ status: "active" }),
+      ]);
+      setSports(sportsList);
+      setAssignments(activeAssignments);
+
+      const entries = await Promise.all(
+        sportsList.map(async (s) => {
+          try {
+            return [s.slug, await getSportCounts(s.slug)] as const;
+          } catch {
+            return [s.slug, { registrationsCount: 0, teamMembersCount: 0 }] as const;
           }
-          return sport;
         })
       );
-    };
-
-    syncTeamCounts();
-    window.addEventListener("storage", syncTeamCounts);
-    window.addEventListener("sports_capacity_updated", syncTeamCounts);
-    return () => {
-      window.removeEventListener("storage", syncTeamCounts);
-      window.removeEventListener("sports_capacity_updated", syncTeamCounts);
-    };
+      setCounts(Object.fromEntries(entries));
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load sports.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const adminsBySport = new Map<string, string[]>();
+  for (const a of assignments) {
+    const list = adminsBySport.get(a.sportId) ?? [];
+    list.push(a.adminName || a.indexNo);
+    adminsBySport.set(a.sportId, list);
+  }
+
   const filteredSports = sports.filter((sport) => {
-    return !query.trim() || sport.name.toLowerCase().includes(query.trim().toLowerCase());
+    const matchesStatus = statusFilter === "all" || sport.status === statusFilter;
+    const q = query.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      sport.name.toLowerCase().includes(q) ||
+      sport.slug.toLowerCase().includes(q) ||
+      sport.description.toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
   });
 
   const closeCreateModal = () => {
+    if (creating) return;
     setCreateModalOpen(false);
-    setDraft(emptySport);
+    setDraft(EMPTY_DRAFT);
+    setSlugTouched(false);
+    if (coverPreview) URL.revokeObjectURL(coverPreview);
+    setCoverFile(null);
     setCoverPreview("");
     setFormError("");
   };
 
-  const createSport = (event: FormEvent) => {
+  const handleCreateSport = async (event: FormEvent) => {
     event.preventDefault();
-    if (!draft.name.trim() || !draft.description.trim()) {
-      setFormError("Enter a sport name and description");
+    setFormError("");
+
+    const trimmedName = draft.name.trim();
+    const trimmedSlug = draft.slug.trim().toLowerCase();
+    const trimmedDesc = draft.description.trim();
+
+    if (trimmedName.length < 2) {
+      setFormError("Sport name must be at least 2 characters.");
       return;
     }
-    const slug = draft.name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    setSports((current) => [...current, { ...draft, id: Date.now(), slug }]);
-    closeCreateModal();
+    if (!SPORT_SLUG_REGEX.test(trimmedSlug)) {
+      setFormError("Slug must contain lowercase letters, digits, and hyphens only.");
+      return;
+    }
+    if (trimmedDesc.length < 10) {
+      setFormError("Description must be at least 10 characters.");
+      return;
+    }
+
+    setCreating(true);
+    try {
+      let coverImageUrl = "";
+      let coverImagePublicId = "";
+      if (coverFile) {
+        const uploaded = await uploadImage(coverFile, "sport-cover", trimmedSlug);
+        coverImageUrl = uploaded.url;
+        coverImagePublicId = uploaded.publicId;
+      }
+
+      await createSport({
+        name: trimmedName,
+        slug: trimmedSlug,
+        participationType: draft.participationType,
+        venueType: draft.venueType,
+        description: trimmedDesc,
+        status: draft.status,
+        coverImageUrl,
+        coverImagePublicId,
+        coachName: draft.coachName.trim(),
+        contactEmail: draft.contactEmail.trim().toLowerCase(),
+        contactPhone: draft.contactPhone.trim(),
+      });
+
+      await loadData();
+      setCreating(false);
+      setCreateModalOpen(false);
+      setDraft(EMPTY_DRAFT);
+      setSlugTouched(false);
+      if (coverPreview) URL.revokeObjectURL(coverPreview);
+      setCoverFile(null);
+      setCoverPreview("");
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to create sport.");
+      setCreating(false);
+    }
+  };
+
+  const handleToggleStatus = async (sport: ManagedSport) => {
+    const nextStatus: SportStatus = sport.status === "active" ? "inactive" : "active";
+    setTogglingSlug(sport.slug);
+    setActionError("");
+    try {
+      await setSportStatus(sport.slug, nextStatus);
+      setSports((current) =>
+        current.map((item) => (item.slug === sport.slug ? { ...item, status: nextStatus } : item))
+      );
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Failed to update sport status.");
+    } finally {
+      setTogglingSlug(null);
+    }
+  };
+
+  const handleDeleteSport = async () => {
+    if (!deleteTarget) return;
+    if (deleteConfirmName.trim() !== deleteTarget.name) {
+      setDeleteError(`Please type "${deleteTarget.name}" exactly to confirm deletion.`);
+      return;
+    }
+
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await deleteSport(deleteTarget.slug, deleteTarget.name);
+      setDeleteTarget(null);
+      setDeleteConfirmName("");
+      await loadData();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Failed to delete sport.");
+    } finally {
+      setDeleting(false);
+    }
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-12">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-            University Sports Center
-          </span>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">All Sports</h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Create, review, and manage every sport available through the portal.
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+            All Sports
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Create, review, activate, and manage every sport available through the portal.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setCreateModalOpen(true)} size="sm" className="gap-2 self-start sm:self-end">
+        <Button
+          variant="primary"
+          onClick={() => setCreateModalOpen(true)}
+          size="sm"
+          className="gap-2 self-start sm:self-end"
+        >
           <Icon name="plus" size={17} />
           <span>Add New Sport</span>
         </Button>
       </div>
 
-      {/* Search Bar */}
-      <div className="flex items-center">
-        <label className="relative flex flex-1 items-center max-w-sm">
+      {(loadError || actionError) && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          <span>{loadError || actionError}</span>
+          {loadError && (
+            <Button variant="ghost" size="sm" onClick={() => void loadData()}>
+              Retry
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Search & Status Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="relative flex w-full max-w-sm flex-1 items-center">
           <span className="pointer-events-none absolute left-3.5 text-slate-400">
             <Icon name="search" size={17} />
           </span>
           <input
             type="search"
             className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            placeholder="Search sports"
+            placeholder="Search sports by name or slug..."
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
         </label>
+
+        <Dropdown
+          ariaLabel="Filter sports by status"
+          onChange={setStatusFilter}
+          options={[
+            { value: "all", label: "All Statuses" },
+            { value: "active", label: "Active" },
+            { value: "inactive", label: "Inactive" },
+          ]}
+          size="sm"
+          value={statusFilter}
+        />
       </div>
 
-      {/* Sports Grid */}
-      {filteredSports.length ? (
+      {/* Loading / Grid / Empty */}
+      {loading ? (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {filteredSports.map((sport) => (
-            <article
-              key={sport.id}
-              className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-850"
-            >
-              <div className="relative flex h-36 items-center justify-center bg-slate-50 text-primary-700 dark:bg-slate-800/60 dark:text-primary-400">
-                <Icon name={sport.icon} size={48} />
-                <span className="absolute top-3 right-3">
-                  <StatusPill tone={sport.status === "Active" ? "success" : "neutral"} size="sm">
-                    {sport.status}
-                  </StatusPill>
-                </span>
-              </div>
-
-              <div className="flex flex-1 flex-col p-5">
-                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-                  {sport.name}
-                </h3>
-                <p className="mt-1 flex-1 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {sport.description}
-                </p>
-
-                <div className="my-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-center dark:border-slate-800 dark:bg-slate-800/40">
-                  <div>
-                    <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {sport.registrations}
-                    </strong>
-                    <span className="text-[10px] text-slate-400">Registrations</span>
-                  </div>
-                  <div>
-                    <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
-                      {sport.members}
-                    </strong>
-                    <span className="text-[10px] text-slate-400">Team members</span>
-                  </div>
-                </div>
-
-                <div className="mb-4 flex items-center justify-between text-xs">
-                  <span className="text-slate-400">Assigned admin:</span>
-                  <strong
-                    className={`font-semibold ${
-                      !sport.admin ? "text-amber-600 dark:text-amber-400" : "text-slate-800 dark:text-slate-200"
-                    }`}
-                  >
-                    {sport.admin || "Unassigned"}
-                  </strong>
-                </div>
-
-                <footer className="flex items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    className="flex-1 justify-center gap-1.5"
-                    onClick={() => router.push(`/admin/${sport.slug}`)}
-                  >
-                    <span>Manage Sport</span>
-                    <Icon name="arrow" size={15} />
-                  </Button>
-                  <button
-                    aria-label={`Delete ${sport.name}`}
-                    className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                    onClick={() => setDeleteTarget(sport)}
-                    type="button"
-                  >
-                    <Icon name="trash" size={16} />
-                  </button>
-                </footer>
-              </div>
-            </article>
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-80 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+            />
           ))}
+        </div>
+      ) : filteredSports.length ? (
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {filteredSports.map((sport) => {
+            const assignedAdmins = adminsBySport.get(sport.slug) ?? [];
+            const sportCount = counts[sport.slug] ?? { registrationsCount: 0, teamMembersCount: 0 };
+            const isActive = sport.status === "active";
+
+            return (
+              <article
+                key={sport.slug}
+                className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs transition-all hover:border-primary-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="relative flex h-36 items-center justify-center overflow-hidden bg-slate-50 text-primary-700 dark:bg-slate-800/60 dark:text-primary-400">
+                  {sport.coverImageUrl ? (
+                    <img
+                      src={sport.coverImageUrl}
+                      alt={sport.name}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <Icon name={getSportIcon(sport.slug)} size={48} />
+                  )}
+                  <span className="absolute right-3 top-3">
+                    <StatusPill tone={isActive ? "success" : "neutral"} size="sm">
+                      {isActive ? "Active" : "Inactive"}
+                    </StatusPill>
+                  </span>
+                </div>
+
+                <div className="flex flex-1 flex-col p-5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
+                        {sport.name}
+                      </h3>
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                        {sport.participationType} · {sport.venueType}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="mt-2 line-clamp-2 flex-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {sport.description}
+                  </p>
+
+                  <div className="my-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2.5 text-center dark:border-slate-800 dark:bg-slate-800/40">
+                    <div>
+                      <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {sportCount.registrationsCount}
+                      </strong>
+                      <span className="text-[10px] text-slate-400">Active regs</span>
+                    </div>
+                    <div>
+                      <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
+                        {sportCount.teamMembersCount}
+                      </strong>
+                      <span className="text-[10px] text-slate-400">Squad members</span>
+                    </div>
+                  </div>
+
+                  <div className="mb-4 flex items-center justify-between gap-2 text-xs">
+                    <span className="shrink-0 text-slate-400">Assigned admin:</span>
+                    <strong
+                      className={`truncate font-semibold ${
+                        assignedAdmins.length === 0
+                          ? "text-amber-600 dark:text-amber-400"
+                          : "text-slate-800 dark:text-slate-200"
+                      }`}
+                    >
+                      {assignedAdmins.length > 0 ? assignedAdmins.join(", ") : "Unassigned"}
+                    </strong>
+                  </div>
+
+                  <footer className="flex items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      className="flex-1 justify-center gap-1.5"
+                      onClick={() => router.push(`/admin/${sport.slug}`)}
+                    >
+                      <span>Manage Sport</span>
+                      <Icon name="arrow" size={15} />
+                    </Button>
+                    <button
+                      aria-label={isActive ? `Deactivate ${sport.name}` : `Activate ${sport.name}`}
+                      title={isActive ? "Deactivate sport" : "Activate sport"}
+                      disabled={togglingSlug === sport.slug}
+                      className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
+                      onClick={() => void handleToggleStatus(sport)}
+                      type="button"
+                    >
+                      <Icon name={isActive ? "eye-off" : "eye"} size={15} />
+                    </button>
+                    <button
+                      aria-label={`Delete ${sport.name}`}
+                      className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                      onClick={() => {
+                        setDeleteTarget(sport);
+                        setDeleteConfirmName("");
+                        setDeleteError("");
+                      }}
+                      type="button"
+                    >
+                      <Icon name="trash" size={16} />
+                    </button>
+                  </footer>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : sports.length ? (
         <EmptyState
           icon="search"
           title="No matching sports"
-          description="Try another search term."
+          description="Try another search term or status filter."
           action={
             <Button
               variant="ghost"
               size="sm"
               onClick={() => {
                 setQuery("");
+                setStatusFilter("all");
               }}
             >
-              Clear search
+              Clear filters
             </Button>
           }
         />
@@ -325,7 +481,7 @@ export default function ManageAllSports() {
           </div>
           <button
             aria-label="Close sport form"
-            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeCreateModal}
             type="button"
           >
@@ -333,28 +489,89 @@ export default function ManageAllSports() {
           </button>
         </header>
 
-        <form onSubmit={createSport} className="py-4">
+        <form onSubmit={handleCreateSport} className="max-h-[75vh] overflow-y-auto py-4 pr-1">
           <div className="flex flex-col gap-4">
-            <FloatingField
-              autoFocus
-              id="newSportName"
-              label="Sport Name"
-              onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
-              placeholder="e.g. Hockey"
-              type="text"
-              value={draft.name}
-            />
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <FloatingField
+                autoFocus
+                id="newSportName"
+                label="Sport Name"
+                onChange={(event) => {
+                  const nextName = event.target.value;
+                  setDraft((current) => ({
+                    ...current,
+                    name: nextName,
+                    slug: slugTouched ? current.slug : slugifyName(nextName),
+                  }));
+                }}
+                placeholder="e.g. Hockey"
+                required
+                type="text"
+                value={draft.name}
+              />
+              <FloatingField
+                helper="URL identifier (lowercase & hyphens)"
+                id="newSportSlug"
+                label="URL Slug"
+                onChange={(event) => {
+                  setSlugTouched(true);
+                  setDraft((current) => ({
+                    ...current,
+                    slug: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""),
+                  }));
+                }}
+                placeholder="e.g. hockey"
+                required
+                type="text"
+                value={draft.slug}
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Dropdown
+                fullWidth
+                id="newSportParticipation"
+                label="Participation Type"
+                onChange={(val) =>
+                  setDraft((current) => ({
+                    ...current,
+                    participationType: val as ParticipationType,
+                  }))
+                }
+                options={[
+                  { value: "Team Sports", label: "Team Sports" },
+                  { value: "Individual", label: "Individual" },
+                ]}
+                size="lg"
+                value={draft.participationType}
+              />
+              <Dropdown
+                fullWidth
+                id="newSportVenue"
+                label="Venue Type"
+                onChange={(val) =>
+                  setDraft((current) => ({ ...current, venueType: val as VenueType }))
+                }
+                options={[
+                  { value: "Outdoor", label: "Outdoor" },
+                  { value: "Indoor", label: "Indoor" },
+                ]}
+                size="lg"
+                value={draft.venueType}
+              />
+            </div>
 
             <div className="flex flex-col gap-1">
               <label
                 htmlFor="newSportDesc"
                 className="text-[11px] font-semibold text-slate-600 dark:text-slate-400"
               >
-                Description
+                Description (min 10 characters)
               </label>
               <textarea
                 id="newSportDesc"
                 rows={3}
+                required
                 className="w-full rounded-lg border border-slate-200 p-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 placeholder="Briefly describe the sport programme"
                 onChange={(event) =>
@@ -364,8 +581,35 @@ export default function ManageAllSports() {
               />
             </div>
 
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <FloatingField
+                id="newSportCoach"
+                label="Coach Name"
+                onChange={(e) => setDraft((c) => ({ ...c, coachName: e.target.value }))}
+                placeholder="Optional"
+                type="text"
+                value={draft.coachName}
+              />
+              <FloatingField
+                id="newSportEmail"
+                label="Contact Email"
+                onChange={(e) => setDraft((c) => ({ ...c, contactEmail: e.target.value }))}
+                placeholder="Optional"
+                type="email"
+                value={draft.contactEmail}
+              />
+              <FloatingField
+                id="newSportPhone"
+                label="Contact Phone"
+                onChange={(e) => setDraft((c) => ({ ...c, contactPhone: e.target.value }))}
+                placeholder="Optional"
+                type="tel"
+                value={draft.contactPhone}
+              />
+            </div>
+
             <div className="flex items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
-              <div className="flex h-16 w-24 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-400 dark:bg-slate-700">
+              <div className="flex h-16 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-200 text-slate-400 dark:bg-slate-700">
                 {coverPreview ? (
                   <img alt="Preview" src={coverPreview} className="h-full w-full object-cover" />
                 ) : (
@@ -373,8 +617,12 @@ export default function ManageAllSports() {
                 )}
               </div>
               <div className="flex flex-col gap-1">
-                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">Cover image</strong>
-                <p className="text-[11px] text-slate-400">JPG, PNG, or WebP. Recommended 1600 × 900px.</p>
+                <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  Cover image (Cloudinary)
+                </strong>
+                <p className="text-[11px] text-slate-400">
+                  JPG, PNG, or WebP. Max 5MB. Uploaded automatically on save.
+                </p>
                 <input
                   type="file"
                   ref={coverInput}
@@ -382,17 +630,21 @@ export default function ManageAllSports() {
                   className="hidden"
                   onChange={(event) => {
                     const file = event.target.files?.[0];
-                    if (file) setCoverPreview(URL.createObjectURL(file));
+                    if (file) {
+                      if (coverPreview) URL.revokeObjectURL(coverPreview);
+                      setCoverFile(file);
+                      setCoverPreview(URL.createObjectURL(file));
+                    }
                   }}
                 />
                 <Button
                   variant="ghost"
                   size="sm"
                   type="button"
-                  className="self-start mt-1"
+                  className="mt-1 self-start"
                   onClick={() => coverInput.current?.click()}
                 >
-                  Choose Image
+                  {coverFile ? "Change Image" : "Choose Image"}
                 </Button>
               </div>
             </div>
@@ -402,37 +654,47 @@ export default function ManageAllSports() {
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                   Public status
                 </strong>
-                <p className="text-[11px] text-slate-400">Make this sport visible on the public portal.</p>
+                <p className="text-[11px] text-slate-400">
+                  Make this sport visible on the public portal.
+                </p>
               </div>
-              <label className="flex items-center gap-2 cursor-pointer">
+              <label className="flex cursor-pointer items-center gap-2">
                 <input
                   type="checkbox"
-                  checked={draft.status === "Active"}
+                  checked={draft.status === "active"}
                   onChange={(event) =>
                     setDraft((current) => ({
                       ...current,
-                      status: event.target.checked ? "Active" : "Inactive",
+                      status: event.target.checked ? "active" : "inactive",
                     }))
                   }
                   className="rounded border-slate-300 text-primary-700 focus:ring-primary-700"
                 />
                 <strong className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {draft.status}
+                  {draft.status === "active" ? "Active" : "Inactive"}
                 </strong>
               </label>
             </div>
 
             {formError && (
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400">{formError}</span>
+              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {formError}
+              </span>
             )}
           </div>
 
           <footer className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <Button variant="ghost" size="sm" onClick={closeCreateModal} type="button">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={closeCreateModal}
+              type="button"
+              disabled={creating}
+            >
               Cancel
             </Button>
-            <Button variant="primary" size="sm" type="submit">
-              Create Sport
+            <Button variant="primary" size="sm" type="submit" disabled={creating}>
+              {creating ? "Creating..." : "Create Sport"}
             </Button>
           </footer>
         </form>
@@ -441,7 +703,9 @@ export default function ManageAllSports() {
       {/* Delete Confirmation Modal */}
       <Modal
         isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
         size="sm"
         ariaLabelledBy="delete-sport-title"
       >
@@ -453,23 +717,47 @@ export default function ManageAllSports() {
             <h2 id="delete-sport-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">
               Delete {deleteTarget.name}?
             </h2>
-            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              This will remove the sport and all associated data. This cannot be undone.
+            <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+              This will revoke admin assignments, remove registrations, history, roster, timetable,
+              events, and the cover image. This cannot be undone.
             </p>
 
+            <div className="mt-4 w-full text-left">
+              <FloatingField
+                id="confirmDeleteSportName"
+                label={`Type "${deleteTarget.name}" to confirm`}
+                onChange={(e) => {
+                  setDeleteConfirmName(e.target.value);
+                  setDeleteError("");
+                }}
+                placeholder={deleteTarget.name}
+                type="text"
+                value={deleteConfirmName}
+              />
+            </div>
+
+            {deleteError && (
+              <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                {deleteError}
+              </p>
+            )}
+
             <div className="mt-6 flex w-full justify-center gap-3">
-              <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(null)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={deleting}
+                onClick={() => setDeleteTarget(null)}
+              >
                 Cancel
               </Button>
               <Button
                 variant="danger"
                 size="sm"
-                onClick={() => {
-                  setSports((current) => current.filter((sport) => sport.id !== deleteTarget.id));
-                  setDeleteTarget(null);
-                }}
+                disabled={deleting || deleteConfirmName.trim() !== deleteTarget.name}
+                onClick={() => void handleDeleteSport()}
               >
-                Delete
+                {deleting ? "Deleting..." : "Delete Permanently"}
               </Button>
             </div>
           </div>

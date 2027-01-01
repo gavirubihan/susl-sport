@@ -3,6 +3,7 @@ import {
   doc,
   getCountFromServer,
   getDoc,
+  getDocs,
   query,
   serverTimestamp,
   setDoc,
@@ -162,6 +163,38 @@ export async function deleteSport(
   }
 
   throw new Error("Sport deletion did not finish within the maximum number of retry steps.");
+}
+
+export async function getManagedSport(sportId: string): Promise<ManagedSport | null> {
+  const slug = sportSlugSchema.parse(sportId);
+  const snap = await getDoc(doc(db, "sports", slug));
+  if (!snap.exists()) {
+    return null;
+  }
+  return toManagedSport(snap.id, (snap.data() ?? {}) as Record<string, unknown>);
+}
+
+/**
+ * Super Admin query returning all sports (active and inactive), sorted by name.
+ */
+export async function listAllSportsAdmin(): Promise<ManagedSport[]> {
+  const snap = await getDocs(collection(db, "sports"));
+  const sports = snap.docs.map((d) =>
+    toManagedSport(d.id, (d.data() ?? {}) as Record<string, unknown>)
+  );
+  sports.sort((a, b) => a.name.localeCompare(b.name));
+  return sports;
+}
+
+/**
+ * Sport Admin safe query fetching only assigned sport documents by slug.
+ */
+export async function listSportsByIds(sportIds: string[]): Promise<ManagedSport[]> {
+  const uniqueIds = Array.from(new Set(sportIds.filter(Boolean)));
+  const docs = await Promise.all(uniqueIds.map((id) => getManagedSport(id).catch(() => null)));
+  const sports = docs.filter((item): item is ManagedSport => item !== null);
+  sports.sort((a, b) => a.name.localeCompare(b.name));
+  return sports;
 }
 
 export async function getSportCounts(sportId: string): Promise<SportCounts> {

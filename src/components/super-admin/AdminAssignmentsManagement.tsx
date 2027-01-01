@@ -1,180 +1,335 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, useCallback, type FormEvent } from "react";
 import Button from "../ui/Button";
 import Dropdown from "../ui/Dropdown";
 import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
+import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
-import type { AdminAssignment } from "../../types/admin";
+import {
+  assignAdmin,
+  listAssignments,
+  revokeAdmin,
+  searchStudents,
+} from "@/lib/services/assignments";
+import { listAllSportsAdmin } from "@/lib/services/sportsAdmin";
+import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
+import type { AdminAssignmentRecord, StudentSearchHit } from "@/lib/contracts/assignments";
+import type { ManagedSport } from "@/lib/contracts/sports";
+
+type GroupedAssignment = {
+  indexNo: string;
+  adminName: string;
+  assignedAt: string | null;
+  sports: Array<{ sportId: string; sportName: string }>;
+};
+
+function groupAssignments(records: AdminAssignmentRecord[]): GroupedAssignment[] {
+  const map = new Map<string, GroupedAssignment>();
+  for (const r of records) {
+    const existing = map.get(r.indexNo);
+    if (!existing) {
+      map.set(r.indexNo, {
+        indexNo: r.indexNo,
+        adminName: r.adminName || r.indexNo,
+        assignedAt: r.assignedAt,
+        sports: [{ sportId: r.sportId, sportName: r.sportName || r.sportId }],
+      });
+    } else {
+      if (!existing.sports.some((s) => s.sportId === r.sportId)) {
+        existing.sports.push({ sportId: r.sportId, sportName: r.sportName || r.sportId });
+      }
+      if (
+        r.assignedAt &&
+        (!existing.assignedAt || Date.parse(r.assignedAt) > Date.parse(existing.assignedAt))
+      ) {
+        existing.assignedAt = r.assignedAt;
+      }
+    }
+  }
+  return Array.from(map.values());
+}
 
 export default function AdminAssignmentsManagement() {
-  const users = [
-    { name: "Madhavi Senanayake", email: "madhavi.s@staff.sab.ac.lk" },
-    { name: "Thilina Dissanayake", email: "thilina.d@staff.sab.ac.lk" },
-    { name: "Piumi Herath", email: "piumi.h@staff.sab.ac.lk" },
-    { name: "Suresh Rathnayake", email: "suresh.r@staff.sab.ac.lk" },
-  ];
-  const availableSports = ["Football", "Basketball", "Badminton", "Athletics", "Swimming", "Cricket"];
-  const [assignments, setAssignments] = useState<AdminAssignment[]>([
-    { id: 1, name: "Kasun Perera", email: "kasun.p@staff.sab.ac.lk", sports: ["Football", "Badminton"], assignedDate: "2025-01-12", status: "Active" },
-    { id: 2, name: "Shanika Silva", email: "shanika.s@staff.sab.ac.lk", sports: ["Basketball"], assignedDate: "2025-02-03", status: "Active" },
-    { id: 3, name: "Dinesh Jayawardena", email: "dinesh.j@staff.sab.ac.lk", sports: ["Athletics"], assignedDate: "2024-11-18", status: "Active" },
-    { id: 4, name: "Ruwan Fernando", email: "ruwan.f@staff.sab.ac.lk", sports: ["Cricket"], assignedDate: "2025-03-08", status: "Active" },
-  ]);
+  const [rawAssignments, setRawAssignments] = useState<AdminAssignmentRecord[]>([]);
+  const [sports, setSports] = useState<ManagedSport[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [notice, setNotice] = useState("");
 
+  // Assign modal state
   const [assignModalOpen, setAssignModalOpen] = useState(false);
-  const [userQuery, setUserQuery] = useState("");
-  const [selectedUser, setSelectedUser] = useState<(typeof users)[number] | null>(null);
-  const [selectedSports, setSelectedSports] = useState<string[]>([]);
-  const [revokeTarget, setRevokeTarget] = useState<AdminAssignment | null>(null);
-  const [revokeSport, setRevokeSport] = useState("");
+  const [studentPrefix, setStudentPrefix] = useState("");
+  const [searchResults, setSearchResults] = useState<StudentSearchHit[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [selectedStudent, setSelectedStudent] = useState<StudentSearchHit | null>(null);
+  const [selectedSportIds, setSelectedSportIds] = useState<string[]>([]);
+  const [assigning, setAssigning] = useState(false);
+  const [assignError, setAssignError] = useState("");
 
-  const matchingUsers = users.filter((user) =>
-    `${user.name} ${user.email}`.toLowerCase().includes(userQuery.toLowerCase()),
-  );
+  // Revoke modal state
+  const [revokeTarget, setRevokeTarget] = useState<GroupedAssignment | null>(null);
+  const [revokeSportId, setRevokeSportId] = useState("");
+  const [revoking, setRevoking] = useState(false);
+  const [revokeError, setRevokeError] = useState("");
+
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError("");
+    try {
+      const [assignmentsData, sportsData] = await Promise.all([
+        listAssignments({ status: "active" }),
+        listAllSportsAdmin(),
+      ]);
+      setRawAssignments(assignmentsData);
+      setSports(sportsData);
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "Failed to load assignments.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  // Debounced student index-number prefix search
+  useEffect(() => {
+    if (!assignModalOpen || selectedStudent) return;
+    const trimmed = studentPrefix.trim().toUpperCase();
+    if (!trimmed) {
+      setSearchResults([]);
+      setSearching(false);
+      return;
+    }
+
+    setSearching(true);
+    const timer = window.setTimeout(() => {
+      searchStudents(trimmed, 12)
+        .then((hits) => setSearchResults(hits))
+        .catch(() => setSearchResults([]))
+        .finally(() => setSearching(false));
+    }, 250);
+
+    return () => window.clearTimeout(timer);
+  }, [assignModalOpen, studentPrefix, selectedStudent]);
+
+  const grouped = groupAssignments(rawAssignments);
+  const sportNameBySlug = new Map(sports.map((s) => [s.slug, s.name]));
 
   const closeAssignModal = () => {
+    if (assigning) return;
     setAssignModalOpen(false);
-    setUserQuery("");
-    setSelectedUser(null);
-    setSelectedSports([]);
+    setStudentPrefix("");
+    setSearchResults([]);
+    setSelectedStudent(null);
+    setSelectedSportIds([]);
+    setAssignError("");
   };
 
-  const assignAdmin = (event: FormEvent) => {
+  const handleAssignSubmit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedUser || !selectedSports.length) return;
-    setAssignments((current) => [
-      ...current,
-      {
-        id: Date.now(),
-        ...selectedUser,
-        sports: selectedSports,
-        assignedDate: new Date().toISOString().split("T")[0],
-        status: "Active",
-      },
-    ]);
-    closeAssignModal();
-  };
+    if (!selectedStudent || selectedSportIds.length === 0) return;
 
-  const openRevoke = (assignment: AdminAssignment) => {
-    setRevokeTarget(assignment);
-    setRevokeSport(assignment.sports[0]);
-  };
+    setAssigning(true);
+    setAssignError("");
+    setNotice("");
+    const failed: string[] = [];
+    let succeeded = 0;
 
-  const confirmRevoke = () => {
-    if (!revokeTarget || !revokeSport) return;
-    setAssignments((current) =>
-      current
-        .map((assignment) =>
-          assignment.id === revokeTarget.id
-            ? { ...assignment, sports: assignment.sports.filter((sport) => sport !== revokeSport) }
-            : assignment,
-        )
-        .filter((assignment) => assignment.sports.length),
+    for (const sportId of selectedSportIds) {
+      try {
+        await assignAdmin(selectedStudent.indexNo, sportId);
+        succeeded += 1;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed";
+        failed.push(`${sportNameBySlug.get(sportId) ?? sportId}: ${msg}`);
+      }
+    }
+
+    await loadData();
+    setAssigning(false);
+
+    if (failed.length > 0) {
+      setAssignError(`Some assignments failed — ${failed.join("; ")}`);
+      return;
+    }
+
+    setNotice(
+      `Assigned ${selectedStudent.fullName} (${selectedStudent.indexNo}) to ${succeeded} sport${
+        succeeded === 1 ? "" : "s"
+      }. They will receive access the next time their session refreshes.`
     );
-    setRevokeTarget(null);
-    setRevokeSport("");
+    setAssignModalOpen(false);
+    setStudentPrefix("");
+    setSelectedStudent(null);
+    setSelectedSportIds([]);
+    window.setTimeout(() => setNotice(""), 6000);
+  };
+
+  const openRevoke = (assignment: GroupedAssignment) => {
+    setRevokeTarget(assignment);
+    setRevokeSportId(assignment.sports[0]?.sportId ?? "");
+    setRevokeError("");
+  };
+
+  const confirmRevoke = async () => {
+    if (!revokeTarget || !revokeSportId) return;
+    setRevoking(true);
+    setRevokeError("");
+    try {
+      await revokeAdmin(revokeTarget.indexNo, revokeSportId);
+      setRevokeTarget(null);
+      setRevokeSportId("");
+      await loadData();
+    } catch (err) {
+      setRevokeError(err instanceof Error ? err.message : "Failed to revoke access.");
+    } finally {
+      setRevoking(false);
+    }
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-12">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-            University Sports Center
-          </span>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Admin Assignments
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Control which administrators can manage each university sport.
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Control which verified students can administer each university sport.
           </p>
         </div>
-        <Button variant="primary" onClick={() => setAssignModalOpen(true)} size="sm" className="gap-2 self-start sm:self-end">
+        <Button
+          variant="primary"
+          onClick={() => setAssignModalOpen(true)}
+          size="sm"
+          className="gap-2 self-start sm:self-end"
+        >
           <Icon name="plus" size={17} />
           <span>Assign New Admin</span>
         </Button>
       </div>
 
-      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-850">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-1 border-b border-slate-100 bg-slate-50/60 px-4 sm:px-6 py-3 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+      {notice && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {notice}
+        </div>
+      )}
+
+      {loadError && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          <span>{loadError}</span>
+          <Button variant="ghost" size="sm" onClick={() => void loadData()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
+      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-col items-start justify-between gap-1 border-b border-slate-100 bg-slate-50/60 px-4 py-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:px-6 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
           <span>
-            <strong className="text-slate-900 dark:text-slate-100">{assignments.length}</strong> assigned
-            administrators
+            <strong className="text-slate-900 dark:text-slate-100">{grouped.length}</strong>{" "}
+            assigned administrator{grouped.length === 1 ? "" : "s"}
           </span>
           <span>
-            {assignments.reduce((count, assignment) => count + assignment.sports.length, 0)} active
-            sport assignments
+            {rawAssignments.length} active sport assignment{rawAssignments.length === 1 ? "" : "s"}
           </span>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs min-w-[620px]">
-            <thead className="border-b border-slate-100 bg-slate-50/30 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
-              <tr>
-                <th className="px-6 py-3.5">Admin Name / Email</th>
-                <th className="px-6 py-3.5">Assigned Sport(s)</th>
-                <th className="px-6 py-3.5">Assigned Date</th>
-                <th className="px-6 py-3.5">Status</th>
-                <th className="px-6 py-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
-              {assignments.map((assignment) => (
-                <tr key={assignment.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
-                  <td className="px-6 py-3.5">
-                    <div className="flex items-center gap-3">
-                      <span className="grid h-8 w-8 place-items-center rounded-full bg-primary-50 text-[11px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                        {assignment.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
-                      </span>
-                      <div>
-                        <strong className="block font-bold text-slate-900 dark:text-slate-100">
-                          {assignment.name}
-                        </strong>
-                        <small className="text-[11px] text-slate-400">{assignment.email}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="px-6 py-3.5">
-                    <div className="flex flex-wrap gap-1.5">
-                      {assignment.sports.map((sport) => (
-                        <span
-                          key={sport}
-                          className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                        >
-                          {sport}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
-                    {new Date(`${assignment.assignedDate}T00:00:00`).toLocaleDateString("en-GB", {
-                      day: "2-digit",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </td>
-                  <td className="px-6 py-3.5">
-                    <StatusPill tone={assignment.status === "Active" ? "success" : "neutral"} size="sm">
-                      {assignment.status}
-                    </StatusPill>
-                  </td>
-                  <td className="px-6 py-3.5 text-right">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => openRevoke(assignment)}
-                      className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
-                    >
-                      <Icon name="trash" size={14} /> Revoke
-                    </Button>
-                  </td>
+        {loading ? (
+          <div className="space-y-3 p-6">
+            {Array.from({ length: 3 }).map((_, i) => (
+              <div key={i} className="h-12 animate-pulse rounded-lg bg-slate-100 dark:bg-slate-800" />
+            ))}
+          </div>
+        ) : grouped.length === 0 ? (
+          <div className="p-8">
+            <EmptyState
+              icon="people"
+              title="No sport administrators assigned"
+              description="Assign verified students to help manage individual sports."
+              action={
+                <Button variant="primary" size="sm" onClick={() => setAssignModalOpen(true)}>
+                  Assign New Admin
+                </Button>
+              }
+            />
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-left text-xs">
+              <thead className="border-b border-slate-100 bg-slate-50/30 text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:border-slate-800 dark:bg-slate-800/20">
+                <tr>
+                  <th className="px-6 py-3.5">Admin Name / Index</th>
+                  <th className="px-6 py-3.5">Assigned Sport(s)</th>
+                  <th className="px-6 py-3.5">Assigned Date</th>
+                  <th className="px-6 py-3.5">Status</th>
+                  <th className="px-6 py-3.5 text-right">Actions</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                {grouped.map((assignment) => (
+                  <tr
+                    key={assignment.indexNo}
+                    className="hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
+                  >
+                    <td className="px-6 py-3.5">
+                      <div className="flex items-center gap-3">
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-50 text-[11px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                          {getInitials(assignment.adminName)}
+                        </span>
+                        <div>
+                          <strong className="block font-bold text-slate-900 dark:text-slate-100">
+                            {assignment.adminName}
+                          </strong>
+                          <small className="font-mono text-[11px] text-slate-400">
+                            {assignment.indexNo}
+                          </small>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <div className="flex flex-wrap gap-1.5">
+                        {assignment.sports.map((s) => (
+                          <span
+                            key={s.sportId}
+                            className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                          >
+                            {s.sportName}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="px-6 py-3.5 text-slate-500 dark:text-slate-400">
+                      {formatIsoDate(assignment.assignedAt)}
+                    </td>
+                    <td className="px-6 py-3.5">
+                      <StatusPill tone="success" size="sm">
+                        Active
+                      </StatusPill>
+                    </td>
+                    <td className="px-6 py-3.5 text-right">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => openRevoke(assignment)}
+                        className="text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40"
+                      >
+                        <Icon name="trash" size={14} /> Revoke
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
 
       {/* Assign Modal */}
@@ -195,7 +350,7 @@ export default function AdminAssignmentsManagement() {
           </div>
           <button
             aria-label="Close assignment form"
-            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeAssignModal}
             type="button"
           >
@@ -203,11 +358,11 @@ export default function AdminAssignmentsManagement() {
           </button>
         </header>
 
-        <form onSubmit={assignAdmin} className="py-4">
+        <form onSubmit={handleAssignSubmit} className="py-4">
           <div className="flex flex-col gap-5">
             <div className="relative">
               <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                Staff member
+                Search Student by Index Number
               </label>
               <div className="relative mt-1">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400">
@@ -216,41 +371,67 @@ export default function AdminAssignmentsManagement() {
                 <input
                   type="search"
                   className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  placeholder="Search staff by name or email"
-                  value={selectedUser ? `${selectedUser.name} · ${selectedUser.email}` : userQuery}
+                  placeholder="Type index prefix (e.g. 22CIS)"
+                  value={
+                    selectedStudent
+                      ? `${selectedStudent.indexNo} · ${selectedStudent.fullName}`
+                      : studentPrefix
+                  }
                   onChange={(event) => {
-                    setUserQuery(event.target.value);
-                    setSelectedUser(null);
+                    setStudentPrefix(event.target.value.toUpperCase());
+                    setSelectedStudent(null);
+                    setAssignError("");
                   }}
                 />
               </div>
 
-              {userQuery && !selectedUser && (
-                <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-48 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
-                  {matchingUsers.length ? (
-                    matchingUsers.map((user) => (
-                      <button
-                        key={user.email}
-                        className="flex w-full items-center gap-2.5 rounded-lg p-2 text-left hover:bg-slate-50 cursor-pointer dark:hover:bg-slate-700"
-                        onClick={() => {
-                          setSelectedUser(user);
-                          setUserQuery("");
-                        }}
-                        type="button"
-                      >
-                        <span className="grid h-7 w-7 place-items-center rounded-full bg-primary-100 text-[10px] font-bold text-primary-700">
-                          {user.name.split(" ").map((part) => part[0]).slice(0, 2).join("")}
-                        </span>
-                        <div>
-                          <strong className="block text-xs text-slate-900 dark:text-slate-100">
-                            {user.name}
-                          </strong>
-                          <small className="text-[10px] text-slate-400">{user.email}</small>
-                        </div>
-                      </button>
-                    ))
+              {studentPrefix.trim() && !selectedStudent && (
+                <div className="absolute left-0 right-0 top-full z-20 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-800">
+                  {searching ? (
+                    <p className="p-3 text-center text-xs text-slate-400">Searching students...</p>
+                  ) : searchResults.length ? (
+                    searchResults.map((student) => {
+                      const isActiveStudent = student.status === "active";
+                      return (
+                        <button
+                          key={student.indexNo}
+                          disabled={!isActiveStudent}
+                          className="flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg p-2 text-left hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:hover:bg-slate-700"
+                          onClick={() => {
+                            setSelectedStudent(student);
+                            setStudentPrefix("");
+                            setSearchResults([]);
+                          }}
+                          type="button"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-100 text-[10px] font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                              {getInitials(student.fullName || student.indexNo)}
+                            </span>
+                            <div className="min-w-0">
+                              <strong className="block truncate text-xs text-slate-900 dark:text-slate-100">
+                                {student.fullName}{" "}
+                                <span className="font-mono font-normal text-slate-400">
+                                  ({student.indexNo})
+                                </span>
+                              </strong>
+                              <small className="block truncate text-[10px] text-slate-400">
+                                {student.universityEmail}
+                              </small>
+                            </div>
+                          </div>
+                          {!isActiveStudent && (
+                            <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950 dark:text-amber-300">
+                              Not verified
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })
                   ) : (
-                    <p className="p-3 text-center text-xs text-slate-400">No matching staff members</p>
+                    <p className="p-3 text-center text-xs text-slate-400">
+                      No matching student index numbers
+                    </p>
                   )}
                 </div>
               )}
@@ -270,24 +451,24 @@ export default function AdminAssignmentsManagement() {
                 }
                 fullWidth
                 multiple
-                onValuesChange={setSelectedSports}
-                options={availableSports.map((sport) => ({
-                  value: sport,
-                  label: sport,
+                onValuesChange={setSelectedSportIds}
+                options={sports.map((s) => ({
+                  value: s.slug,
+                  label: s.name,
                 }))}
                 placeholder="Select one or more sports"
                 size="md"
-                values={selectedSports}
+                values={selectedSportIds}
               />
 
-              {selectedSports.length > 0 && (
+              {selectedSportIds.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  {selectedSports.map((sport) => (
+                  {selectedSportIds.map((slug) => (
                     <span
-                      key={sport}
+                      key={slug}
                       className="rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-300"
                     >
-                      {sport}
+                      {sportNameBySlug.get(slug) ?? slug}
                     </span>
                   ))}
                 </div>
@@ -296,21 +477,38 @@ export default function AdminAssignmentsManagement() {
 
             <div className="flex items-center gap-2 rounded-lg bg-slate-50 p-3 text-[11px] text-slate-500 dark:bg-slate-800 dark:text-slate-400">
               <Icon name="shield" size={16} className="shrink-0" />
-              <p>The selected user will receive management access only to the assigned sports.</p>
+              <p>
+                The selected student will receive management access only to the assigned sports.
+              </p>
             </div>
+
+            {assignError && (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+              >
+                {assignError}
+              </div>
+            )}
           </div>
 
           <footer className="mt-6 flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-            <Button variant="ghost" size="sm" onClick={closeAssignModal} type="button">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={closeAssignModal}
+              type="button"
+              disabled={assigning}
+            >
               Cancel
             </Button>
             <Button
               variant="primary"
               size="sm"
-              disabled={!selectedUser || !selectedSports.length}
+              disabled={assigning || !selectedStudent || selectedSportIds.length === 0}
               type="submit"
             >
-              Confirm Assignment
+              {assigning ? "Assigning..." : "Confirm Assignment"}
             </Button>
           </footer>
         </form>
@@ -319,7 +517,9 @@ export default function AdminAssignmentsManagement() {
       {/* Revoke Access Dialog Modal */}
       <Modal
         isOpen={Boolean(revokeTarget)}
-        onClose={() => setRevokeTarget(null)}
+        onClose={() => {
+          if (!revoking) setRevokeTarget(null);
+        }}
         size="sm"
         ariaLabelledBy="revoke-title"
       >
@@ -340,32 +540,54 @@ export default function AdminAssignmentsManagement() {
                 <Dropdown
                   ariaLabelledBy="revokeSportLabel"
                   fullWidth
-                  onChange={setRevokeSport}
-                  options={revokeTarget.sports.map((sport) => ({
-                    value: sport,
-                    label: sport,
+                  onChange={setRevokeSportId}
+                  options={revokeTarget.sports.map((s) => ({
+                    value: s.sportId,
+                    label: s.sportName,
                   }))}
                   size="md"
-                  value={revokeSport}
+                  value={revokeSportId}
                 />
               </div>
             )}
 
             <p className="mt-2 text-xs text-slate-600 dark:text-slate-300">
               Revoke access for{" "}
-              <strong className="text-slate-900 dark:text-slate-100">{revokeTarget.name}</strong> to{" "}
-              <strong className="text-slate-900 dark:text-slate-100">{revokeSport}</strong>?
+              <strong className="text-slate-900 dark:text-slate-100">
+                {revokeTarget.adminName}
+              </strong>{" "}
+              to{" "}
+              <strong className="text-slate-900 dark:text-slate-100">
+                {sportNameBySlug.get(revokeSportId) ?? revokeSportId}
+              </strong>
+              ?
             </p>
             <small className="mt-1 text-[11px] text-slate-400">
-              They will immediately lose access to this sport's private administration data.
+              They will lose access to this sport&apos;s private administration data.
             </small>
 
+            {revokeError && (
+              <p className="mt-2 text-xs font-semibold text-red-600 dark:text-red-400">
+                {revokeError}
+              </p>
+            )}
+
             <div className="mt-6 flex w-full justify-center gap-3">
-              <Button variant="ghost" size="sm" onClick={() => setRevokeTarget(null)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={revoking}
+                onClick={() => setRevokeTarget(null)}
+              >
                 Cancel
               </Button>
-              <Button variant="danger" size="sm" onClick={confirmRevoke}>
-                Confirm Revoke
+              <Button
+                variant="danger"
+                size="sm"
+                disabled={revoking}
+                onClick={() => void confirmRevoke()}
+              >
+                {revoking ? "Revoking..." : "Confirm Revoke"}
               </Button>
             </div>
           </div>

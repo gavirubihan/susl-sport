@@ -9,6 +9,6 @@ type PageProps = {
 
 export default function RegistrationsPage({ params }: PageProps) {
   const resolvedParams = use(params);
-  const sportName = resolvedParams.sport.charAt(0).toUpperCase() + resolvedParams.sport.slice(1);
-  return <RegistrationsManagement sport={sportName} />;
+  const sportId = decodeURIComponent(resolvedParams.sport).toLowerCase();
+  return <RegistrationsManagement sport={sportId} />;
 }

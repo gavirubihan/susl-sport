@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, type FormEvent } from "react";
+import { useState, useEffect, useRef, useCallback, type FormEvent, type ChangeEvent } from "react";
 import FloatingField from "../ui/FloatingField";
 import Dropdown from "../ui/Dropdown";
 import Button from "../ui/Button";
@@ -8,215 +8,306 @@ import Modal from "../ui/Modal";
 import StatusPill from "../ui/StatusPill";
 import EmptyState from "../ui/EmptyState";
 import Icon from "../icons/Icon";
-import type { ManagedEvent } from "../../types/event";
+import {
+  createSportEvent,
+  deleteSportEvent,
+  listSportEvents,
+  updateSportEvent,
+} from "@/lib/services/events";
+import { uploadImage } from "@/lib/services/cloudinary";
+import type { EventStatus, EventType, SportEventRecord } from "@/lib/contracts/events";
 
 export type EventsManagementProps = {
   sport: string;
 };
 
-export default function EventsManagement({ sport }: EventsManagementProps) {
-  const [activeTab, setActiveTab] = useState<"Upcoming" | "Past">("Upcoming");
-  const [events, setEvents] = useState<ManagedEvent[]>([
-    {
-      id: 1,
-      title: "Inter-Faculty Football Final",
-      type: "Match",
-      date: "2025-05-18",
-      time: "16:00",
-      location: "University Grounds",
-      description: "The season's top two faculty teams meet in the championship final.",
-      status: "Scheduled",
-      postImage: "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?auto=format&fit=crop&w=1200&q=80",
-      isPosted: true,
-      postedAt: "2025-05-10",
-    },
-    {
-      id: 2,
-      title: "Friendly vs. University of Peradeniya",
-      type: "Match",
-      date: "2025-06-08",
-      time: "15:30",
-      location: "Main Sports Complex",
-      description: "A pre-tournament friendly match for the university first team.",
-      status: "Scheduled",
-      postImage: "https://images.unsplash.com/photo-1574629810360-7efbbe195018?auto=format&fit=crop&w=1200&q=80",
-      isPosted: true,
-      postedAt: "2025-05-14",
-    },
-    {
-      id: 3,
-      title: "Training venue update",
-      type: "Announcement",
-      date: "2025-05-24",
-      time: "09:00",
-      location: "Training Pitch B",
-      description: "Saturday's training session has moved to Training Pitch B.",
-      status: "Cancelled",
-      isPosted: false,
-    },
-    {
-      id: 4,
-      title: "Freshers' Football Tournament",
-      type: "Match",
-      date: "2025-03-22",
-      time: "08:00",
-      location: "University Grounds",
-      description: "An introductory tournament welcoming new students to campus football.",
-      status: "Completed",
-      postImage: "https://images.unsplash.com/photo-1517466787929-bc90951d0974?auto=format&fit=crop&w=1200&q=80",
-      isPosted: true,
-      postedAt: "2025-03-15",
-    },
-  ]);
+type EventDraft = {
+  title: string;
+  type: EventType;
+  date: string;
+  time: string;
+  location: string;
+  description: string;
+  status: EventStatus;
+  postImage: string;
+  isPosted: boolean;
+};
 
-  const emptyEvent: ManagedEvent = {
-    id: 0,
-    title: "",
-    type: "Match",
-    date: "",
-    time: "",
-    location: "",
-    description: "",
-    status: "Scheduled",
-    postImage: "",
-    isPosted: true,
+const EMPTY_DRAFT: EventDraft = {
+  title: "",
+  type: "Match",
+  date: "",
+  time: "16:00",
+  location: "",
+  description: "",
+  status: "Scheduled",
+  postImage: "",
+  isPosted: true,
+};
+
+function toDateInputValue(iso: string | null): string {
+  if (!iso) return "";
+  return iso.slice(0, 10);
+}
+
+function eventDateParts(iso: string | null): { day: string; month: string; year: string } {
+  if (!iso) return { day: "--", month: "TBA", year: "" };
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return { day: "--", month: "TBA", year: "" };
+  return {
+    day: String(parsed.getDate()).padStart(2, "0"),
+    month: parsed.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
+    year: String(parsed.getFullYear()),
   };
+}
 
+export default function EventsManagement({ sport }: EventsManagementProps) {
+  const sportId = sport.trim().toLowerCase().replace(/\s+/g, "-");
+  const [activeTab, setActiveTab] = useState<"Upcoming" | "Past">("Upcoming");
+  const [events, setEvents] = useState<SportEventRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [errorMsg, setErrorMsg] = useState("");
+
+  // Create / Edit modal
   const [eventModal, setEventModal] = useState<"create" | "edit" | null>(null);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [draft, setDraft] = useState<ManagedEvent>(emptyEvent);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [draft, setDraft] = useState<EventDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState("");
-
-  // Dedicated Event Post Modal State
-  const [postModalEvent, setPostModalEvent] = useState<ManagedEvent | null>(null);
-  const [postDraftImage, setPostDraftImage] = useState<string>("");
-  const [postDraftPublished, setPostDraftPublished] = useState<boolean>(true);
-  const postFileInput = useRef<HTMLInputElement | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [uploadingCreateFlyer, setUploadingCreateFlyer] = useState(false);
   const createModalFileInput = useRef<HTMLInputElement | null>(null);
 
+  // Event Post modal
+  const [postModalEvent, setPostModalEvent] = useState<SportEventRecord | null>(null);
+  const [postDraftImage, setPostDraftImage] = useState("");
+  const [postDraftPublished, setPostDraftPublished] = useState(true);
+  const [uploadingPostFlyer, setUploadingPostFlyer] = useState(false);
+  const [savingPost, setSavingPost] = useState(false);
+  const [postError, setPostError] = useState("");
+  const postFileInput = useRef<HTMLInputElement | null>(null);
+
+  const loadEvents = useCallback(async () => {
+    setLoading(true);
+    setErrorMsg("");
+    try {
+      const data = await listSportEvents(sportId);
+      setEvents(data);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to load events.");
+    } finally {
+      setLoading(false);
+    }
+  }, [sportId]);
+
+  useEffect(() => {
+    void loadEvents();
+  }, [loadEvents]);
+
   const visibleEvents = events.filter((event) =>
-    activeTab === "Upcoming" ? event.status !== "Completed" : event.status === "Completed",
+    activeTab === "Upcoming" ? event.status !== "Completed" : event.status === "Completed"
   );
 
   const openCreateEvent = () => {
-    setDraft(emptyEvent);
+    setDraft(EMPTY_DRAFT);
     setEditingId(null);
     setFormError("");
     setEventModal("create");
   };
 
-  const openEditEvent = (event: ManagedEvent) => {
-    setDraft({ ...event });
+  const openEditEvent = (event: SportEventRecord) => {
+    setDraft({
+      title: event.title,
+      type: event.type,
+      date: toDateInputValue(event.date),
+      time: event.time,
+      location: event.location,
+      description: event.description,
+      status: event.status,
+      postImage: event.postImage ?? "",
+      isPosted: event.isPosted,
+    });
     setEditingId(event.id);
     setFormError("");
     setEventModal("edit");
   };
 
   const closeEventModal = () => {
+    if (saving || uploadingCreateFlyer) return;
     setEventModal(null);
     setEditingId(null);
     setFormError("");
   };
 
-  const togglePostStatus = (eventId: number) => {
-    setEvents((current) =>
-      current.map((ev) =>
-        ev.id === eventId
-          ? {
-              ...ev,
-              isPosted: !ev.isPosted,
-              postedAt: !ev.isPosted ? new Date().toISOString().split("T")[0] : ev.postedAt,
-            }
-          : ev,
-      ),
-    );
+  const handleUploadCreateFlyer = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingCreateFlyer(true);
+    setFormError("");
+    try {
+      const uploaded = await uploadImage(file, "event-post", sportId);
+      setDraft((cur) => ({ ...cur, postImage: uploaded.url }));
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to upload flyer image.");
+    } finally {
+      setUploadingCreateFlyer(false);
+    }
   };
 
-  const openPostModal = (event: ManagedEvent) => {
+  const handleUploadPostFlyer = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploadingPostFlyer(true);
+    setPostError("");
+    try {
+      const uploaded = await uploadImage(file, "event-post", sportId);
+      setPostDraftImage(uploaded.url);
+    } catch (err) {
+      setPostError(err instanceof Error ? err.message : "Failed to upload flyer image.");
+    } finally {
+      setUploadingPostFlyer(false);
+    }
+  };
+
+  const handleSaveEvent = async (formEvent: FormEvent) => {
+    formEvent.preventDefault();
+    setFormError("");
+    if (!draft.title.trim() || !draft.date || !draft.time.trim() || !draft.location.trim()) {
+      setFormError("Complete title, date, time, and location.");
+      return;
+    }
+
+    const isoDate = `${draft.date}T00:00:00.000Z`;
+    setSaving(true);
+    try {
+      if (editingId) {
+        await updateSportEvent(sportId, editingId, {
+          title: draft.title.trim(),
+          type: draft.type,
+          date: isoDate,
+          time: draft.time.trim(),
+          location: draft.location.trim(),
+          description: draft.description.trim(),
+          status: draft.status,
+          isPosted: draft.isPosted,
+          postImage: draft.postImage || null,
+        });
+      } else {
+        await createSportEvent(sportId, {
+          title: draft.title.trim(),
+          type: draft.type,
+          date: isoDate,
+          time: draft.time.trim(),
+          location: draft.location.trim(),
+          description: draft.description.trim(),
+          status: draft.status,
+          isPosted: draft.isPosted,
+          postImage: draft.postImage || null,
+        });
+      }
+      await loadEvents();
+      setEventModal(null);
+      setEditingId(null);
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : "Failed to save event.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteEvent = async (eventId: string) => {
+    setErrorMsg("");
+    try {
+      await deleteSportEvent(sportId, eventId);
+      setEvents((current) => current.filter((item) => item.id !== eventId));
+      if (editingId === eventId) {
+        setEventModal(null);
+        setEditingId(null);
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to delete event.");
+    }
+  };
+
+  const handleTogglePost = async (event: SportEventRecord) => {
+    setErrorMsg("");
+    try {
+      const updated = await updateSportEvent(sportId, event.id, {
+        isPosted: !event.isPosted,
+      });
+      setEvents((current) => current.map((ev) => (ev.id === event.id ? updated : ev)));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : "Failed to update post status.");
+    }
+  };
+
+  const openPostModal = (event: SportEventRecord) => {
     setPostModalEvent(event);
-    setPostDraftImage(event.postImage || "");
-    setPostDraftPublished(event.isPosted ?? true);
+    setPostDraftImage(event.postImage ?? "");
+    setPostDraftPublished(event.isPosted);
+    setPostError("");
   };
 
   const closePostModal = () => {
+    if (savingPost || uploadingPostFlyer) return;
     setPostModalEvent(null);
     setPostDraftImage("");
+    setPostError("");
   };
 
-  const savePostSettings = () => {
+  const savePostSettings = async () => {
     if (!postModalEvent) return;
-    setEvents((current) =>
-      current.map((ev) =>
-        ev.id === postModalEvent.id
-          ? {
-              ...ev,
-              postImage: postDraftImage || undefined,
-              isPosted: postDraftPublished,
-              postedAt: postDraftPublished ? ev.postedAt || new Date().toISOString().split("T")[0] : undefined,
-            }
-          : ev,
-      ),
-    );
-    closePostModal();
-  };
-
-  const saveEvent = (formEvent: FormEvent) => {
-    formEvent.preventDefault();
-    if (
-      !draft.title.trim() ||
-      !draft.date ||
-      !draft.time ||
-      !draft.location.trim() ||
-      !draft.description.trim()
-    ) {
-      setFormError("Complete all required event fields");
-      return;
+    setSavingPost(true);
+    setPostError("");
+    try {
+      const updated = await updateSportEvent(sportId, postModalEvent.id, {
+        postImage: postDraftImage || null,
+        isPosted: postDraftPublished,
+      });
+      setEvents((current) => current.map((ev) => (ev.id === postModalEvent.id ? updated : ev)));
+      setPostModalEvent(null);
+      setPostDraftImage("");
+    } catch (err) {
+      setPostError(err instanceof Error ? err.message : "Failed to update event post.");
+    } finally {
+      setSavingPost(false);
     }
-    if (editingId) {
-      setEvents((current) =>
-        current.map((event) => (event.id === editingId ? { ...draft } : event)),
-      );
-    } else {
-      setEvents((current) => [
-        ...current,
-        {
-          ...draft,
-          id: Date.now(),
-          postedAt: draft.isPosted ? new Date().toISOString().split("T")[0] : undefined,
-        },
-      ]);
-    }
-    closeEventModal();
-  };
-
-  const eventDateParts = (date: string) => {
-    const parsed = new Date(`${date}T00:00:00`);
-    return {
-      day: parsed.toLocaleDateString("en-US", { day: "2-digit" }),
-      month: parsed.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
-      year: parsed.getFullYear(),
-    };
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-6 pb-12">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <span className="text-xs font-bold uppercase tracking-wider text-primary-700 dark:text-primary-400">
-            {sport} administration
-          </span>
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100">
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
             Events &amp; Announcements
-          </h2>
-          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Publish fixtures, activities, event posters, and important updates for students.
+          </h1>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Publish fixtures, activities, Cloudinary event flyers, and updates for students.
           </p>
         </div>
-        <Button variant="primary" onClick={openCreateEvent} size="sm" className="gap-2 self-start sm:self-end">
+        <Button
+          variant="primary"
+          onClick={openCreateEvent}
+          size="sm"
+          className="gap-2 self-start sm:self-end"
+        >
           <Icon name="plus" size={17} />
           <span>Create Event</span>
         </Button>
       </div>
+
+      {errorMsg && (
+        <div
+          role="alert"
+          className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          <span>{errorMsg}</span>
+          <Button variant="ghost" size="sm" onClick={() => void loadEvents()}>
+            Retry
+          </Button>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex border-b border-slate-200 dark:border-slate-800" role="tablist">
@@ -226,7 +317,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
             role="tab"
             aria-selected={activeTab === tab}
             onClick={() => setActiveTab(tab)}
-            className={`flex items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition-colors cursor-pointer ${
+            className={`flex cursor-pointer items-center gap-2 border-b-2 px-5 py-3 text-xs font-semibold transition-colors ${
               activeTab === tab
                 ? "border-primary-700 text-primary-700 dark:border-primary-400 dark:text-primary-400"
                 : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400"
@@ -237,7 +328,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
             <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               {
                 events.filter((event) =>
-                  tab === "Upcoming" ? event.status !== "Completed" : event.status === "Completed",
+                  tab === "Upcoming" ? event.status !== "Completed" : event.status === "Completed"
                 ).length
               }
             </span>
@@ -246,158 +337,148 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
       </div>
 
       {/* Events List */}
-      {visibleEvents.length ? (
+      {loading ? (
+        <div className="space-y-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div
+              key={i}
+              className="h-28 animate-pulse rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+            />
+          ))}
+        </div>
+      ) : visibleEvents.length ? (
         <div className="flex flex-col gap-4">
-          {visibleEvents
-            .sort((a, b) => a.date.localeCompare(b.date))
-            .map((event) => {
-              const date = eventDateParts(event.date);
-              return (
-                <article
-                  key={event.id}
-                  className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-850 transition-all hover:border-slate-300 dark:hover:border-slate-700"
-                >
-                  {/* Date Badge */}
-                  <div className="flex min-w-[64px] flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 p-2.5 text-center dark:border-slate-700 dark:bg-slate-800 shrink-0">
-                    <span className="text-[10px] font-bold uppercase text-primary-700 dark:text-primary-400">
-                      {date.month}
+          {visibleEvents.map((event) => {
+            const date = eventDateParts(event.date);
+            return (
+              <article
+                key={event.id}
+                className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition-all hover:border-slate-300 sm:flex-row sm:items-center dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700"
+              >
+                <div className="flex min-w-[64px] shrink-0 flex-col items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 p-2.5 text-center dark:border-slate-700 dark:bg-slate-800">
+                  <span className="text-[10px] font-bold uppercase text-primary-700 dark:text-primary-400">
+                    {date.month}
+                  </span>
+                  <strong className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
+                    {date.day}
+                  </strong>
+                  <small className="text-[10px] text-slate-400">{date.year}</small>
+                </div>
+
+                {event.postImage ? (
+                  <div
+                    className="group relative h-20 w-32 shrink-0 cursor-pointer overflow-hidden rounded-xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800"
+                    onClick={() => openPostModal(event)}
+                    title="Click to manage event post flyer"
+                  >
+                    <img
+                      src={event.postImage}
+                      alt={`${event.title} flyer`}
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => openPostModal(event)}
+                    className="hidden h-20 w-28 shrink-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400 transition-colors hover:border-primary-400 hover:text-primary-700 sm:flex dark:border-slate-700 dark:bg-slate-800/50"
+                    title="Upload event poster image"
+                  >
+                    <Icon name="upload" size={16} />
+                    <span className="text-[10px] font-semibold">Add Flyer</span>
+                  </button>
+                )}
+
+                <div className="flex min-w-0 flex-1 flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                      {event.type}
                     </span>
-                    <strong className="text-xl font-extrabold text-slate-900 dark:text-slate-100">
-                      {date.day}
-                    </strong>
-                    <small className="text-[10px] text-slate-400">{date.year}</small>
+                    <StatusPill
+                      tone={
+                        event.status === "Scheduled"
+                          ? "primary"
+                          : event.status === "Completed"
+                          ? "neutral"
+                          : "danger"
+                      }
+                      size="sm"
+                    >
+                      {event.status}
+                    </StatusPill>
+                    {event.isPosted ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        Posted
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                        Draft
+                      </span>
+                    )}
                   </div>
 
-                  {/* Event Post Thumbnail Preview (Clickable) */}
-                  {event.postImage ? (
-                    <div
-                      className="relative h-20 w-32 shrink-0 overflow-hidden rounded-xl border border-slate-200 bg-slate-100 cursor-pointer group dark:border-slate-700 dark:bg-slate-800"
-                      onClick={() => openPostModal(event)}
-                      title="Click to manage event post flyer"
-                    >
-                      <img
-                        src={event.postImage}
-                        alt={`${event.title} flyer`}
-                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
-                      />
-                      <span className="absolute bottom-1 right-1 rounded bg-black/65 px-1.5 py-0.5 text-[9px] font-semibold text-white flex items-center gap-1 backdrop-blur-xs">
-                        <Icon name="eye" size={10} /> Flyer
-                      </span>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => openPostModal(event)}
-                      className="hidden sm:flex h-20 w-28 shrink-0 flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-300 bg-slate-50 text-slate-400 hover:border-primary-400 hover:text-primary-700 transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-800/50 dark:hover:border-primary-500 dark:hover:text-primary-300"
-                      title="Upload event poster image"
-                    >
-                      <Icon name="upload" size={16} />
-                      <span className="text-[10px] font-semibold">Add Flyer</span>
-                    </button>
-                  )}
+                  <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {event.title}
+                  </h3>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {event.description}
+                  </p>
 
-                  {/* Event Details */}
-                  <div className="flex flex-1 flex-col gap-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {event.type}
-                      </span>
-                      <StatusPill
-                        tone={
-                          event.status === "Scheduled"
-                            ? "primary"
-                            : event.status === "Completed"
-                            ? "neutral"
-                            : "danger"
-                        }
-                        size="sm"
-                      >
-                        {event.status}
-                      </StatusPill>
-
-                      {/* Event Post Publish Status Badge */}
-                      {event.isPosted ? (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                          Posted to Public
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-slate-100 px-2.5 py-0.5 text-[10px] font-bold text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-                          Draft (Unposted)
-                        </span>
-                      )}
-                    </div>
-
-                    <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate">
-                      {event.title}
-                    </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed line-clamp-2">
-                      {event.description}
-                    </p>
-
-                    <div className="mt-1 flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
-                      <span className="flex items-center gap-1">
-                        <Icon name="calendar" size={13} />
-                        {new Date(`2000-01-01T${event.time}`).toLocaleTimeString("en-US", {
-                          hour: "numeric",
-                          minute: "2-digit",
-                        })}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Icon name="location" size={13} />
-                        {event.location}
-                      </span>
-                    </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-4 text-[11px] text-slate-400">
+                    <span className="flex items-center gap-1">
+                      <Icon name="clock" size={13} />
+                      {event.time}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Icon name="location" size={13} />
+                      {event.location}
+                    </span>
                   </div>
+                </div>
 
-                  {/* Actions Column */}
-                  <div className="flex flex-wrap items-center gap-2 sm:self-center shrink-0">
-                    {/* Event Post Option Button */}
-                    <button
-                      type="button"
-                      onClick={() => openPostModal(event)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-primary-400 hover:bg-white hover:text-primary-700 transition-colors cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:border-primary-600 dark:hover:text-primary-300 shadow-xs"
-                      title="Manage event post image & public display"
-                    >
-                      <Icon name="upload" size={14} />
-                      <span>{event.postImage ? "Event Post" : "Add Post"}</span>
-                    </button>
+                <div className="flex shrink-0 flex-wrap items-center gap-2 sm:self-center">
+                  <button
+                    type="button"
+                    onClick={() => openPostModal(event)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:border-primary-400 hover:bg-white hover:text-primary-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <Icon name="upload" size={14} />
+                    <span>{event.postImage ? "Flyer" : "Add Flyer"}</span>
+                  </button>
 
-                    {/* Quick Post/Unpost Action */}
-                    <button
-                      type="button"
-                      onClick={() => togglePostStatus(event.id)}
-                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold transition-all cursor-pointer shadow-xs ${
-                        event.isPosted
-                          ? "bg-emerald-50 text-emerald-800 border border-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900"
-                          : "border border-dashed border-slate-300 bg-white text-slate-600 hover:border-primary-400 hover:text-primary-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
-                      }`}
-                      title={event.isPosted ? "Click to unpost (hide from students)" : "Click to post to student portal"}
-                    >
-                      <Icon name={event.isPosted ? "check" : "arrow"} size={13} />
-                      <span>{event.isPosted ? "Posted" : "Post"}</span>
-                    </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleTogglePost(event)}
+                    className={`inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold shadow-xs transition-all ${
+                      event.isPosted
+                        ? "border border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/60 dark:text-emerald-300"
+                        : "border border-dashed border-slate-300 bg-white text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    }`}
+                  >
+                    <Icon name={event.isPosted ? "check" : "arrow"} size={13} />
+                    <span>{event.isPosted ? "Posted" : "Post"}</span>
+                  </button>
 
-                    <button
-                      aria-label={`Edit ${event.title}`}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
-                      onClick={() => openEditEvent(event)}
-                      type="button"
-                    >
-                      <Icon name="pencil" size={16} />
-                    </button>
-                    <button
-                      aria-label={`Delete ${event.title}`}
-                      className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 cursor-pointer dark:hover:bg-red-950/40 dark:hover:text-red-400"
-                      onClick={() => setEvents((current) => current.filter((item) => item.id !== event.id))}
-                      type="button"
-                    >
-                      <Icon name="trash" size={16} />
-                    </button>
-                  </div>
-                </article>
-              );
-            })}
+                  <button
+                    aria-label={`Edit ${event.title}`}
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                    onClick={() => openEditEvent(event)}
+                    type="button"
+                  >
+                    <Icon name="pencil" size={16} />
+                  </button>
+                  <button
+                    aria-label={`Delete ${event.title}`}
+                    className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    onClick={() => void handleDeleteEvent(event.id)}
+                    type="button"
+                  >
+                    <Icon name="trash" size={16} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       ) : (
         <EmptyState
@@ -418,7 +499,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
         />
       )}
 
-      {/* Dedicated Event Post Modal */}
+      {/* Event Post Modal */}
       <Modal
         isOpen={Boolean(postModalEvent)}
         onClose={closePostModal}
@@ -438,7 +519,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               </div>
               <button
                 aria-label="Close post editor"
-                className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
                 onClick={closePostModal}
                 type="button"
               >
@@ -446,38 +527,36 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               </button>
             </header>
 
-            <div className="py-5 flex flex-col gap-5">
-              {/* Flyer Preview / Upload Area */}
+            <div className="flex flex-col gap-5 py-5">
               <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                  Event Poster / Flyer Graphic
+                <label className="mb-2 block text-xs font-bold text-slate-700 dark:text-slate-300">
+                  Event Poster / Flyer (Cloudinary)
                 </label>
 
                 {postDraftImage ? (
-                  <div className="relative overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800 max-h-72 flex items-center justify-center">
+                  <div className="relative flex max-h-72 items-center justify-center overflow-hidden rounded-2xl border border-slate-200 bg-slate-100 dark:border-slate-700 dark:bg-slate-800">
                     <img
                       src={postDraftImage}
                       alt="Event Post Preview"
-                      className="w-full max-h-72 object-cover rounded-xl"
+                      className="max-h-72 w-full rounded-xl object-cover"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent flex items-end justify-between p-4">
+                    <div className="absolute inset-0 flex items-end justify-between bg-gradient-to-t from-black/70 via-transparent to-transparent p-4">
                       <span className="text-xs font-semibold text-white">Current Flyer</span>
                       <div className="flex gap-2">
                         <Button
                           variant="light"
                           size="sm"
+                          disabled={uploadingPostFlyer}
                           onClick={() => postFileInput.current?.click()}
                           type="button"
-                          className="text-xs"
                         >
-                          Change Flyer
+                          {uploadingPostFlyer ? "Uploading..." : "Change"}
                         </Button>
                         <Button
                           variant="danger"
                           size="sm"
                           onClick={() => setPostDraftImage("")}
                           type="button"
-                          className="text-xs"
                         >
                           Remove
                         </Button>
@@ -486,23 +565,14 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                   </div>
                 ) : (
                   <div
-                    onClick={() => postFileInput.current?.click()}
-                    className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center cursor-pointer hover:border-primary-400 hover:bg-primary-50/20 transition-all dark:border-slate-700 dark:bg-slate-800/40"
+                    onClick={() => !uploadingPostFlyer && postFileInput.current?.click()}
+                    className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-8 text-center transition-all hover:border-primary-400 dark:border-slate-700 dark:bg-slate-800/40"
                   >
-                    <span className="grid h-12 w-12 place-items-center rounded-full bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300">
-                      <Icon name="upload" size={24} />
-                    </span>
-                    <div>
-                      <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                        Upload Event Post Flyer
-                      </strong>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        PNG, JPG, or WebP. Recommended 1200 × 675px (16:9) or portrait flyer.
-                      </p>
-                    </div>
-                    <Button variant="ghost" size="sm" type="button" className="mt-1 pointer-events-none">
-                      Choose Image
-                    </Button>
+                    <Icon name="upload" size={24} className="text-primary-700 dark:text-primary-300" />
+                    <strong className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                      {uploadingPostFlyer ? "Uploading flyer..." : "Upload Event Post Flyer"}
+                    </strong>
+                    <p className="text-[11px] text-slate-400">JPG, PNG, or WebP. Max 5MB.</p>
                   </div>
                 )}
 
@@ -511,27 +581,20 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                   ref={postFileInput}
                   accept="image/jpeg,image/png,image/webp"
                   className="hidden"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) setPostDraftImage(URL.createObjectURL(file));
-                  }}
+                  onChange={(e) => void handleUploadPostFlyer(e)}
                 />
               </div>
 
-              {/* Publication Status Toggle */}
               <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50/60 p-4 dark:border-slate-800 dark:bg-slate-800/40">
                 <div>
                   <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                     Publish Event Post to Students
                   </strong>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {postDraftPublished
-                      ? "Visible to students on the public sports calendar and home page."
-                      : "Hidden from students (draft mode for sport administrators only)."}
+                    {postDraftPublished ? "Marked as posted." : "Saved as draft."}
                   </p>
                 </div>
-
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex cursor-pointer items-center gap-3">
                   <input
                     type="checkbox"
                     checked={postDraftPublished}
@@ -551,38 +614,26 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                       }`}
                     />
                   </div>
-                  <strong className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    {postDraftPublished ? "Posted" : "Draft"}
-                  </strong>
                 </label>
               </div>
 
-              {/* Summary Card for Verification */}
-              <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 text-xs text-slate-600 dark:border-slate-800 dark:bg-slate-800/30 dark:text-slate-300 flex flex-col gap-1.5">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Event Post Details
-                </span>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Scheduled:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {postModalEvent.date} at {postModalEvent.time}
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Location:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">
-                    {postModalEvent.location}
-                  </span>
-                </div>
-              </div>
+              {postError && (
+                <p className="text-xs font-semibold text-red-600 dark:text-red-400">{postError}</p>
+              )}
             </div>
 
             <footer className="flex justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
               <Button variant="ghost" size="sm" onClick={closePostModal} type="button">
                 Cancel
               </Button>
-              <Button variant="primary" size="sm" onClick={savePostSettings} type="button">
-                Save Post Changes
+              <Button
+                variant="primary"
+                size="sm"
+                disabled={savingPost || uploadingPostFlyer}
+                onClick={() => void savePostSettings()}
+                type="button"
+              >
+                {savingPost ? "Saving..." : "Save Post Changes"}
               </Button>
             </footer>
           </div>
@@ -607,7 +658,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           </div>
           <button
             aria-label="Close event editor"
-            className="grid h-8 w-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 cursor-pointer dark:hover:bg-slate-800 dark:hover:text-slate-200"
+            className="grid h-8 w-8 cursor-pointer place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             onClick={closeEventModal}
             type="button"
           >
@@ -615,13 +666,14 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
           </button>
         </header>
 
-        <form onSubmit={saveEvent} className="py-4">
+        <form onSubmit={handleSaveEvent} className="max-h-[75vh] overflow-y-auto py-4 pr-1">
           <div className="flex flex-col gap-4">
             <FloatingField
               autoFocus
               id="managedEventTitle"
               label="Title"
               onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))}
+              required
               type="text"
               value={draft.title}
             />
@@ -632,10 +684,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 id="eventType"
                 label="Type"
                 onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    type: value as ManagedEvent["type"],
-                  }))
+                  setDraft((current) => ({ ...current, type: value as EventType }))
                 }
                 options={[
                   { value: "Match", label: "Match" },
@@ -650,10 +699,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 id="eventStatus"
                 label="Status"
                 onChange={(value) =>
-                  setDraft((current) => ({
-                    ...current,
-                    status: value as ManagedEvent["status"],
-                  }))
+                  setDraft((current) => ({ ...current, status: value as EventStatus }))
                 }
                 options={[
                   { value: "Scheduled", label: "Scheduled" },
@@ -669,19 +715,18 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               <FloatingField
                 id="managedEventDate"
                 label="Date"
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, date: event.target.value }))
-                }
+                onChange={(event) => setDraft((current) => ({ ...current, date: event.target.value }))}
+                required
                 type="date"
                 value={draft.date}
               />
               <FloatingField
                 id="managedEventTime"
                 label="Time"
-                onChange={(event) =>
-                  setDraft((current) => ({ ...current, time: event.target.value }))
-                }
-                type="time"
+                onChange={(event) => setDraft((current) => ({ ...current, time: event.target.value }))}
+                placeholder="e.g. 16:00 or 4:00 PM"
+                required
+                type="text"
                 value={draft.time}
               />
             </div>
@@ -693,6 +738,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 setDraft((current) => ({ ...current, location: event.target.value }))
               }
               placeholder="e.g. University Grounds"
+              required
               type="text"
               value={draft.location}
             />
@@ -716,10 +762,9 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               />
             </div>
 
-            {/* Event Post Flyer Upload within Event Modal */}
-            <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40 flex items-center justify-between gap-4">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="flex items-center gap-3">
-                <div className="h-14 w-20 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-200 flex items-center justify-center dark:border-slate-700 dark:bg-slate-700">
+                <div className="flex h-14 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-slate-200 dark:border-slate-700 dark:bg-slate-700">
                   {draft.postImage ? (
                     <img src={draft.postImage} alt="" className="h-full w-full object-cover" />
                   ) : (
@@ -728,9 +773,9 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 </div>
                 <div>
                   <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                    Event Post Flyer
+                    Event Post Flyer (Cloudinary)
                   </strong>
-                  <p className="text-[10px] text-slate-400">Attach a promotional post or match flyer</p>
+                  <p className="text-[10px] text-slate-400">JPG, PNG, or WebP. Max 5MB.</p>
                 </div>
               </div>
 
@@ -739,28 +784,24 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 ref={createModalFileInput}
                 accept="image/jpeg,image/png,image/webp"
                 className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) setDraft((cur) => ({ ...cur, postImage: URL.createObjectURL(file) }));
-                }}
+                onChange={(e) => void handleUploadCreateFlyer(e)}
               />
               <div className="flex gap-2">
                 <Button
                   variant="ghost"
                   size="sm"
                   type="button"
-                  className="text-xs"
+                  disabled={uploadingCreateFlyer}
                   onClick={() => createModalFileInput.current?.click()}
                 >
-                  {draft.postImage ? "Change" : "Add Flyer"}
+                  {uploadingCreateFlyer ? "Uploading..." : draft.postImage ? "Change" : "Add Flyer"}
                 </Button>
                 {draft.postImage && (
                   <Button
                     variant="danger"
                     size="sm"
                     type="button"
-                    className="text-xs"
-                    onClick={() => setDraft((cur) => ({ ...cur, postImage: undefined }))}
+                    onClick={() => setDraft((cur) => ({ ...cur, postImage: "" }))}
                   >
                     Remove
                   </Button>
@@ -768,11 +809,10 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               </div>
             </div>
 
-            {/* Publish Checkbox */}
-            <label className="flex items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-850 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-xl border border-slate-100 bg-slate-50 p-3 dark:border-slate-800 dark:bg-slate-800/40">
               <input
                 type="checkbox"
-                checked={draft.isPosted ?? true}
+                checked={draft.isPosted}
                 onChange={(e) => setDraft((cur) => ({ ...cur, isPosted: e.target.checked }))}
                 className="h-4 w-4 rounded border-slate-300 text-primary-700 focus:ring-primary-700"
               />
@@ -780,36 +820,55 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                 <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
                   Post to Student Portal Immediately
                 </strong>
-                <p className="text-[10px] text-slate-400">Make this event post visible on public sports schedules.</p>
+                <p className="text-[10px] text-slate-400">
+                  Make this event flyer visible on the public calendar.
+                </p>
               </div>
             </label>
 
             {formError && (
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400">{formError}</span>
+              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+                {formError}
+              </span>
             )}
           </div>
 
           <footer className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 dark:border-slate-800">
-            {eventModal === "edit" ? (
+            {eventModal === "edit" && editingId ? (
               <Button
                 variant="danger"
                 size="sm"
-                onClick={() => {
-                  setEvents((current) => current.filter((event) => event.id !== editingId));
-                  closeEventModal();
-                }}
+                disabled={saving}
+                onClick={() => void handleDeleteEvent(editingId)}
                 type="button"
               >
                 <Icon name="trash" size={15} /> Delete
               </Button>
-            ) : <div />}
+            ) : (
+              <div />
+            )}
 
             <div className="flex gap-2">
-              <Button variant="ghost" size="sm" onClick={closeEventModal} type="button">
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={closeEventModal}
+                type="button"
+                disabled={saving}
+              >
                 Cancel
               </Button>
-              <Button variant="primary" size="sm" type="submit">
-                {eventModal === "edit" ? "Save Changes" : "Create Event"}
+              <Button
+                variant="primary"
+                size="sm"
+                type="submit"
+                disabled={saving || uploadingCreateFlyer}
+              >
+                {saving
+                  ? "Saving..."
+                  : eventModal === "edit"
+                  ? "Save Changes"
+                  : "Create Event"}
               </Button>
             </div>
           </footer>
