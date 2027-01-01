@@ -22,8 +22,10 @@ import {
   removeMember,
   updateMember,
 } from "@/lib/services/roster";
+import { listActiveRegisteredStudentsForSport } from "@/lib/services/registrations";
 import { listHistory, saveSeasonSnapshot } from "@/lib/services/history";
 import { formatIsoDate, getInitials } from "@/lib/utils/sportIcon";
+import type { RegistrationRecord } from "@/lib/contracts/registrations";
 import { SUSL_FACULTIES } from "@/lib/contracts/auth";
 import {
   SEASON_YEAR_REGEX,
@@ -85,8 +87,8 @@ const EMPTY_DRAFT: MemberDraft = {
   status: "active",
   jerseyNumber: "",
   linkedIndexNo: "",
-  faculty: SUSL_FACULTIES[2],
-  batch: BATCHES[0],
+  faculty: "",
+  batch: "",
   contactNumber: "",
   publicContactEmail: "",
   appearances: "",
@@ -120,6 +122,13 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const [draft, setDraft] = useState<MemberDraft>(EMPTY_DRAFT);
   const [formError, setFormError] = useState("");
   const [savingMember, setSavingMember] = useState(false);
+
+  // Registered student lookup (Add Member flow)
+  const [registeredStudents, setRegisteredStudents] = useState<RegistrationRecord[]>([]);
+  const [loadingRegistered, setLoadingRegistered] = useState(false);
+  const [registeredError, setRegisteredError] = useState("");
+  const [studentSearch, setStudentSearch] = useState("");
+  const [selectedStudent, setSelectedStudent] = useState<RegistrationRecord | null>(null);
 
   // Remove confirmation modal
   const [removeTarget, setRemoveTarget] = useState<RosterMemberRecord | null>(null);
@@ -181,15 +190,68 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     (m) => m.role === "Captain" || m.role === "Vice Captain"
   ).length;
 
+  const rosterIndexSet = new Set(
+    members
+      .map((m) => m.linkedIndexNo?.trim().toUpperCase())
+      .filter((v): v is string => Boolean(v))
+  );
+
+  const filteredRegisteredStudents = registeredStudents.filter((student) => {
+    const q = studentSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      student.fullName.toLowerCase().includes(q) ||
+      student.indexNo.toLowerCase().includes(q) ||
+      (student.faculty ?? "").toLowerCase().includes(q) ||
+      student.universityEmail.toLowerCase().includes(q)
+    );
+  });
+
   const openAdd = () => {
     setDraft(EMPTY_DRAFT);
     setEditingMember(null);
+    setSelectedStudent(null);
+    setStudentSearch("");
+    setRegisteredError("");
     setFormError("");
     setMemberModal("add");
+
+    setLoadingRegistered(true);
+    listActiveRegisteredStudentsForSport(sportId)
+      .then((list) => {
+        setRegisteredStudents(list);
+      })
+      .catch((err) => {
+        setRegisteredError(
+          err instanceof Error ? err.message : "Failed to load registered students."
+        );
+      })
+      .finally(() => {
+        setLoadingRegistered(false);
+      });
+  };
+
+  const handleSelectRegisteredStudent = (reg: RegistrationRecord) => {
+    const formattedPhone = reg.phone
+      ? reg.phone.length === 9 && !reg.phone.startsWith("0")
+        ? `0${reg.phone}`
+        : reg.phone
+      : "";
+    setSelectedStudent(reg);
+    setFormError("");
+    setDraft((current) => ({
+      ...current,
+      fullName: reg.fullName,
+      linkedIndexNo: reg.indexNo.toUpperCase(),
+      faculty: reg.faculty ?? "",
+      contactNumber: formattedPhone,
+    }));
   };
 
   const openEdit = (member: RosterMemberRecord) => {
     setEditingMember(member);
+    setSelectedStudent(null);
+    setStudentSearch("");
     setDraft({
       fullName: member.fullName,
       position: member.position,
@@ -213,6 +275,8 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
     if (savingMember) return;
     setMemberModal(null);
     setEditingMember(null);
+    setSelectedStudent(null);
+    setStudentSearch("");
     setDraft(EMPTY_DRAFT);
     setFormError("");
   };
@@ -220,6 +284,11 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
   const handleSaveMember = async (event: FormEvent) => {
     event.preventDefault();
     setFormError("");
+
+    if (!editingMember && !selectedStudent) {
+      setFormError("Please search and select a student registered for this sport.");
+      return;
+    }
 
     if (draft.fullName.trim().length < 2 || !draft.position.trim()) {
       setFormError("Full name and position are required.");
@@ -239,13 +308,12 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
     setSavingMember(true);
     try {
-      const payload = {
+      const commonFields = {
         fullName: draft.fullName.trim(),
         position: draft.position.trim(),
         role: draft.role,
         status: draft.status,
         jerseyNumber: draft.jerseyNumber.trim() || null,
-        linkedIndexNo: draft.linkedIndexNo.trim().toUpperCase() || null,
         faculty: draft.faculty.trim() || null,
         batch: draft.batch.trim() || null,
         contactNumber: draft.contactNumber.trim() || null,
@@ -256,13 +324,18 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
       };
 
       if (editingMember) {
-        await updateMember(sportId, editingMember.id, payload);
+        await updateMember(sportId, editingMember.id, commonFields);
       } else {
-        await addMember(sportId, payload);
+        await addMember(sportId, {
+          ...commonFields,
+          linkedIndexNo: selectedStudent!.indexNo.trim().toUpperCase(),
+        });
       }
       await loadAll();
       setMemberModal(null);
       setEditingMember(null);
+      setSelectedStudent(null);
+      setStudentSearch("");
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "Failed to save team member.");
     } finally {
@@ -723,154 +796,327 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
 
         <form onSubmit={handleSaveMember} className="py-4">
           <div className="flex flex-col gap-4">
-            <FloatingField
-              id="rosterMemberName"
-              label="Full Name"
-              onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
-              required
-              type="text"
-              value={draft.fullName}
-            />
+            {/* Step 1: Select Registered Student (Add mode only) */}
+            {!editingMember && (
+              <div className="flex flex-col gap-2.5">
+                {!selectedStudent ? (
+                  <>
+                    <div>
+                      <label
+                        htmlFor="rosterStudentSearch"
+                        className="text-xs font-semibold text-slate-700 dark:text-slate-300"
+                      >
+                        Find Registered Student{" "}
+                        <span className="text-red-600 dark:text-red-400">*</span>
+                      </label>
+                      <div className="relative mt-1.5 flex items-center">
+                        <span className="pointer-events-none absolute left-3.5 text-slate-400">
+                          <Icon name="search" size={16} />
+                        </span>
+                        <input
+                          id="rosterStudentSearch"
+                          type="search"
+                          autoFocus
+                          value={studentSearch}
+                          onChange={(e) => {
+                            setStudentSearch(e.target.value);
+                            setFormError("");
+                          }}
+                          placeholder="Search by name or index (e.g. Kasun or 22CIS0275)"
+                          className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-base text-slate-900 placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        />
+                        {studentSearch && (
+                          <button
+                            type="button"
+                            aria-label="Clear search"
+                            onClick={() => setStudentSearch("")}
+                            className="absolute right-1.5 grid size-8 cursor-pointer place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                          >
+                            <Icon name="x" size={14} />
+                          </button>
+                        )}
+                      </div>
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        Only students with an active registration for {sportName} can be added to the
+                        roster.
+                      </p>
+                    </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FloatingField
-                id="rosterPosition"
-                label="Position"
-                onChange={(e) => setDraft((c) => ({ ...c, position: e.target.value }))}
-                placeholder="e.g. Midfielder"
-                required
-                type="text"
-                value={draft.position}
-              />
-              <Dropdown
-                fullWidth
-                id="rosterRole"
-                label="Team Role"
-                onChange={(val) => setDraft((c) => ({ ...c, role: val as TeamRole }))}
-                options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
-                size="lg"
-                value={draft.role}
-              />
-            </div>
+                    {registeredError && (
+                      <div
+                        role="alert"
+                        className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                      >
+                        {registeredError}
+                      </div>
+                    )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <FloatingField
-                id="rosterJersey"
-                label="Jersey No."
-                onChange={(e) => setDraft((c) => ({ ...c, jerseyNumber: e.target.value }))}
-                placeholder="e.g. 10"
-                type="text"
-                value={draft.jerseyNumber}
-              />
-              <FloatingField
-                id="rosterIndexNo"
-                label="Linked Index No."
-                onChange={(e) =>
-                  setDraft((c) => ({ ...c, linkedIndexNo: e.target.value.toUpperCase() }))
-                }
-                placeholder="e.g. 22CIS0275"
-                type="text"
-                value={draft.linkedIndexNo}
-              />
-              <Dropdown
-                fullWidth
-                id="rosterStatus"
-                label="Status"
-                onChange={(val) => setDraft((c) => ({ ...c, status: val as TeamMemberStatus }))}
-                options={TEAM_MEMBER_STATUSES.map((s) => ({
-                  value: s,
-                  label: s === "active" ? "Active" : "Inactive",
-                }))}
-                size="lg"
-                value={draft.status}
-              />
-            </div>
+                    <div className="max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/40 p-1.5 dark:border-slate-700 dark:bg-slate-800/40">
+                      {loadingRegistered ? (
+                        <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                          Loading registered students...
+                        </p>
+                      ) : registeredStudents.length === 0 ? (
+                        <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                          No students have an active registration for {sportName} yet. Students must
+                          register first before being added to the roster.
+                        </p>
+                      ) : filteredRegisteredStudents.length === 0 ? (
+                        <p className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400">
+                          No registered students match &ldquo;{studentSearch.trim()}&rdquo;. Only
+                          students actively registered for {sportName} can be added.
+                        </p>
+                      ) : (
+                        <ul className="space-y-1">
+                          {filteredRegisteredStudents.map((student) => {
+                            const alreadyOnRoster = rosterIndexSet.has(
+                              student.indexNo.trim().toUpperCase()
+                            );
+                            return (
+                              <li key={student.regId}>
+                                <button
+                                  type="button"
+                                  disabled={alreadyOnRoster}
+                                  onClick={() => handleSelectRegisteredStudent(student)}
+                                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-white hover:shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-60 dark:hover:bg-slate-800"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2.5">
+                                    <span className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-100 text-xs font-bold text-primary-700 dark:bg-primary-950 dark:text-primary-300">
+                                      {getInitials(student.fullName || student.indexNo)}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <strong className="block truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
+                                        {student.fullName}{" "}
+                                        <span className="font-mono font-normal text-slate-500 dark:text-slate-400">
+                                          ({student.indexNo})
+                                        </span>
+                                      </strong>
+                                      <span className="block truncate text-xs text-slate-500 dark:text-slate-400">
+                                        {student.faculty ? `${student.faculty} · ` : ""}
+                                        {student.universityEmail}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  {alreadyOnRoster ? (
+                                    <span className="shrink-0 rounded-full bg-slate-200/80 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-700 dark:text-slate-300">
+                                      On roster
+                                    </span>
+                                  ) : (
+                                    <span className="shrink-0 text-xs font-semibold text-primary-700 dark:text-primary-400">
+                                      Select
+                                    </span>
+                                  )}
+                                </button>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 dark:border-emerald-900/60 dark:bg-emerald-950/30">
+                    <div className="flex items-center justify-between gap-3">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-emerald-600 text-xs font-bold text-white dark:bg-emerald-500">
+                          {getInitials(selectedStudent.fullName || selectedStudent.indexNo)}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <strong className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                              {selectedStudent.fullName}
+                            </strong>
+                            <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-900/60 dark:text-emerald-300">
+                              Active registration
+                            </span>
+                          </div>
+                          <span className="block truncate text-xs text-slate-600 dark:text-slate-300">
+                            <span className="font-mono">{selectedStudent.indexNo}</span>
+                            {selectedStudent.faculty ? ` · ${selectedStudent.faculty}` : ""}
+                          </span>
+                        </div>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          setSelectedStudent(null);
+                          setFormError("");
+                        }}
+                      >
+                        Change
+                      </Button>
+                    </div>
+                    <p className="mt-2 text-xs text-emerald-900/80 dark:text-emerald-200/80">
+                      Auto-filled from student registration. You can edit the public display details
+                      below before adding.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <Dropdown
-                fullWidth
-                id="rosterFaculty"
-                label="Faculty"
-                onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
-                options={[
-                  { value: "", label: "Not specified" },
-                  ...SUSL_FACULTIES.map((f) => ({ value: f, label: f })),
-                ]}
-                size="lg"
-                value={draft.faculty}
-              />
-              <Dropdown
-                fullWidth
-                id="rosterBatch"
-                label="Batch"
-                onChange={(val) => setDraft((c) => ({ ...c, batch: val }))}
-                options={[
-                  { value: "", label: "Not specified" },
-                  ...BATCHES.map((b) => ({ value: b, label: b })),
-                ]}
-                size="lg"
-                value={draft.batch}
-              />
-            </div>
+            {/* Step 2: Editable Roster Details */}
+            {(editingMember || selectedStudent) && (
+              <>
+                <FloatingField
+                  helper="Shown publicly on the sport roster — editable"
+                  id="rosterMemberName"
+                  label="Full Name"
+                  onChange={(e) => setDraft((c) => ({ ...c, fullName: e.target.value }))}
+                  required
+                  type="text"
+                  value={draft.fullName}
+                />
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FloatingField
-                helper="Stored privately (admins only)"
-                id="rosterContact"
-                label="Private Contact Number"
-                onChange={(e) => setDraft((c) => ({ ...c, contactNumber: e.target.value }))}
-                placeholder="e.g. 0771234567"
-                type="tel"
-                value={draft.contactNumber}
-              />
-              <FloatingField
-                helper="Shown publicly only for Captain"
-                id="rosterPublicEmail"
-                label="Public Contact Email"
-                onChange={(e) => setDraft((c) => ({ ...c, publicContactEmail: e.target.value }))}
-                placeholder="Optional"
-                type="email"
-                value={draft.publicContactEmail}
-              />
-            </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FloatingField
+                    id="rosterPosition"
+                    label="Position"
+                    onChange={(e) => setDraft((c) => ({ ...c, position: e.target.value }))}
+                    placeholder="e.g. Midfielder"
+                    required
+                    type="text"
+                    value={draft.position}
+                  />
+                  <Dropdown
+                    fullWidth
+                    id="rosterRole"
+                    label="Team Role"
+                    onChange={(val) => setDraft((c) => ({ ...c, role: val as TeamRole }))}
+                    options={TEAM_ROLES.map((r) => ({ value: r, label: r }))}
+                    size="lg"
+                    value={draft.role}
+                  />
+                </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <FloatingField
-                id="rosterAppearances"
-                label="Appearances"
-                onChange={(e) => setDraft((c) => ({ ...c, appearances: e.target.value }))}
-                placeholder="Optional"
-                type="number"
-                value={draft.appearances}
-              />
-              <FloatingField
-                id="rosterPreferred"
-                label="Preferred Foot / Hand"
-                onChange={(e) => setDraft((c) => ({ ...c, preferredFoot: e.target.value }))}
-                placeholder="e.g. Right"
-                type="text"
-                value={draft.preferredFoot}
-              />
-            </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                  <FloatingField
+                    id="rosterJersey"
+                    label="Jersey No."
+                    onChange={(e) => setDraft((c) => ({ ...c, jerseyNumber: e.target.value }))}
+                    placeholder="e.g. 10"
+                    type="text"
+                    value={draft.jerseyNumber}
+                  />
+                  <FloatingField
+                    disabled
+                    helper="Verified from sport registration"
+                    id="rosterIndexNo"
+                    label="Linked Index No."
+                    onChange={() => {}}
+                    type="text"
+                    value={draft.linkedIndexNo}
+                  />
+                  <Dropdown
+                    fullWidth
+                    id="rosterStatus"
+                    label="Status"
+                    onChange={(val) => setDraft((c) => ({ ...c, status: val as TeamMemberStatus }))}
+                    options={TEAM_MEMBER_STATUSES.map((s) => ({
+                      value: s,
+                      label: s === "active" ? "Active" : "Inactive",
+                    }))}
+                    size="lg"
+                    value={draft.status}
+                  />
+                </div>
 
-            <div className="flex flex-col gap-1">
-              <label
-                htmlFor="rosterBio"
-                className="text-xs font-semibold text-slate-600 dark:text-slate-400"
-              >
-                Public Player Bio (optional)
-              </label>
-              <textarea
-                id="rosterBio"
-                rows={2}
-                className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
-                value={draft.bio}
-              />
-            </div>
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <Dropdown
+                    fullWidth
+                    id="rosterFaculty"
+                    label="Faculty"
+                    onChange={(val) => setDraft((c) => ({ ...c, faculty: val }))}
+                    options={[
+                      { value: "", label: "Not specified" },
+                      ...(draft.faculty &&
+                      !(SUSL_FACULTIES as readonly string[]).includes(draft.faculty)
+                        ? [{ value: draft.faculty, label: draft.faculty }]
+                        : []),
+                      ...SUSL_FACULTIES.map((f) => ({ value: f, label: f })),
+                    ]}
+                    size="lg"
+                    value={draft.faculty}
+                  />
+                  <Dropdown
+                    fullWidth
+                    id="rosterBatch"
+                    label="Batch"
+                    onChange={(val) => setDraft((c) => ({ ...c, batch: val }))}
+                    options={[
+                      { value: "", label: "Not specified" },
+                      ...BATCHES.map((b) => ({ value: b, label: b })),
+                    ]}
+                    size="lg"
+                    value={draft.batch}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FloatingField
+                    helper="Stored privately (admins only)"
+                    id="rosterContact"
+                    label="Private Contact Number"
+                    onChange={(e) => setDraft((c) => ({ ...c, contactNumber: e.target.value }))}
+                    placeholder="e.g. 0771234567"
+                    type="tel"
+                    value={draft.contactNumber}
+                  />
+                  <FloatingField
+                    helper="Shown publicly only for Captain"
+                    id="rosterPublicEmail"
+                    label="Public Contact Email"
+                    onChange={(e) => setDraft((c) => ({ ...c, publicContactEmail: e.target.value }))}
+                    placeholder="Optional"
+                    type="email"
+                    value={draft.publicContactEmail}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                  <FloatingField
+                    id="rosterAppearances"
+                    label="Appearances"
+                    onChange={(e) => setDraft((c) => ({ ...c, appearances: e.target.value }))}
+                    placeholder="Optional"
+                    type="number"
+                    value={draft.appearances}
+                  />
+                  <FloatingField
+                    id="rosterPreferred"
+                    label="Preferred Foot / Hand"
+                    onChange={(e) => setDraft((c) => ({ ...c, preferredFoot: e.target.value }))}
+                    placeholder="e.g. Right"
+                    type="text"
+                    value={draft.preferredFoot}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="rosterBio"
+                    className="text-xs font-semibold text-slate-600 dark:text-slate-400"
+                  >
+                    Public Player Bio (optional)
+                  </label>
+                  <textarea
+                    id="rosterBio"
+                    rows={2}
+                    className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
+                    value={draft.bio}
+                  />
+                </div>
+              </>
+            )}
 
             {formError && (
-              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
+              <span
+                role="alert"
+                className="text-xs font-semibold text-red-600 dark:text-red-400"
+              >
                 {formError}
               </span>
             )}
@@ -901,7 +1147,12 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
               >
                 Cancel
               </Button>
-              <Button variant="primary" size="sm" type="submit" disabled={savingMember}>
+              <Button
+                variant="primary"
+                size="sm"
+                type="submit"
+                disabled={savingMember || (!editingMember && !selectedStudent)}
+              >
                 {savingMember ? "Saving..." : editingMember ? "Save Changes" : "Add Member"}
               </Button>
             </div>

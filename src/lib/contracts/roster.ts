@@ -41,9 +41,13 @@ export const rosterMemberInputSchema = z.object({
   preferredFoot: optionalTrimmedString(40),
   publicContactEmail: optionalEmail,
   linkedIndexNo: z
-    .union([z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{2,4}\d{4}$/), z.literal(""), z.null()])
-    .optional()
-    .transform((v) => (v === undefined || v === "" ? null : v)),
+    .string()
+    .trim()
+    .transform((v) => v.toUpperCase())
+    .refine(
+      (v) => /^\d{2}[A-Z]{2,4}\d{4}$/.test(v),
+      "Select a student registered for this sport"
+    ),
   contactNumber: optionalTrimmedString(30),
 });
 
