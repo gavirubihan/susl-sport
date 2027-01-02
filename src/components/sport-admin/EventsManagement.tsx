@@ -770,7 +770,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
               <textarea
                 id="eventDesc"
                 rows={3}
-                className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
                 placeholder="Describe the event or announcement"
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, description: event.target.value }))
@@ -796,7 +796,7 @@ export default function EventsManagement({ sport }: EventsManagementProps) {
                   )}
                 </div>
                 <div>
-                  <strong className="block text-base md:text-sm font-bold text-slate-900 dark:text-slate-100">
+                  <strong className="block text-sm font-bold text-slate-900 dark:text-slate-100">
                     Event Post Flyer
                   </strong>
                   <p className="text-xs text-slate-500 dark:text-slate-400">JPG, PNG, or WebP (max 5 MB).</p>

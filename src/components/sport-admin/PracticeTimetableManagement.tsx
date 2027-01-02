@@ -631,7 +631,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
               <textarea
                 id="sessionNotes"
                 rows={3}
-                className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
                 placeholder="Add instructions or session details"
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, notes: event.target.value }))
@@ -641,7 +641,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
             </div>
 
             {formError && (
-              <span className="text-base md:text-sm font-semibold text-red-600 dark:text-red-400">
+              <span className="text-xs font-semibold text-red-600 dark:text-red-400">
                 {formError}
               </span>
             )}

@@ -250,7 +250,7 @@ export default function DatePickerField({
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={`Choose ${label.toLowerCase()}`}
-            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+            className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-50 sm:size-9 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
             disabled={disabled}
             onClick={togglePicker}
             onMouseDown={(event) => event.preventDefault()}

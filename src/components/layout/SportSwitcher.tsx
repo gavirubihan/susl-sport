@@ -358,7 +358,7 @@ export default function SportSwitcher({
                     onKeyDown={handleListKeyDown}
                     placeholder="Find a sport..."
                     aria-label="Search sports"
-                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-8 text-base text-slate-900 placeholder:text-slate-400 focus:border-primary-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:bg-slate-900"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-8 pr-8 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/12 md:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:bg-slate-900 dark:focus:ring-slate-200/15"
                   />
                   {query && (
                     <button

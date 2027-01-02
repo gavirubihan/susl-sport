@@ -332,7 +332,7 @@ export default function ManageAllSports() {
           </span>
           <input
             type="search"
-            className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-base text-slate-900 shadow-xs transition-colors placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="h-10 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 shadow-xs transition-colors placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 sm:h-11 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
             placeholder="Search sports by name..."
             value={query}
             onChange={(event) => setQuery(event.target.value)}
@@ -751,7 +751,7 @@ export default function ManageAllSports() {
                 id="newSportDesc"
                 rows={3}
                 required
-                className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm text-slate-900 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
                 placeholder="Briefly describe the sport programme"
                 onChange={(event) =>
                   setDraft((current) => ({ ...current, description: event.target.value }))

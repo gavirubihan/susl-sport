@@ -22,9 +22,9 @@ export default function Button({
     "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors duration-150 disabled:opacity-50 disabled:pointer-events-none cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-950";
 
   const sizeClasses: Record<ButtonSize, string> = {
-    sm: "min-h-10 pointer-coarse:min-h-11 px-3.5 py-2 text-xs",
-    md: "min-h-11 px-4 py-2 text-sm",
-    lg: "min-h-12 px-6 py-2.5 text-base",
+    sm: "min-h-9 sm:min-h-10 px-3.5 py-2 text-xs",
+    md: "min-h-10 sm:min-h-11 px-4 py-2 text-sm",
+    lg: "min-h-11 sm:min-h-12 px-5 sm:px-6 py-2.5 text-sm sm:text-base",
   };
 
   const variantClasses: Record<ButtonVariant, string> = {

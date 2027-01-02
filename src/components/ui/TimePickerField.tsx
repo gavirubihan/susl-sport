@@ -352,7 +352,7 @@ export default function TimePickerField({
             aria-expanded={open}
             aria-haspopup="dialog"
             aria-label={`Choose ${label.toLowerCase()}`}
-            className="grid size-9 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-50 pointer-coarse:size-11 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+            className="grid size-8 cursor-pointer place-items-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-700/40 disabled:cursor-not-allowed disabled:opacity-50 sm:size-9 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-slate-200"
             disabled={disabled}
             onClick={toggleOpen}
             onMouseDown={(event) => event.preventDefault()}
@@ -404,7 +404,7 @@ export default function TimePickerField({
               </span>
               <input
                 aria-label={`Type ${label.toLowerCase()}`}
-                className="w-24 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-right font-mono text-base font-bold tabular-nums text-slate-900 transition-colors focus:border-primary-700 focus:bg-white focus:outline-none sm:text-xs dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:focus:border-primary-500 dark:focus:bg-slate-900"
+                className="w-24 rounded-md border border-slate-200 bg-slate-50 px-2 py-1 text-right font-mono text-xs font-bold tabular-nums text-slate-900 transition-colors focus:border-slate-900 focus:bg-white focus:outline-none dark:border-slate-700 dark:bg-slate-900/60 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:bg-slate-900"
                 onBlur={commitManualInput}
                 onChange={(event) => setManualInput(event.target.value)}
                 onKeyDown={(event) => {
