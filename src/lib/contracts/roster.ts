@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GENDERS, type Gender } from "./auth";
+import { GENDERS, INDEX_NO_REGEX, normalizeIndexNo, type Gender } from "./auth";
 import { sportSlugSchema, toIsoString } from "./sports";
 
 export const TEAM_ROLES = ["Captain", "Vice Captain", "Member", "Development"] as const;
@@ -127,9 +127,9 @@ export const rosterMemberInputSchema = z.object({
   linkedIndexNo: z
     .string()
     .trim()
-    .transform((v) => v.toUpperCase())
+    .transform(normalizeIndexNo)
     .refine(
-      (v) => /^\d{2}[A-Z]{2,4}\d{4}$/.test(v),
+      (v) => INDEX_NO_REGEX.test(v) && !v.includes(".."),
       "Select a student registered for this sport"
     ),
   contactNumber: optionalTrimmedString(30),
@@ -155,7 +155,11 @@ export const rosterMemberUpdateSchema = z
       z.null(),
     ]),
     linkedIndexNo: z.union([
-      z.string().trim().toUpperCase().regex(/^\d{2}[A-Z]{2,4}\d{4}$/),
+      z
+        .string()
+        .trim()
+        .transform(normalizeIndexNo)
+        .refine((v) => INDEX_NO_REGEX.test(v) && !v.includes("..")),
       z.literal(""),
       z.null(),
     ]),

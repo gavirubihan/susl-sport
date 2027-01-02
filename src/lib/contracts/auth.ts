@@ -16,13 +16,13 @@ export const SUSL_FACULTIES = [
 
 export const facultySchema = z.enum(SUSL_FACULTIES);
 
-export const INDEX_NO_REGEX = /^\d{2}[A-Z]{2,4}\d{4}$/;
+export const INDEX_NO_REGEX = /^[A-Z0-9][A-Z0-9.-]{0,28}[A-Z0-9]$/;
 export const UNIVERSITY_EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+\.)?sab\.ac\.lk$/i;
 export const PHONE_9_DIGIT_REGEX = /^\d{9}$/;
 export const ISO_DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 
 export function normalizeIndexNo(raw: string): string {
-  return raw.trim().toUpperCase();
+  return raw.trim().replace(/\s+/g, "").replace(/\//g, "-").toUpperCase();
 }
 
 export function normalizePhone(raw: string): string {
@@ -46,8 +46,12 @@ export function maskEmail(email: string): string {
 export const indexNoSchema = z
   .string()
   .trim()
-  .transform((v) => v.toUpperCase())
-  .refine((v) => INDEX_NO_REGEX.test(v), "Invalid index number format (e.g. 22CIS0275)");
+  .transform(normalizeIndexNo)
+  .refine((v) => v.length >= 2, "Index number is required")
+  .refine(
+    (v) => INDEX_NO_REGEX.test(v) && !v.includes(".."),
+    "Index number may only contain letters, numbers, hyphens, slashes, or dots"
+  );
 
 export const universityEmailSchema = z
   .string()
@@ -125,7 +129,10 @@ export const registerRequestSchema = z
   .superRefine((data, ctx) => {
     if (data.universityEmail.endsWith("@ms.sab.ac.lk")) {
       const localPart = data.universityEmail.split("@")[0];
-      if (localPart !== data.indexNo.toLowerCase()) {
+      if (
+        localPart.replace(/[^a-z0-9]/g, "") !==
+        data.indexNo.toLowerCase().replace(/[^a-z0-9]/g, "")
+      ) {
         ctx.addIssue({
           code: "custom",
           path: ["universityEmail"],

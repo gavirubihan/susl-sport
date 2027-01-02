@@ -187,6 +187,44 @@ describe("lib/contracts/roster", () => {
         }).position
       ).toBe(pos);
     }
+
+    // Flexible faculty index number formats supported on roster links
+    expect(
+      rosterMemberInputSchema.parse({
+        rosterId: "male",
+        fullName: "Kasun Perera",
+        role: "Member",
+        gender: "Male",
+        linkedIndexNo: "20/AG/1045",
+      }).linkedIndexNo
+    ).toBe("20-AG-1045");
+    expect(
+      rosterMemberInputSchema.parse({
+        rosterId: "male",
+        fullName: "Kasun Perera",
+        role: "Member",
+        gender: "Male",
+        linkedIndexNo: "EP22045",
+      }).linkedIndexNo
+    ).toBe("EP22045");
+    expect(
+      rosterMemberInputSchema.safeParse({
+        rosterId: "male",
+        fullName: "Kasun Perera",
+        role: "Member",
+        gender: "Male",
+        linkedIndexNo: "22_BAD",
+      }).success
+    ).toBe(false);
+    expect(
+      rosterMemberInputSchema.safeParse({
+        rosterId: "male",
+        fullName: "Kasun Perera",
+        role: "Member",
+        gender: "Male",
+        linkedIndexNo: "",
+      }).success
+    ).toBe(false);
   });
 
   it("maps legacy roster members without gender/rosterId to null in toRosterMemberRecord", () => {
