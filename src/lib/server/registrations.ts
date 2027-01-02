@@ -216,14 +216,14 @@ export async function deleteRegistrationsBySport(
 }
 
 /**
- * Reads `students/{indexNo}` (`gender`, `faculty`, `otherEmail`) for an active registration,
+ * Reads `students/{indexNo}` (`gender`, `faculty`) for an active registration,
  * syncs `gender` and `faculty` onto `registrations/{indexNo}_{sportId}` if missing or different,
- * and returns only `{ gender, faculty, otherEmail }`.
+ * and returns only `{ gender, faculty }`. Never exposes private `otherEmail`.
  */
 export async function syncRegistrationGender(
   sportId: string,
   indexNo: string
-): Promise<{ gender: Gender | null; faculty: Faculty | null; otherEmail: string | null }> {
+): Promise<{ gender: Gender | null; faculty: string | null }> {
   const regRef = adminDb.doc(`registrations/${indexNo}_${sportId}`);
   const studentRef = adminDb.doc(`students/${indexNo}`);
   const [regSnap, studentSnap] = await Promise.all([regRef.get(), studentRef.get()]);
@@ -240,15 +240,9 @@ export async function syncRegistrationGender(
 
   const rawFaculty = studentSnap.exists ? studentSnap.get("faculty") : null;
   const trimmedFaculty = typeof rawFaculty === "string" ? rawFaculty.trim() : "";
-  const faculty: Faculty | null = (SUSL_FACULTIES as readonly string[]).includes(trimmedFaculty)
+  const faculty: string | null = (SUSL_FACULTIES as readonly string[]).includes(trimmedFaculty)
     ? (trimmedFaculty as Faculty)
-    : null;
-
-  const rawOtherEmail = studentSnap.exists ? studentSnap.get("otherEmail") : null;
-  const otherEmail =
-    typeof rawOtherEmail === "string" && rawOtherEmail.trim()
-      ? rawOtherEmail.trim().toLowerCase()
-      : null;
+    : trimmedFaculty || null;
 
   const regPatch: Record<string, unknown> = {};
   if (gender !== null && regSnap.get("gender") !== gender) {
@@ -261,5 +255,5 @@ export async function syncRegistrationGender(
     await regRef.update(regPatch);
   }
 
-  return { gender, faculty, otherEmail };
+  return { gender, faculty };
 }

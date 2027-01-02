@@ -56,6 +56,7 @@ export default function AllRegistrationsManagement() {
   const [query, setQuery] = useState("");
   const [sportFilter, setSportFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [genderFilter, setGenderFilter] = useState("all");
   const [selectedRegistration, setSelectedRegistration] = useState<RegistrationRecord | null>(null);
 
   const sportNameBySlug = new Map(sports.map((s) => [s.slug, s.name]));
@@ -138,8 +139,13 @@ export default function AllRegistrationsManagement() {
     }
   };
 
+  const visibleRegistrations = registrations.filter((reg) => {
+    if (genderFilter === "all") return true;
+    return reg.gender === genderFilter;
+  });
+
   const handleExport = () => {
-    const csv = exportRegistrationsCsv(registrations);
+    const csv = exportRegistrationsCsv(visibleRegistrations);
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -152,6 +158,7 @@ export default function AllRegistrationsManagement() {
     setQuery("");
     setSportFilter("all");
     setStatusFilter("all");
+    setGenderFilter("all");
   };
 
   return (
@@ -248,7 +255,7 @@ export default function AllRegistrationsManagement() {
             </button>
           )}
         </label>
-        <div className="grid grid-cols-2 gap-2.5 md:flex md:shrink-0">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:flex md:shrink-0">
           <Dropdown
             ariaLabel="Filter by sport"
             containerClassName="w-full md:w-44"
@@ -260,6 +267,19 @@ export default function AllRegistrationsManagement() {
             ]}
             size="md"
             value={sportFilter}
+          />
+          <Dropdown
+            ariaLabel="Filter by gender"
+            containerClassName="w-full md:w-36"
+            fullWidth
+            onChange={setGenderFilter}
+            options={[
+              { value: "all", label: "All Genders" },
+              { value: "Male", label: "Male" },
+              { value: "Female", label: "Female" },
+            ]}
+            size="md"
+            value={genderFilter}
           />
           <Dropdown
             ariaLabel="Filter by status"
@@ -283,11 +303,11 @@ export default function AllRegistrationsManagement() {
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/50 px-4 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-900/50">
           <span className="text-xs text-slate-500 dark:text-slate-400">
             <strong className="font-semibold text-slate-700 dark:text-slate-200">
-              {registrations.length}
+              {visibleRegistrations.length}
             </strong>{" "}
-            record{registrations.length === 1 ? "" : "s"} loaded
+            record{visibleRegistrations.length === 1 ? "" : "s"} loaded
           </span>
-          {(query || sportFilter !== "all" || statusFilter !== "all") && (
+          {(query || sportFilter !== "all" || statusFilter !== "all" || genderFilter !== "all") && (
             <button
               onClick={handleClearFilters}
               type="button"
@@ -311,11 +331,11 @@ export default function AllRegistrationsManagement() {
               { label: "Actions", align: "right" },
             ]}
           />
-        ) : registrations.length > 0 ? (
+        ) : visibleRegistrations.length > 0 ? (
           <>
             {/* Mobile card list */}
             <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-              {registrations.map((registration) => (
+              {visibleRegistrations.map((registration) => (
                 <li key={registration.regId} className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -391,7 +411,7 @@ export default function AllRegistrationsManagement() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {registrations.map((registration) => (
+                  {visibleRegistrations.map((registration) => (
                     <tr
                       key={registration.regId}
                       onClick={() => setSelectedRegistration(registration)}
@@ -544,6 +564,12 @@ export default function AllRegistrationsManagement() {
                   <span className="shrink-0 text-slate-500 dark:text-slate-400">Faculty</span>
                   <span className="text-right font-semibold text-slate-900 dark:text-white">
                     {selectedRegistration.faculty || "Not specified"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-4 py-2.5">
+                  <span className="shrink-0 text-slate-500 dark:text-slate-400">Gender</span>
+                  <span className="text-right font-semibold text-slate-900 dark:text-white">
+                    {selectedRegistration.gender || "Not specified"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-2.5">

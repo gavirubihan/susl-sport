@@ -26,7 +26,10 @@ vi.mock("firebase/firestore", () => ({
       data: () => data,
     };
   },
-  getDocs: async (q: { path: string; constraints?: Array<{ field?: string; val?: unknown }> }) => {
+  getDocs: async (q: {
+    path: string;
+    constraints?: Array<{ field?: string; val?: unknown }>;
+  }) => {
     const filters = (q.constraints ?? []).filter((c) => c.field !== undefined);
     const docs = [...dbStore.entries()]
       .filter(([path, data]) => {
@@ -51,10 +54,25 @@ describe("lib/services/history saveSeasonSnapshot", () => {
   beforeEach(() => {
     dbStore.clear();
     dbStore.set("sports/football", { name: "Football", status: "active" });
+    dbStore.set("sports/football/rosters/male", {
+      id: "male",
+      name: "Men's Team",
+      gender: "Male",
+      displayOrder: 1,
+      status: "active",
+    });
+    dbStore.set("sports/football/rosters/female", {
+      id: "female",
+      name: "Women's Team",
+      gender: "Female",
+      displayOrder: 2,
+      status: "active",
+    });
   });
 
-  it("includes gender in new season snapshots and preserves null for legacy members", async () => {
+  it("archives each roster separately with {sportId}_{yearSlug}_{rosterId}", async () => {
     dbStore.set("sports/football/team/m1", {
+      rosterId: "male",
       fullName: "Kasun Perera",
       position: "Midfielder",
       role: "Captain",
@@ -63,6 +81,7 @@ describe("lib/services/history saveSeasonSnapshot", () => {
       linkedIndexNo: "22CIS0275",
     });
     dbStore.set("sports/football/team/m2", {
+      rosterId: "female",
       fullName: "Nethmi Silva",
       position: "Forward",
       role: "Captain",
@@ -70,20 +89,28 @@ describe("lib/services/history saveSeasonSnapshot", () => {
       gender: "Female",
       linkedIndexNo: "23CIS0142",
     });
-    dbStore.set("sports/football/team/m3", {
-      fullName: "Legacy Player",
-      position: "Defender",
-      role: "Member",
-      status: "active",
-      linkedIndexNo: "21CIS0001",
-    });
 
-    const saved = await saveSeasonSnapshot("football", "2025/2026");
-    expect(saved.members).toHaveLength(3);
-    expect(saved.members.map((m) => ({ name: m.name, gender: m.gender }))).toEqual([
-      { name: "Kasun Perera", gender: "Male" },
-      { name: "Nethmi Silva", gender: "Female" },
-      { name: "Legacy Player", gender: null },
-    ]);
+    const savedMale = await saveSeasonSnapshot("football", "2025/2026", "male");
+    expect(savedMale.id).toBe("football_2025-2026_male");
+    expect(savedMale.rosterId).toBe("male");
+    expect(savedMale.rosterName).toBe("Men's Team");
+    expect(savedMale.gender).toBe("Male");
+    expect(savedMale.members.map((m) => m.name)).toEqual(["Kasun Perera"]);
+
+    const savedFemale = await saveSeasonSnapshot("football", "2025/2026", "female");
+    expect(savedFemale.id).toBe("football_2025-2026_female");
+    expect(savedFemale.rosterId).toBe("female");
+    expect(savedFemale.rosterName).toBe("Women's Team");
+    expect(savedFemale.members.map((m) => m.name)).toEqual(["Nethmi Silva"]);
+
+    await expect(saveSeasonSnapshot("football", "2025/2026", "male")).rejects.toThrow(
+      "already been archived"
+    );
+  });
+
+  it("rejects archiving an empty roster", async () => {
+    await expect(saveSeasonSnapshot("football", "2026/2027", "male")).rejects.toThrow(
+      "Add at least one active member to Men's Team before archiving."
+    );
   });
 });

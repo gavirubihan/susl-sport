@@ -6,11 +6,12 @@ import {
   getDocs,
   query,
   serverTimestamp,
-  setDoc,
   updateDoc,
   where,
+  writeBatch,
 } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase/client";
+import { DEFAULT_ROSTERS } from "@/lib/contracts/roster";
 import {
   createSportSchema,
   setSportStatusSchema,
@@ -67,12 +68,22 @@ export async function createSport(input: CreateSportInput): Promise<ManagedSport
     throw new Error(`A sport with slug "${parsed.slug}" already exists.`);
   }
 
-  await setDoc(ref, {
+  const batch = writeBatch(db);
+  batch.set(ref, {
     ...parsed,
     createdBy: user.uid,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
+  for (const roster of DEFAULT_ROSTERS) {
+    batch.set(doc(db, `sports/${parsed.slug}/rosters`, roster.id), {
+      ...roster,
+      createdBy: user.uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  await batch.commit();
 
   const snap = await getDoc(ref);
   return toManagedSport(snap.id, (snap.data() ?? {}) as Record<string, unknown>);

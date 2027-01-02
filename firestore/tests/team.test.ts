@@ -59,7 +59,32 @@ describe("Firestore rules: sports/{id}/team", () => {
         studentUid: "stu-22cis0276",
         status: "cancelled",
       });
+      await setDoc(doc(db, "sports/football/rosters", "male"), {
+        id: "male",
+        name: "Men's Team",
+        gender: "Male",
+        displayOrder: 1,
+        status: "active",
+        createdBy: "sa-1",
+      });
+      await setDoc(doc(db, "sports/football/rosters", "female"), {
+        id: "female",
+        name: "Women's Team",
+        gender: "Female",
+        displayOrder: 2,
+        status: "active",
+        createdBy: "sa-1",
+      });
+      await setDoc(doc(db, "sports/football/rosters", "mixed"), {
+        id: "mixed",
+        name: "Mixed Squad",
+        gender: "Mixed",
+        displayOrder: 3,
+        status: "active",
+        createdBy: "sa-1",
+      });
       await setDoc(doc(db, "sports/football/team", "m1"), {
+        rosterId: "male",
         fullName: "Kasun Perera",
         position: "Forward",
         role: "Captain",
@@ -90,6 +115,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     const fbAdmin = studentDb(env, "adm-fb", "22CIS0001", ["football"]);
     await assertSucceeds(
       setDoc(doc(fbAdmin, "sports/football/team", "m3"), {
+        rosterId: "male",
         fullName: "New Player",
         position: "Midfielder",
         role: "Member",
@@ -100,7 +126,20 @@ describe("Firestore rules: sports/{id}/team", () => {
       })
     );
     await assertSucceeds(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-mixed"), {
+        rosterId: "mixed",
+        fullName: "Mixed Player",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Male",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertSucceeds(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-legacy-reg"), {
+        rosterId: "female",
         fullName: "Legacy Reg Player",
         position: "Midfielder",
         role: "Member",
@@ -110,8 +149,46 @@ describe("Firestore rules: sports/{id}/team", () => {
         addedBy: "adm-fb",
       })
     );
+    // Missing or nonexistent rosterId rejected
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-no-roster"), {
+        fullName: "No Roster",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Male",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-bad-roster"), {
+        rosterId: "does-not-exist",
+        fullName: "Bad Roster",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Male",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
+    // Member gender incompatible with target roster gender rejected
+    await assertFails(
+      setDoc(doc(fbAdmin, "sports/football/team", "m3-wrong-roster-gender"), {
+        rosterId: "female",
+        fullName: "Wrong Squad Gender",
+        position: "Midfielder",
+        role: "Member",
+        status: "active",
+        gender: "Male",
+        linkedIndexNo: "22CIS0275",
+        addedBy: "adm-fb",
+      })
+    );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-missing-gender"), {
+        rosterId: "male",
         fullName: "Missing Gender",
         position: "Midfielder",
         role: "Member",
@@ -122,6 +199,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-invalid-gender"), {
+        rosterId: "male",
         fullName: "Invalid Gender",
         position: "Midfielder",
         role: "Member",
@@ -133,6 +211,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-mismatch-gender"), {
+        rosterId: "female",
         fullName: "Mismatched Gender",
         position: "Midfielder",
         role: "Member",
@@ -144,6 +223,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-missing"), {
+        rosterId: "male",
         fullName: "Missing Index",
         position: "Midfielder",
         role: "Member",
@@ -154,6 +234,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-unreg"), {
+        rosterId: "male",
         fullName: "Unregistered Student",
         position: "Midfielder",
         role: "Member",
@@ -165,6 +246,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-cancelled"), {
+        rosterId: "male",
         fullName: "Cancelled Student",
         position: "Midfielder",
         role: "Member",
@@ -176,6 +258,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m4"), {
+        rosterId: "male",
         fullName: "Bad Role",
         position: "Goalie",
         role: "Owner",
@@ -183,6 +266,17 @@ describe("Firestore rules: sports/{id}/team", () => {
         gender: "Male",
         linkedIndexNo: "22CIS0275",
         addedBy: "adm-fb",
+      })
+    );
+    // Moving m1 from male -> mixed succeeds; male -> female fails
+    await assertSucceeds(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        rosterId: "mixed",
+      })
+    );
+    await assertFails(
+      updateDoc(doc(fbAdmin, "sports/football/team", "m1"), {
+        rosterId: "female",
       })
     );
     await assertSucceeds(
@@ -238,6 +332,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     // publicContactEmail is allowed only for Captain, must be null otherwise
     await assertFails(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-noncap-email"), {
+        rosterId: "male",
         fullName: "Non Captain Email",
         position: "Midfielder",
         role: "Member",
@@ -250,6 +345,7 @@ describe("Firestore rules: sports/{id}/team", () => {
     );
     await assertSucceeds(
       setDoc(doc(fbAdmin, "sports/football/team", "m3-cap-email"), {
+        rosterId: "male",
         fullName: "Captain Email",
         position: "Midfielder",
         role: "Captain",

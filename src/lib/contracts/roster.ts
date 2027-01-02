@@ -4,14 +4,72 @@ import { sportSlugSchema, toIsoString } from "./sports";
 
 export const TEAM_ROLES = ["Captain", "Vice Captain", "Member", "Development"] as const;
 export const TEAM_MEMBER_STATUSES = ["active", "inactive"] as const;
+export const ROSTER_GENDERS = ["Male", "Female", "Mixed"] as const;
+export const ROSTER_STATUSES = ["active", "inactive"] as const;
+export const ROSTER_SLUG_REGEX = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const SEASON_YEAR_REGEX = /^\d{4}[\/\-]\d{4}$/;
+
+export type RosterGender = (typeof ROSTER_GENDERS)[number];
+export type RosterStatus = (typeof ROSTER_STATUSES)[number];
+
+export const rosterSlugSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(1, "Roster ID is required")
+  .max(40, "Roster ID is too long")
+  .regex(ROSTER_SLUG_REGEX, "Roster ID must contain lowercase letters, digits, and hyphens only");
+
+export function slugifyRosterName(name: string): string {
+  const slug = name
+    .trim()
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+    .replace(/-+$/g, "");
+  return slug || "squad";
+}
+
+export const DEFAULT_ROSTERS = [
+  {
+    id: "male",
+    name: "Men's Team",
+    gender: "Male",
+    description: null,
+    displayOrder: 1,
+    status: "active",
+  },
+  {
+    id: "female",
+    name: "Women's Team",
+    gender: "Female",
+    description: null,
+    displayOrder: 2,
+    status: "active",
+  },
+] as const satisfies ReadonlyArray<{
+  id: string;
+  name: string;
+  gender: RosterGender;
+  description: string | null;
+  displayOrder: number;
+  status: RosterStatus;
+}>;
 
 export function toYearSlug(year: string): string {
   return year.trim().replace(/[\/\s]/g, "-");
 }
 
-export function toHistoryDocId(sportId: string, year: string): string {
-  return `${sportId}_${toYearSlug(year)}`;
+export function toHistoryDocId(
+  sportId: string,
+  year: string,
+  rosterId?: string | null
+): string {
+  const yearSlug = toYearSlug(year);
+  const trimmedRoster = typeof rosterId === "string" ? rosterId.trim().toLowerCase() : "";
+  return trimmedRoster ? `${sportId}_${yearSlug}_${trimmedRoster}` : `${sportId}_${yearSlug}`;
 }
 
 const optionalTrimmedString = (max: number) =>
@@ -25,9 +83,33 @@ const optionalEmail = z
   .optional()
   .transform((v) => (v === undefined || v === "" ? null : v));
 
+export const rosterInputSchema = z.object({
+  id: rosterSlugSchema,
+  name: z.string().trim().min(2, "Roster name is required").max(80),
+  gender: z.enum(ROSTER_GENDERS),
+  description: optionalTrimmedString(300),
+  displayOrder: z.number().int().min(0).max(999).default(10),
+  status: z.enum(ROSTER_STATUSES).default("active"),
+});
+
+export const rosterUpdateSchema = z
+  .object({
+    name: z.string().trim().min(2, "Roster name is required").max(80),
+    gender: z.enum(ROSTER_GENDERS),
+    description: z.union([z.string().trim().max(300), z.null()]),
+    displayOrder: z.number().int().min(0).max(999),
+    status: z.enum(ROSTER_STATUSES),
+  })
+  .partial()
+  .strict();
+
 export const rosterMemberInputSchema = z.object({
+  rosterId: rosterSlugSchema,
   fullName: z.string().trim().min(2, "Full name is required").max(100),
-  position: z.string().trim().min(1, "Position is required").max(80),
+  position: z
+    .union([z.string().trim().max(80), z.null()])
+    .optional()
+    .transform((v) => v ?? ""),
   jerseyNumber: optionalTrimmedString(10),
   faculty: optionalTrimmedString(120),
   batch: optionalTrimmedString(40),
@@ -55,8 +137,9 @@ export const rosterMemberInputSchema = z.object({
 
 export const rosterMemberUpdateSchema = z
   .object({
+    rosterId: rosterSlugSchema,
     fullName: z.string().trim().min(2).max(100),
-    position: z.string().trim().min(1).max(80),
+    position: z.union([z.string().trim().max(80), z.null()]).transform((v) => v ?? ""),
     jerseyNumber: z.union([z.string().trim().max(10), z.null()]),
     faculty: z.union([z.string().trim().max(120), z.null()]),
     batch: z.union([z.string().trim().max(40), z.null()]),
@@ -89,20 +172,45 @@ export const seasonYearSchema = z
 export const saveSeasonSnapshotSchema = z.object({
   sportId: sportSlugSchema,
   year: seasonYearSchema,
+  rosterId: rosterSlugSchema,
 });
 
 export const listTeamHistoryQuerySchema = z.object({
   sportId: sportSlugSchema,
   year: seasonYearSchema.optional(),
+  rosterId: rosterSlugSchema.optional(),
 });
 
 export type TeamRole = (typeof TEAM_ROLES)[number];
 export type TeamMemberStatus = (typeof TEAM_MEMBER_STATUSES)[number];
+export type RosterInput = z.infer<typeof rosterInputSchema>;
+export type RosterUpdate = z.infer<typeof rosterUpdateSchema>;
 export type RosterMemberInput = z.infer<typeof rosterMemberInputSchema>;
 export type RosterMemberUpdate = z.infer<typeof rosterMemberUpdateSchema>;
 
+export interface RosterRecord {
+  id: string;
+  name: string;
+  gender: RosterGender;
+  description: string | null;
+  displayOrder: number;
+  status: RosterStatus;
+  createdBy: string;
+  createdAt: string | null;
+  updatedAt: string | null;
+}
+
+export interface PublicRosterRecord {
+  id: string;
+  name: string;
+  gender: RosterGender;
+  description: string | null;
+  displayOrder: number;
+}
+
 export interface RosterMemberRecord {
   id: string;
+  rosterId: string | null;
   fullName: string;
   position: string;
   jerseyNumber: string | null;
@@ -140,6 +248,9 @@ export interface SeasonHistoryRecord {
   sport: string;
   year: string;
   yearSlug: string;
+  rosterId: string | null;
+  rosterName: string | null;
+  gender: RosterGender | null;
   createdAt: string | null;
   savedBy: string | null;
   memberCount: number;
@@ -158,8 +269,50 @@ export interface PublicHistoricalTeamRecord {
   id: string;
   sport: string;
   year: string;
+  rosterId: string | null;
+  rosterName: string | null;
+  gender: RosterGender | null;
   memberCount: number;
   members: PublicHistoricalTeamMember[];
+}
+
+function toRosterGender(value: unknown): RosterGender | null {
+  return typeof value === "string" && (ROSTER_GENDERS as readonly string[]).includes(value)
+    ? (value as RosterGender)
+    : null;
+}
+
+export function toRosterRecord(id: string, data: Record<string, unknown>): RosterRecord {
+  const gender: RosterGender = toRosterGender(data.gender) ?? "Mixed";
+  const status: RosterStatus = data.status === "inactive" ? "inactive" : "active";
+  return {
+    id: String(data.id ?? id),
+    name: String(data.name ?? ""),
+    gender,
+    description: typeof data.description === "string" && data.description.trim() ? data.description : null,
+    displayOrder: typeof data.displayOrder === "number" ? data.displayOrder : 10,
+    status,
+    createdBy: String(data.createdBy ?? ""),
+    createdAt: toIsoString(data.createdAt),
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+/**
+ * Strict allowlist for public roster metadata.
+ * Strips `createdBy`, `createdAt`, `updatedAt`, and `status`.
+ */
+export function toPublicRosterRecord(
+  id: string,
+  data: Record<string, unknown>
+): PublicRosterRecord {
+  return {
+    id: String(data.id ?? id),
+    name: String(data.name ?? ""),
+    gender: toRosterGender(data.gender) ?? "Mixed",
+    description: typeof data.description === "string" && data.description.trim() ? data.description : null,
+    displayOrder: typeof data.displayOrder === "number" ? data.displayOrder : 10,
+  };
 }
 
 export function toRosterMemberRecord(
@@ -175,9 +328,14 @@ export function toRosterMemberRecord(
     typeof teamData.gender === "string" && (GENDERS as readonly string[]).includes(teamData.gender)
       ? (teamData.gender as Gender)
       : null;
+  const rosterId =
+    typeof teamData.rosterId === "string" && teamData.rosterId.trim()
+      ? teamData.rosterId.trim()
+      : null;
 
   return {
     id,
+    rosterId,
     fullName: String(teamData.fullName ?? ""),
     position: String(teamData.position ?? ""),
     jerseyNumber: typeof teamData.jerseyNumber === "string" ? teamData.jerseyNumber : null,
@@ -227,6 +385,13 @@ export function toPublicHistoricalTeamRecord(
     id: String(data.id ?? id),
     sport: String(data.sport ?? ""),
     year: String(data.year ?? ""),
+    rosterId:
+      typeof data.rosterId === "string" && data.rosterId.trim() ? data.rosterId.trim() : null,
+    rosterName:
+      typeof data.rosterName === "string" && data.rosterName.trim()
+        ? data.rosterName.trim()
+        : null,
+    gender: toRosterGender(data.gender),
     memberCount: typeof data.memberCount === "number" ? data.memberCount : members.length,
     members,
   };
@@ -264,6 +429,13 @@ export function toSeasonHistoryRecord(
     sport: String(data.sport ?? ""),
     year,
     yearSlug: String(data.yearSlug ?? toYearSlug(year)),
+    rosterId:
+      typeof data.rosterId === "string" && data.rosterId.trim() ? data.rosterId.trim() : null,
+    rosterName:
+      typeof data.rosterName === "string" && data.rosterName.trim()
+        ? data.rosterName.trim()
+        : null,
+    gender: toRosterGender(data.gender),
     createdAt: toIsoString(data.createdAt),
     savedBy: typeof data.savedBy === "string" ? data.savedBy : null,
     memberCount: typeof data.memberCount === "number" ? data.memberCount : members.length,

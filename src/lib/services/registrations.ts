@@ -25,7 +25,7 @@ import {
   type RegistrationStatus,
   type StudentRegistrationItem,
 } from "@/lib/contracts/registrations";
-import type { Faculty, Gender } from "@/lib/contracts/auth";
+import type { Gender } from "@/lib/contracts/auth";
 import { sportSlugSchema } from "@/lib/contracts/sports";
 
 interface ApiEnvelope<T> {
@@ -223,15 +223,15 @@ export function exportRegistrationsCsv(rows: RegistrationRecord[]): string {
 }
 
 /**
- * Resolves a registered student's `gender`, `faculty`, and `otherEmail` from `students/{indexNo}`
- * via the admin server route (and syncs `gender`/`faculty` onto `registrations/{indexNo}_{sportId}`).
+ * Resolves a registered student's `gender` and `faculty` from `students/{indexNo}`
+ * via the admin server route (and syncs them onto `registrations/{indexNo}_{sportId}`).
  */
 export async function syncRegistrationGender(
   sportId: string,
   indexNo: string
-): Promise<{ gender: Gender | null; faculty: Faculty | null; otherEmail: string | null }> {
+): Promise<{ gender: Gender | null; faculty: string | null }> {
   const parsed = syncRegistrationGenderSchema.parse({ sportId, indexNo });
-  return authedApi<{ gender: Gender | null; faculty: Faculty | null; otherEmail: string | null }>(
+  return authedApi<{ gender: Gender | null; faculty: string | null }>(
     "/api/registrations/gender",
     {
       method: "POST",

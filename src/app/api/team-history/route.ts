@@ -8,8 +8,9 @@ export const GET = route(
     const query = listTeamHistoryQuerySchema.parse({
       sportId: sp.get("sportId") ?? "",
       year: sp.get("year") || undefined,
+      rosterId: sp.get("rosterId") || undefined,
     });
-    return listPublicTeamHistory(query.sportId, query.year);
+    return listPublicTeamHistory(query.sportId, query.year, query.rosterId);
   },
   { cache: "public, s-maxage=3600, stale-while-revalidate=7200" }
 );

@@ -13,7 +13,8 @@ import {
  */
 export async function listPublicTeamHistory(
   sportId: string,
-  year?: string
+  year?: string,
+  rosterId?: string
 ): Promise<PublicHistoricalTeamRecord[]> {
   await getActiveSport(sportId); // throws 404 NOT_FOUND for missing or inactive sports
 
@@ -23,17 +24,30 @@ export async function listPublicTeamHistory(
     .get();
 
   const targetYearSlug = year ? toYearSlug(year) : null;
+  const targetRosterId = rosterId ? rosterId.trim().toLowerCase() : null;
 
   const records = snap.docs
     .map((doc) => ({ id: doc.id, data: (doc.data() ?? {}) as Record<string, unknown> }))
     .filter(({ data }) => {
-      if (!targetYearSlug) return true;
-      const docSlug = toYearSlug(String(data.yearSlug ?? data.year ?? ""));
-      return docSlug === targetYearSlug;
+      if (targetYearSlug) {
+        const docSlug = toYearSlug(String(data.yearSlug ?? data.year ?? ""));
+        if (docSlug !== targetYearSlug) return false;
+      }
+      if (targetRosterId) {
+        const docRosterId = typeof data.rosterId === "string" ? data.rosterId.trim().toLowerCase() : "";
+        if (docRosterId !== targetRosterId) return false;
+      }
+      return true;
     })
     .map(({ id, data }) => toPublicHistoricalTeamRecord(id, data));
 
-  records.sort((a, b) => b.year.localeCompare(a.year, undefined, { numeric: true }));
+  records.sort((a, b) => {
+    const yearDiff = b.year.localeCompare(a.year, undefined, { numeric: true });
+    if (yearDiff !== 0) return yearDiff;
+    if (a.rosterName && !b.rosterName) return -1;
+    if (!a.rosterName && b.rosterName) return 1;
+    return (a.rosterName ?? "").localeCompare(b.rosterName ?? "");
+  });
   return records;
 }
 

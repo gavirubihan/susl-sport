@@ -22,6 +22,8 @@ import {
   listPracticeSessions,
   updatePracticeSession,
 } from "@/lib/services/timetable";
+import { listRosters } from "@/lib/services/roster";
+import type { RosterRecord } from "@/lib/contracts/roster";
 import {
   SESSION_TYPES,
   type PracticeSessionRecord,
@@ -35,6 +37,7 @@ export type PracticeTimetableManagementProps = {
 };
 
 type SessionDraft = {
+  rosterId: string;
   day: Weekday;
   startTime: string;
   endTime: string;
@@ -44,6 +47,7 @@ type SessionDraft = {
 };
 
 const EMPTY_DRAFT: SessionDraft = {
+  rosterId: "",
   day: "Monday",
   startTime: "16:00",
   endTime: "18:00",
@@ -62,6 +66,8 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
   const toast = useToast();
   const [view, setView] = useState<"calendar" | "list">("calendar");
   const [sessions, setSessions] = useState<PracticeSessionRecord[]>([]);
+  const [rosters, setRosters] = useState<RosterRecord[]>([]);
+  const [rosterFilter, setRosterFilter] = useState<string>("all");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState("");
   const [pendingDelete, setPendingDelete] = useState<PracticeSessionRecord | null>(null);
@@ -77,8 +83,12 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
     setLoading(true);
     setErrorMsg("");
     try {
-      const data = await listPracticeSessions(sportId);
+      const [data, rosterList] = await Promise.all([
+        listPracticeSessions(sportId),
+        listRosters(sportId).catch(() => [] as RosterRecord[]),
+      ]);
       setSessions(data);
+      setRosters(rosterList);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : "Failed to load practice timetable.");
     } finally {
@@ -86,13 +96,24 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
     }
   }, [sportId]);
 
+  const rosterNameById = new Map(rosters.map((r) => [r.id, r.name]));
+  const visibleSessions =
+    rosterFilter === "all"
+      ? sessions
+      : rosterFilter === "shared"
+        ? sessions.filter((s) => !s.rosterId)
+        : sessions.filter((s) => s.rosterId === rosterFilter);
+
   useEffect(() => {
     if (!adminReady) return;
     void loadSessions();
   }, [adminReady, loadSessions]);
 
   const openAddSession = () => {
-    setDraft(EMPTY_DRAFT);
+    setDraft({
+      ...EMPTY_DRAFT,
+      rosterId: rosterFilter !== "all" && rosterFilter !== "shared" ? rosterFilter : "",
+    });
     setEditingId(null);
     setFormError("");
     setSessionModal("add");
@@ -100,6 +121,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
 
   const openEditSession = (session: PracticeSessionRecord) => {
     setDraft({
+      rosterId: session.rosterId ?? "",
       day: (WEEKDAY_ORDER.includes(session.day as Weekday) ? session.day : "Monday") as Weekday,
       startTime: session.startTime,
       endTime: session.endTime,
@@ -135,6 +157,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
     try {
       if (editingId) {
         await updatePracticeSession(sportId, editingId, {
+          rosterId: draft.rosterId || null,
           day: draft.day,
           startTime: draft.startTime,
           endTime: draft.endTime,
@@ -144,6 +167,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
         });
       } else {
         await createPracticeSession(sportId, {
+          rosterId: draft.rosterId || null,
           day: draft.day,
           startTime: draft.startTime,
           endTime: draft.endTime,
@@ -219,36 +243,56 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
       )}
 
       {/* Toolbar */}
-      <div className="flex items-center justify-between border-b border-slate-200 pb-4 dark:border-slate-800">
-        <div className="flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
-          <button
-            className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-              view === "calendar"
-                ? "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-            }`}
-            onClick={() => setView("calendar")}
-            type="button"
-          >
-            <Icon name="calendar" size={15} />
-            <span>Calendar</span>
-          </button>
-          <button
-            className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
-              view === "list"
-                ? "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300"
-                : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
-            }`}
-            onClick={() => setView("list")}
-            type="button"
-          >
-            <Icon name="menu" size={15} />
-            <span>List</span>
-          </button>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4 dark:border-slate-800">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex rounded-lg border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900">
+            <button
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                view === "calendar"
+                  ? "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+              }`}
+              onClick={() => setView("calendar")}
+              type="button"
+            >
+              <Icon name="calendar" size={15} />
+              <span>Calendar</span>
+            </button>
+            <button
+              className={`flex cursor-pointer items-center gap-1.5 rounded-md px-3 py-1 text-xs font-semibold transition-colors ${
+                view === "list"
+                  ? "bg-primary-50 text-primary-700 dark:bg-primary-950 dark:text-primary-300"
+                  : "text-slate-500 hover:text-slate-800 dark:text-slate-400"
+              }`}
+              onClick={() => setView("list")}
+              type="button"
+            >
+              <Icon name="menu" size={15} />
+              <span>List</span>
+            </button>
+          </div>
+
+          {rosters.length > 0 && (
+            <Dropdown
+              ariaLabel="Filter timetable by squad"
+              containerClassName="w-44"
+              fullWidth
+              onChange={setRosterFilter}
+              options={[
+                { value: "all", label: "All Squads" },
+                { value: "shared", label: "Shared (All)" },
+                ...rosters.map((r) => ({ value: r.id, label: r.name })),
+              ]}
+              size="sm"
+              value={rosterFilter}
+            />
+          )}
         </div>
 
         <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
-          {loading ? "Loading..." : `${sessions.length} weekly session${sessions.length === 1 ? "" : "s"}`}
+          {loading
+            ? "Loading..."
+            : `${visibleSessions.length} weekly session${visibleSessions.length === 1 ? "" : "s"}`}
         </span>
       </div>
 
@@ -274,7 +318,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-7">
             {WEEKDAY_ORDER.map((day) => {
-              const daySessions = sessions.filter((session) => session.day === day);
+              const daySessions = visibleSessions.filter((session) => session.day === day);
               return (
                 <div
                   key={day}
@@ -303,6 +347,11 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                         <span className="text-xs font-medium text-slate-500 dark:text-slate-300">
                           {session.sessionType}
                         </span>
+                        {session.rosterId && (
+                          <span className="mt-0.5 inline-flex self-start rounded bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-700 dark:text-slate-200">
+                            {rosterNameById.get(session.rosterId) ?? session.rosterId}
+                          </span>
+                        )}
                         <span className="mt-0.5 flex items-center gap-1 truncate text-xs text-slate-500 dark:text-slate-400">
                           <Icon name="location" size={11} className="shrink-0" />
                           <span className="truncate">{session.location}</span>
@@ -322,11 +371,11 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
         </section>
       ) : (
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
-          {sessions.length ? (
+          {visibleSessions.length ? (
             <>
               {/* Mobile card list */}
               <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-                {sessions.map((session) => (
+                {visibleSessions.map((session) => (
                   <li key={session.id} className="p-4">
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0">
@@ -337,6 +386,11 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                           <span className="inline-flex rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
                             {session.sessionType}
                           </span>
+                          {session.rosterId && (
+                            <span className="inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              {rosterNameById.get(session.rosterId) ?? session.rosterId}
+                            </span>
+                          )}
                         </div>
                         <p className="mt-1 text-sm font-medium text-slate-700 dark:text-slate-300">
                           {formatTime(session.startTime)} – {formatTime(session.endTime)}
@@ -378,6 +432,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                     <tr>
                       <th className="px-6 py-3.5">Day</th>
                       <th className="px-6 py-3.5">Time</th>
+                      <th className="px-6 py-3.5">Squad</th>
                       <th className="px-6 py-3.5">Type</th>
                       <th className="px-6 py-3.5">Location</th>
                       <th className="px-6 py-3.5">Notes</th>
@@ -387,7 +442,7 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                    {sessions.map((session) => (
+                    {visibleSessions.map((session) => (
                       <tr
                         key={session.id}
                         onClick={() => openEditSession(session)}
@@ -398,6 +453,17 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                         </td>
                         <td className="whitespace-nowrap px-6 py-3.5">
                           {formatTime(session.startTime)} – {formatTime(session.endTime)}
+                        </td>
+                        <td className="px-6 py-3.5">
+                          {session.rosterId ? (
+                            <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                              {rosterNameById.get(session.rosterId) ?? session.rosterId}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-500 dark:text-slate-400">
+                              All Squads
+                            </span>
+                          )}
                         </td>
                         <td className="px-6 py-3.5">
                           <span className="inline-flex rounded-full bg-primary-50 px-2.5 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-950/60 dark:text-primary-300">
@@ -525,6 +591,23 @@ export default function PracticeTimetableManagement({ sport }: PracticeTimetable
                 value={draft.endTime}
               />
             </div>
+
+            {rosters.length > 0 && (
+              <Dropdown
+                fullWidth
+                id="sessionRoster"
+                label="Applies To (Squad)"
+                onChange={(value) =>
+                  setDraft((current) => ({ ...current, rosterId: value }))
+                }
+                options={[
+                  { value: "", label: "All Squads" },
+                  ...rosters.map((r) => ({ value: r.id, label: r.name })),
+                ]}
+                size="lg"
+                value={draft.rosterId}
+              />
+            )}
 
             <FloatingField
               id="sessionLocation"

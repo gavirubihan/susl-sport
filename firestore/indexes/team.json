@@ -1,0 +1,16 @@
+[
+  {
+    "collectionGroup": "team",
+    "queryScope": "COLLECTION",
+    "fields": [
+      {
+        "fieldPath": "rosterId",
+        "order": "ASCENDING"
+      },
+      {
+        "fieldPath": "status",
+        "order": "ASCENDING"
+      }
+    ]
+  }
+]

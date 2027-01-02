@@ -84,6 +84,7 @@ describe("lib/contracts/sports", () => {
 
   it("strips private fields in toPublicTeamMember and exposes publicContactEmail for Captain only", () => {
     const captain = toPublicTeamMember("m1", {
+      rosterId: "male",
       fullName: "Kasun Perera",
       position: "Midfielder",
       role: "Captain",
@@ -96,6 +97,7 @@ describe("lib/contracts/sports", () => {
       batch: "3rd Year",
       contactNumber: "0771234567",
     });
+    expect(captain.rosterId).toBe("male");
     expect(captain.gender).toBe("Male");
     expect(captain.publicContactEmail).toBe("captain@sab.ac.lk");
     expect("linkedIndexNo" in captain).toBe(false);
@@ -106,6 +108,7 @@ describe("lib/contracts/sports", () => {
       position: "Defender",
       role: "Member",
     });
+    expect(legacy.rosterId).toBeNull();
     expect(legacy.gender).toBeNull();
     expect("faculty" in captain).toBe(false);
     expect("batch" in captain).toBe(false);

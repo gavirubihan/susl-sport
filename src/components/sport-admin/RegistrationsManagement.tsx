@@ -36,6 +36,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
 
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [genderFilter, setGenderFilter] = useState("all");
   const [selectedRegistration, setSelectedRegistration] = useState<RegistrationRecord | null>(null);
 
   const [activeAdminIndexes, setActiveAdminIndexes] = useState<Set<string>>(() => new Set());
@@ -176,8 +177,13 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
     }
   };
 
+  const visibleRegistrations = registrations.filter((reg) => {
+    if (genderFilter === "all") return true;
+    return reg.gender === genderFilter;
+  });
+
   const handleExport = () => {
-    const csv = exportRegistrationsCsv(registrations);
+    const csv = exportRegistrationsCsv(visibleRegistrations);
     const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
@@ -244,11 +250,23 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
           )}
         </label>
 
-        <div className="flex w-full items-center gap-2 text-xs font-medium text-slate-500 sm:w-auto sm:shrink-0 dark:text-slate-400">
-          <span className="shrink-0">Status</span>
+        <div className="flex w-full flex-wrap items-center gap-2 text-xs font-medium text-slate-500 sm:w-auto sm:shrink-0 dark:text-slate-400">
+          <Dropdown
+            ariaLabel="Filter by gender"
+            containerClassName="w-36"
+            fullWidth
+            onChange={setGenderFilter}
+            options={[
+              { value: "all", label: "All genders" },
+              { value: "Male", label: "Male" },
+              { value: "Female", label: "Female" },
+            ]}
+            size="sm"
+            value={genderFilter}
+          />
           <Dropdown
             ariaLabel="Filter by status"
-            containerClassName="w-full sm:w-44"
+            containerClassName="w-40"
             fullWidth
             onChange={setStatusFilter}
             options={[
@@ -287,15 +305,16 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
       <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
         <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50/60 px-6 py-3 text-xs text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
           <span>
-            <strong className="text-slate-900 dark:text-slate-100">{registrations.length}</strong>{" "}
-            registration{registrations.length === 1 ? "" : "s"} loaded
+            <strong className="text-slate-900 dark:text-slate-100">{visibleRegistrations.length}</strong>{" "}
+            registration{visibleRegistrations.length === 1 ? "" : "s"} loaded
           </span>
-          {(query || statusFilter !== "all") && (
+          {(query || statusFilter !== "all" || genderFilter !== "all") && (
             <button
               className="cursor-pointer font-semibold text-primary-700 hover:underline dark:text-primary-400"
               onClick={() => {
                 setQuery("");
                 setStatusFilter("all");
+                setGenderFilter("all");
               }}
               type="button"
             >
@@ -315,11 +334,11 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
               { label: "Action", align: "right" },
             ]}
           />
-        ) : registrations.length ? (
+        ) : visibleRegistrations.length ? (
           <>
             {/* Mobile card list */}
             <ul className="divide-y divide-slate-100 md:hidden dark:divide-slate-800">
-              {registrations.map((registration) => (
+              {visibleRegistrations.map((registration) => (
                 <li key={registration.regId} className="p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex min-w-0 items-center gap-2.5">
@@ -397,7 +416,7 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                  {registrations.map((registration) => {
+                  {visibleRegistrations.map((registration) => {
                     const isAdmin = activeAdminIndexes.has(
                       registration.indexNo.trim().toUpperCase()
                     );
@@ -597,6 +616,12 @@ export default function RegistrationsManagement({ sport }: RegistrationsManageme
                   <span className="block text-xs text-slate-500 dark:text-slate-400">Faculty</span>
                   <strong className="font-semibold text-slate-800 dark:text-slate-200">
                     {selectedRegistration.faculty || "Not specified"}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-xs text-slate-500 dark:text-slate-400">Gender</span>
+                  <strong className="font-semibold text-slate-800 dark:text-slate-200">
+                    {selectedRegistration.gender || "Not specified"}
                   </strong>
                 </div>
                 <div>

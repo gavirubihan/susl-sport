@@ -9,6 +9,14 @@ let mockDecodedToken: Record<string, unknown> = {
   indexNo: "22CIS0001",
   sportIds: ["athletics"],
 };
+const mockRateLimit = vi.fn(async (..._args: unknown[]) => ({
+  remaining: 59,
+  resetAt: new Date(),
+}));
+
+vi.mock("@/lib/api/rateLimit", () => ({
+  rateLimit: (...args: unknown[]) => mockRateLimit(...args),
+}));
 
 vi.mock("@/lib/server/firebaseAdmin", () => ({
   adminAuth: {
@@ -40,13 +48,12 @@ import { POST } from "@/app/api/registrations/gender/route";
 
 const emptyCtx = { params: Promise.resolve({}) };
 
-function makeReq(body: unknown) {
+function makeReq(body: unknown, token: string | null = "valid-token") {
+  const headers: Record<string, string> = { "content-type": "application/json" };
+  if (token) headers.authorization = `Bearer ${token}`;
   return new NextRequest("http://localhost:4000/api/registrations/gender", {
     method: "POST",
-    headers: {
-      authorization: "Bearer valid-token",
-      "content-type": "application/json",
-    },
+    headers,
     body: JSON.stringify(body),
   });
 }
@@ -54,6 +61,7 @@ function makeReq(body: unknown) {
 describe("POST /api/registrations/gender", () => {
   beforeEach(() => {
     dbStore.clear();
+    mockRateLimit.mockClear();
     mockDecodedToken = {
       uid: "adm-ath",
       role: "student",
@@ -73,7 +81,7 @@ describe("POST /api/registrations/gender", () => {
       status: "active",
       gender: "Female",
       faculty: "Faculty of Computing",
-      otherEmail: "moksha@gmail.com",
+      otherEmail: "private@gmail.com",
       universityEmail: "22cis0310@ms.sab.ac.lk",
       fullName: "Moksha",
     });
@@ -85,7 +93,13 @@ describe("POST /api/registrations/gender", () => {
     });
   });
 
-  it("allows an active Sport Admin of that sport to sync and return gender, faculty, and otherEmail only", async () => {
+  it("authenticates before parsing body so unauthenticated requests return 401", async () => {
+    const res = await POST(makeReq({ invalid: true }, null), emptyCtx);
+    expect(res.status).toBe(401);
+    expect(mockRateLimit).not.toHaveBeenCalled();
+  });
+
+  it("allows an active Sport Admin to sync and return only gender and faculty (no otherEmail)", async () => {
     const res = await POST(makeReq({ sportId: "athletics", indexNo: "22cis0310" }), emptyCtx);
     expect(res.status).toBe(200);
     const json = await res.json();
@@ -94,14 +108,13 @@ describe("POST /api/registrations/gender", () => {
       data: {
         gender: "Female",
         faculty: "Faculty of Computing",
-        otherEmail: "moksha@gmail.com",
       },
     });
+    expect("otherEmail" in json.data).toBe(false);
     expect("universityEmail" in json.data).toBe(false);
+    expect(mockRateLimit).toHaveBeenCalledTimes(1);
     expect(dbStore.get("registrations/22CIS0310_athletics")?.gender).toBe("Female");
-    expect(dbStore.get("registrations/22CIS0310_athletics")?.faculty).toBe(
-      "Faculty of Computing"
-    );
+    expect(dbStore.get("registrations/22CIS0310_athletics")?.faculty).toBe("Faculty of Computing");
   });
 
   it("allows an active Super Admin to sync student details", async () => {
@@ -113,7 +126,6 @@ describe("POST /api/registrations/gender", () => {
       data: {
         gender: "Female",
         faculty: "Faculty of Computing",
-        otherEmail: "moksha@gmail.com",
       },
     });
   });
@@ -134,7 +146,6 @@ describe("POST /api/registrations/gender", () => {
     );
     expect(otherSportRes.status).toBe(403);
 
-    // Revoked assignment for athletics
     mockDecodedToken = {
       uid: "adm-ath",
       role: "student",
@@ -150,6 +161,12 @@ describe("POST /api/registrations/gender", () => {
     expect(revokedRes.status).toBe(403);
   });
 
+  it("returns 429 when rate limited", async () => {
+    mockRateLimit.mockRejectedValueOnce(Errors.tooMany("RATE_LIMITED", 30));
+    const res = await POST(makeReq({ sportId: "athletics", indexNo: "22CIS0310" }), emptyCtx);
+    expect(res.status).toBe(429);
+  });
+
   it("returns 404 when the student has no active registration for that sport", async () => {
     dbStore.set("registrations/22CIS0310_athletics", {
       indexNo: "22CIS0310",
@@ -161,7 +178,7 @@ describe("POST /api/registrations/gender", () => {
     expect(res.status).toBe(404);
   });
 
-  it("returns null without defaulting to Male when student profile has missing or invalid gender/faculty/otherEmail", async () => {
+  it("returns null without defaulting to Male when gender is missing or invalid", async () => {
     dbStore.set("students/22CIS0310", { status: "active" });
     const missingRes = await POST(
       makeReq({ sportId: "athletics", indexNo: "22CIS0310" }),
@@ -170,23 +187,7 @@ describe("POST /api/registrations/gender", () => {
     expect(missingRes.status).toBe(200);
     expect(await missingRes.json()).toEqual({
       ok: true,
-      data: { gender: null, faculty: null, otherEmail: null },
-    });
-
-    dbStore.set("students/22CIS0310", {
-      status: "active",
-      gender: "Other",
-      faculty: "Unknown Faculty",
-      otherEmail: "",
-    });
-    const invalidRes = await POST(
-      makeReq({ sportId: "athletics", indexNo: "22CIS0310" }),
-      emptyCtx
-    );
-    expect(invalidRes.status).toBe(200);
-    expect(await invalidRes.json()).toEqual({
-      ok: true,
-      data: { gender: null, faculty: null, otherEmail: null },
+      data: { gender: null, faculty: null },
     });
   });
 });

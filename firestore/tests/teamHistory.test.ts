@@ -61,7 +61,7 @@ describe("Firestore rules: team_history", () => {
     await assertSucceeds(getDoc(doc(superAdminDb(env, "sa-1"), "team_history", docId)));
   });
 
-  it("allows creating a new snapshot with matching sportId_yearSlug ID and enforces immutability", async () => {
+  it("allows creating legacy sportId_yearSlug and Rev 3 sportId_yearSlug_rosterId snapshots and enforces immutability", async () => {
     const fbAdmin = studentDb(env, "adm-fb", "22CIS0001", ["football"]);
     await assertSucceeds(
       setDoc(doc(fbAdmin, "team_history", "football_2025-2026"), {
@@ -73,6 +73,34 @@ describe("Firestore rules: team_history", () => {
         createdAt: Timestamp.now(),
         memberCount: 0,
         members: [],
+      })
+    );
+
+    await assertSucceeds(
+      setDoc(doc(fbAdmin, "team_history", "football_2025-2026_male"), {
+        id: "football_2025-2026_male",
+        sportId: "football",
+        sport: "Football",
+        year: "2025/2026",
+        yearSlug: "2025-2026",
+        rosterId: "male",
+        rosterName: "Men's Team",
+        gender: "Male",
+        createdAt: Timestamp.now(),
+        memberCount: 0,
+        members: [],
+      })
+    );
+
+    // Mismatched roster doc ID denied
+    await assertFails(
+      setDoc(doc(fbAdmin, "team_history", "football_2025-2026_wrong"), {
+        id: "football_2025-2026_wrong",
+        sportId: "football",
+        yearSlug: "2025-2026",
+        rosterId: "male",
+        rosterName: "Men's Team",
+        gender: "Male",
       })
     );
 

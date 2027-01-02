@@ -41,6 +41,7 @@ const SAMPLE_FOOTBALL_ROSTER = [
     batch: "3rd Year",
     role: "Captain",
     status: "active",
+    rosterId: "male",
     gender: "Male",
     bio: "Leads the midfield and coordinates match strategy.",
     appearances: 24,
@@ -58,6 +59,7 @@ const SAMPLE_FOOTBALL_ROSTER = [
     batch: "3rd Year",
     role: "Vice Captain",
     status: "active",
+    rosterId: "male",
     gender: "Male",
     bio: "Reliable center back and set-piece organizer.",
     appearances: 21,
@@ -100,15 +102,18 @@ export async function seed(): Promise<void> {
   }
   await batch.commit();
 
-  const historyRef = db.doc("team_history/football_2024-2025");
+  const historyRef = db.doc("team_history/football_2024-2025_male");
   const existing = await historyRef.get();
   if (!existing.exists) {
     await historyRef.set({
-      id: "football_2024-2025",
+      id: "football_2024-2025_male",
       sportId: "football",
       sport: "Football",
       year: "2024/2025",
       yearSlug: "2024-2025",
+      rosterId: "male",
+      rosterName: "Men's Team",
+      gender: "Male",
       createdAt: FieldValue.serverTimestamp(),
       savedBy: addedBy,
       memberCount: SAMPLE_FOOTBALL_ROSTER.length,
@@ -119,6 +124,7 @@ export async function seed(): Promise<void> {
         position: m.position,
         category: m.role,
         jerseyNumber: m.jerseyNumber,
+        gender: m.gender,
         faculty: m.faculty,
         batch: m.batch,
         contactNumber: m.contactNumber,

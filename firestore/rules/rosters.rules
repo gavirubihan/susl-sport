@@ -1,0 +1,21 @@
+match /sports/{sportId}/rosters/{rosterId} {
+  allow read: if resource.data.status == 'active' || isAdminOf(sportId);
+  allow create: if isAdminOf(sportId)
+    && rosterId.matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+    && request.resource.data.id == rosterId
+    && request.resource.data.name is string
+    && request.resource.data.name.size() >= 2
+    && request.resource.data.gender in ['Male', 'Female', 'Mixed']
+    && request.resource.data.status in ['active', 'inactive']
+    && request.resource.data.displayOrder is int
+    && request.resource.data.createdBy == request.auth.uid;
+  allow update: if isAdminOf(sportId)
+    && request.resource.data.id == resource.data.id
+    && request.resource.data.createdBy == resource.data.createdBy
+    && request.resource.data.name is string
+    && request.resource.data.name.size() >= 2
+    && request.resource.data.gender in ['Male', 'Female', 'Mixed']
+    && request.resource.data.status in ['active', 'inactive']
+    && request.resource.data.displayOrder is int;
+  allow delete: if isAdminOf(sportId);
+}

@@ -167,6 +167,29 @@ export async function seed(): Promise<void> {
       });
       created += 1;
     }
+
+    // Idempotently ensure default Men's and Women's rosters exist for every seeded sport.
+    const defaultRosters = [
+      { id: "male", name: "Men's Team", gender: "Male", displayOrder: 1 },
+      { id: "female", name: "Women's Team", gender: "Female", displayOrder: 2 },
+    ] as const;
+    for (const roster of defaultRosters) {
+      const rosterRef = db.doc(`sports/${sport.slug}/rosters/${roster.id}`);
+      const rosterSnap = await rosterRef.get();
+      if (!rosterSnap.exists) {
+        await rosterRef.set({
+          id: roster.id,
+          name: roster.name,
+          gender: roster.gender,
+          description: null,
+          displayOrder: roster.displayOrder,
+          status: "active",
+          createdBy,
+          createdAt: FieldValue.serverTimestamp(),
+          updatedAt: FieldValue.serverTimestamp(),
+        });
+      }
+    }
   }
 
   console.log(`[seed:sports] Done: ${created} created, ${updated} updated.`);
