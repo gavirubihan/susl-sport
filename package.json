@@ -21,7 +21,8 @@
     "test:rules": "node scripts/build-rules.mjs && node scripts/build-indexes.mjs && vitest run --config vitest.rules.config.ts",
     "test:api": "vitest run --config vitest.config.ts",
     "test": "vitest run --config vitest.config.ts",
-    "seed": "tsx scripts/seed/index.ts"
+    "seed": "tsx scripts/seed/index.ts",
+    "clean:db": "tsx scripts/clean-db.ts"
   },
   "dependencies": {
     "air-datepicker": "^3.6.0",
