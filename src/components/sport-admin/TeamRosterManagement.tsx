@@ -1746,7 +1746,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                 id="rosterDescInput"
                 rows={2}
                 placeholder="e.g. Primary university squad competing in SLUG tournaments"
-                className="w-full rounded-lg border border-slate-200 p-3 text-base text-slate-900 focus:border-primary-700 focus:outline-none md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-slate-200 p-3 text-sm text-slate-900 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
                 value={rosterDraft.description}
                 onChange={(e) => setRosterDraft((c) => ({ ...c, description: e.target.value }))}
               />
@@ -1874,7 +1874,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                       setFormError("");
                     }}
                     placeholder="Search by name or index (e.g. Kasun or 22CIS0275)"
-                    className="h-11 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-base text-slate-900 placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="h-10 w-full rounded-lg border border-slate-200 bg-white pl-10 pr-10 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 sm:h-11 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
                   />
                   {studentSearch && (
                     <button
@@ -2343,7 +2343,7 @@ export default function TeamRosterManagement({ sport }: TeamRosterManagementProp
                         id="rosterBio"
                         rows={3}
                         placeholder="Short highlight or role summary shown on the public team page"
-                        className="w-full rounded-lg border border-slate-200 bg-white p-3 text-base text-slate-900 placeholder:text-slate-400 focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 md:text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
                         onChange={(e) => setDraft((c) => ({ ...c, bio: e.target.value }))}
                         value={draft.bio}
                       />

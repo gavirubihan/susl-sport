@@ -502,7 +502,7 @@ export default function SportDetailsEditor({ sport }: SportDetailsEditorProps) {
           required
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          className="w-full rounded-lg border border-slate-200 p-3 text-base md:text-sm leading-relaxed text-slate-800 focus:border-primary-700 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="w-full rounded-lg border border-slate-200 p-3 text-sm leading-relaxed text-slate-800 focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
           placeholder="Describe training, competitions, and how students can join..."
         />
         <span className="mt-1.5 block text-xs text-slate-500 dark:text-slate-400">

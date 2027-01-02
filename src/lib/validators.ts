@@ -2,12 +2,13 @@
  * Validation rules and regex patterns for Sabaragamuwa University sports portal
  */
 
-export const INDEX_NUMBER_REGEX = /^\d{2}[A-Za-z]{2,4}\d{4}$/;
+export const INDEX_NUMBER_REGEX = /^[A-Z0-9][A-Z0-9.-]{0,28}[A-Z0-9]$/;
 export const UNIVERSITY_EMAIL_REGEX = /^[A-Za-z0-9._%+-]+@ms\.sab\.ac\.lk$/i;
 export const SRI_LANKAN_PHONE_REGEX = /^(?:\+94|0)?7\d{8}$/;
 
 export function isValidIndexNumber(index: string): boolean {
-  return INDEX_NUMBER_REGEX.test(index.trim());
+  const normalized = index.trim().replace(/\s+/g, "").replace(/\//g, "-").toUpperCase();
+  return INDEX_NUMBER_REGEX.test(normalized) && !normalized.includes("..");
 }
 
 export function isValidUniversityEmail(email: string): boolean {

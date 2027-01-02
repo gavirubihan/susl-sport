@@ -80,20 +80,22 @@ export type DropdownMultiProps = DropdownCommonProps & {
 };
 
 const SIZE_CLASSES: Record<DropdownSize, string> = {
-  xs: "h-8 pointer-coarse:h-10 px-2.5 text-xs",
-  sm: "h-10 pointer-coarse:h-11 px-3 text-sm",
-  md: "h-11 px-3.5 text-base md:text-sm",
-  lg: "h-12 px-3.5 text-base md:text-sm",
+  xs: "h-7 sm:h-8 px-2.5 text-xs",
+  sm: "h-9 px-3 text-xs sm:text-sm",
+  md: "h-10 px-3 text-sm",
+  lg: "h-10 sm:h-11 px-3 text-sm",
 };
 
 const FOCUS_CLASSES =
-  "focus:outline-none focus-visible:border-primary-700 focus-visible:ring-2 focus-visible:ring-primary-700/20 dark:focus-visible:border-primary-500 dark:focus-visible:ring-primary-400/25";
+  "focus:outline-none focus-visible:border-slate-900 focus-visible:ring-2 focus-visible:ring-slate-900/12 dark:focus-visible:border-slate-200 dark:focus-visible:ring-slate-200/15";
+
+const NOTCHED_FOCUS_CLASSES = "focus:outline-none";
 
 const ERROR_CLASSES =
   "aria-[invalid=true]:border-red-500 aria-[invalid=true]:hover:border-red-500 aria-[invalid=true]:focus-visible:border-red-600 aria-[invalid=true]:focus-visible:ring-red-600/20 dark:aria-[invalid=true]:border-red-500 dark:aria-[invalid=true]:hover:border-red-500 dark:aria-[invalid=true]:focus-visible:border-red-400 dark:aria-[invalid=true]:focus-visible:ring-red-400/25";
 
 const OPEN_RING_BASE =
-  "aria-expanded:ring-2 aria-expanded:ring-primary-700/20 dark:aria-expanded:ring-primary-400/25";
+  "aria-expanded:ring-2 aria-expanded:ring-slate-900/12 dark:aria-expanded:ring-slate-200/15";
 
 const VARIANT_CLASSES: Record<Exclude<DropdownVariant, "pill">, string> = {
   default:
@@ -403,15 +405,17 @@ export default function Dropdown(props: DropdownProps) {
       ? `rounded-full border ${PILL_TONE_CLASSES[tone]}`
       : VARIANT_CLASSES[variant];
 
-  const openClasses = hasError
-    ? "aria-expanded:ring-2 aria-expanded:ring-red-600/20 dark:aria-expanded:ring-red-400/25"
-    : variant === "pill"
-      ? OPEN_RING_BASE
-      : `${OPEN_RING_BASE} aria-expanded:border-primary-700 aria-expanded:hover:border-primary-700 dark:aria-expanded:border-primary-500 dark:aria-expanded:hover:border-primary-500`;
-
   const useNotchedLabel = Boolean(label) && variant === "default";
+  const openClasses = useNotchedLabel
+    ? ""
+    : hasError
+      ? "aria-expanded:ring-2 aria-expanded:ring-red-600/20 dark:aria-expanded:ring-red-400/25"
+      : variant === "pill"
+        ? OPEN_RING_BASE
+        : `${OPEN_RING_BASE} aria-expanded:border-slate-900 aria-expanded:hover:border-slate-900 dark:aria-expanded:border-slate-200 dark:aria-expanded:hover:border-slate-200`;
+
   const notchedButtonOverrides = useNotchedLabel
-    ? "border-transparent hover:border-transparent focus-visible:border-transparent aria-expanded:border-transparent aria-expanded:hover:border-transparent aria-[invalid=true]:border-transparent aria-[invalid=true]:hover:border-transparent aria-[invalid=true]:focus-visible:border-transparent disabled:border-transparent disabled:hover:border-transparent dark:border-transparent dark:hover:border-transparent dark:focus-visible:border-transparent dark:aria-expanded:border-transparent dark:aria-expanded:hover:border-transparent dark:aria-[invalid=true]:border-transparent dark:aria-[invalid=true]:hover:border-transparent dark:aria-[invalid=true]:focus-visible:border-transparent dark:disabled:border-transparent dark:disabled:hover:border-transparent"
+    ? "border-transparent hover:border-transparent focus-visible:border-transparent aria-expanded:border-transparent aria-expanded:hover:border-transparent aria-[invalid=true]:border-transparent aria-[invalid=true]:hover:border-transparent aria-[invalid=true]:focus-visible:border-transparent disabled:border-transparent disabled:hover:border-transparent dark:border-transparent dark:hover:border-transparent dark:focus-visible:border-transparent dark:aria-expanded:border-transparent dark:aria-expanded:hover:border-transparent dark:aria-[invalid=true]:border-transparent dark:aria-[invalid=true]:hover:border-transparent dark:aria-[invalid=true]:focus-visible:border-transparent dark:disabled:border-transparent dark:disabled:hover:border-transparent shadow-none"
     : "";
 
   return (
@@ -439,8 +443,14 @@ export default function Dropdown(props: DropdownProps) {
                 : undefined
           }
           aria-required={required || undefined}
-          className={`inline-flex items-center justify-between gap-2 text-left transition-all duration-150 ${FOCUS_CLASSES} ${ERROR_CLASSES} ${openClasses} ${
-            variant === "pill" ? "font-bold" : "font-medium"
+          className={`inline-flex items-center justify-between gap-2 text-left transition-all duration-150 ${
+            useNotchedLabel ? NOTCHED_FOCUS_CLASSES : `${FOCUS_CLASSES} ${ERROR_CLASSES}`
+          } ${openClasses} ${
+            variant === "pill"
+              ? "font-semibold"
+              : useNotchedLabel
+                ? "font-normal"
+                : "font-medium"
           } ${fullWidth ? "w-full" : ""} ${SIZE_CLASSES[size]} ${triggerVariantClasses} ${DISABLED_CLASSES} ${notchedButtonOverrides} ${
             disabled ? "cursor-not-allowed" : "cursor-pointer"
           } ${className}`}
@@ -470,20 +480,22 @@ export default function Dropdown(props: DropdownProps) {
         {useNotchedLabel && (
           <fieldset
             aria-hidden="true"
-            className={`pointer-events-none absolute -top-[6px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[7px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
+            className={`pointer-events-none absolute -top-[6px] right-0 bottom-0 left-0 m-0 min-w-0 rounded-lg border pl-[9px] pr-2 pb-0 pt-0 transition-colors duration-150 ${
               hasError
-                ? "border-red-500 dark:border-red-500"
+                ? open
+                  ? "border-2 border-red-600 dark:border-red-500"
+                  : "border-red-600 group-focus-within:border-2 dark:border-red-500"
                 : open
-                  ? "border-primary-700 dark:border-primary-500"
+                  ? "border-2 border-slate-900 dark:border-slate-200"
                   : disabled
                     ? "border-slate-200 dark:border-slate-800"
-                    : "border-slate-200 group-hover:border-slate-300 group-focus-within:border-primary-700 dark:border-slate-700 dark:group-hover:border-slate-600 dark:group-focus-within:border-primary-500"
+                    : "border-slate-200 group-hover:border-slate-300 group-focus-within:border-2 group-focus-within:border-slate-900 dark:border-slate-700 dark:group-hover:border-slate-600 dark:group-focus-within:border-slate-200"
             }`}
           >
             <legend className="invisible block h-[12px] max-w-full overflow-hidden whitespace-nowrap p-0 px-1 text-xs font-semibold leading-none">
               <span>
                 {label}
-                {required ? " *" : ""}
+                {required && <span className="ml-0.5">*</span>}
               </span>
             </legend>
           </fieldset>
@@ -493,12 +505,14 @@ export default function Dropdown(props: DropdownProps) {
           <label
             className={`pointer-events-none absolute z-10 px-1 text-xs font-semibold leading-none whitespace-nowrap transition-colors ${
               useNotchedLabel
-                ? "-top-[8px] left-2 bg-transparent"
+                ? "-top-[6px] left-[10px] bg-transparent"
                 : "-top-2.5 left-2.5 bg-transparent"
             } ${
               hasError
                 ? "text-red-600 dark:text-red-400"
-                : "text-slate-600 group-focus-within:text-primary-700 dark:text-slate-300 dark:group-focus-within:text-primary-400"
+                : open
+                  ? "text-slate-900 dark:text-white"
+                  : "text-slate-600 group-focus-within:text-slate-900 dark:text-slate-300 dark:group-focus-within:text-white"
             }`}
             htmlFor={triggerId}
             id={labelId}
@@ -568,7 +582,11 @@ export default function Dropdown(props: DropdownProps) {
                   <div
                     aria-disabled={option.disabled || undefined}
                     aria-selected={isSelected}
-                    className={`flex w-full items-start justify-between gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition-colors ${
+                    className={`flex w-full items-start justify-between gap-2 rounded-lg text-left transition-colors ${
+                      size === "xs" || size === "sm"
+                        ? "px-2.5 py-1.5 text-xs"
+                        : "px-3 py-2 text-sm"
+                    } ${
                       option.disabled
                         ? "cursor-not-allowed text-slate-300 dark:text-slate-600"
                         : isSelected

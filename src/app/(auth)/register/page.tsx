@@ -12,6 +12,7 @@ import Icon from "@/components/icons/Icon";
 import {
   GENDERS,
   INDEX_NO_REGEX,
+  normalizeIndexNo,
   PHONE_9_DIGIT_REGEX,
   SUSL_FACULTIES,
   UNIVERSITY_EMAIL_REGEX,
@@ -60,13 +61,14 @@ export default function RegisterPage() {
   const [passwordFocused, setPasswordFocused] = useState(false);
   const maxDobDate = useMemo(() => new Date(), []);
 
-  const normalizedIndex = form.index.trim().toUpperCase();
+  const normalizedIndex = normalizeIndexNo(form.index);
   const normalizedEmail = form.universityEmail.trim().toLowerCase();
-  const indexValid = INDEX_NO_REGEX.test(normalizedIndex);
+  const indexValid = INDEX_NO_REGEX.test(normalizedIndex) && !normalizedIndex.includes("..");
   const msLocalMismatch =
     normalizedEmail.endsWith("@ms.sab.ac.lk") &&
     indexValid &&
-    normalizedEmail.split("@")[0] !== normalizedIndex.toLowerCase();
+    normalizedEmail.split("@")[0].replace(/[^a-z0-9]/g, "") !==
+      normalizedIndex.toLowerCase().replace(/[^a-z0-9]/g, "");
   const universityEmailValid =
     UNIVERSITY_EMAIL_REGEX.test(normalizedEmail) && !msLocalMismatch;
   const phoneValid = PHONE_9_DIGIT_REGEX.test(form.phone);
@@ -207,13 +209,18 @@ export default function RegisterPage() {
             autoCapitalize="characters"
             autoCorrect="off"
             error={
-              fieldErrors.indexNo || (submitted && !indexValid ? "Format: 22CIS0275" : "")
+              fieldErrors.indexNo ||
+              (submitted && !indexValid
+                ? !normalizedIndex
+                  ? "Please enter your index number"
+                  : "Use letters, numbers, hyphens, slashes, or dots only"
+                : "")
             }
             helper="University index number"
             id="indexNumber"
             label="Index Number"
             onChange={(event) => update("index", event.target.value.toUpperCase())}
-            placeholder="22CIS0275"
+            placeholder="e.g. 22CIS0275 or 20/AG/1045"
             required
             spellCheck={false}
             type="text"

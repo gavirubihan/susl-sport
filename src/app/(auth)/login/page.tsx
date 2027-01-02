@@ -8,7 +8,7 @@ import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Icon from "@/components/icons/Icon";
 import { loginWithIndex, loginWithStaffEmail } from "@/lib/services/auth";
-import { INDEX_NO_REGEX } from "@/lib/contracts/auth";
+import { INDEX_NO_REGEX, normalizeIndexNo } from "@/lib/contracts/auth";
 
 function getSafeNextPath(raw: string | null): string | null {
   if (!raw) return null;
@@ -92,9 +92,9 @@ export default function LoginPage() {
         return;
       }
 
-      const normalized = trimmed.toUpperCase();
-      if (!INDEX_NO_REGEX.test(normalized)) {
-        setErrorMsg("Enter a valid index number (e.g. 22CIS0275) or staff email address.");
+      const normalized = normalizeIndexNo(trimmed);
+      if (!INDEX_NO_REGEX.test(normalized) || normalized.includes("..")) {
+        setErrorMsg("Enter a valid index number or staff email address.");
         return;
       }
 
@@ -113,8 +113,8 @@ export default function LoginPage() {
   };
 
   const handleResendAndVerify = async () => {
-    const targetIndex = (unverifiedIndex || identifier.trim().toUpperCase()).trim();
-    if (!INDEX_NO_REGEX.test(targetIndex)) {
+    const targetIndex = normalizeIndexNo(unverifiedIndex || identifier);
+    if (!INDEX_NO_REGEX.test(targetIndex) || targetIndex.includes("..")) {
       router.push("/verify");
       return;
     }

@@ -7,7 +7,7 @@ import FloatingField from "@/components/ui/FloatingField";
 import Button from "@/components/ui/Button";
 import IconButton from "@/components/ui/IconButton";
 import Icon from "@/components/icons/Icon";
-import { INDEX_NO_REGEX } from "@/lib/contracts/auth";
+import { INDEX_NO_REGEX, normalizeIndexNo } from "@/lib/contracts/auth";
 
 interface ApiEnvelope<T> {
   ok: boolean;
@@ -53,9 +53,9 @@ export default function ForgotPasswordPage() {
   }, [seconds]);
 
   const sendOtp = async (isResend: boolean) => {
-    const normalized = indexNo.trim().toUpperCase();
-    if (!INDEX_NO_REGEX.test(normalized)) {
-      setErrorMsg("Enter a valid index number (e.g. 22CIS0275).");
+    const normalized = normalizeIndexNo(indexNo);
+    if (!INDEX_NO_REGEX.test(normalized) || normalized.includes("..")) {
+      setErrorMsg("Enter a valid index number.");
       return;
     }
 

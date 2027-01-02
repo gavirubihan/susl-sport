@@ -69,12 +69,48 @@ describe("lib/contracts/auth", () => {
     expect(res.success).toBe(false);
   });
 
-  it("accepts non-ms sab.ac.lk subdomains", () => {
+  it("accepts non-ms sab.ac.lk subdomains and diverse faculty index formats", () => {
     const res = registerRequestSchema.safeParse({
       ...validRegister,
       universityEmail: "kasun.p@geo.sab.ac.lk",
     });
     expect(res.success).toBe(true);
+
+    // Different SUSL faculty formats normalize safely for Firestore IDs & synthetic Auth emails
+    expect(
+      registerRequestSchema.parse({
+        ...validRegister,
+        indexNo: "20/AG/1045",
+        universityEmail: "20ag1045@ms.sab.ac.lk",
+      }).indexNo
+    ).toBe("20-AG-1045");
+    expect(
+      registerRequestSchema.parse({
+        ...validRegister,
+        indexNo: "MED/22/014",
+        universityEmail: "med22014@med.sab.ac.lk",
+      }).indexNo
+    ).toBe("MED-22-014");
+    for (const fmt of ["EP22045", "22-GEO-045", "22.MGT.045", "19APSE4123"]) {
+      expect(
+        registerRequestSchema.safeParse({
+          ...validRegister,
+          indexNo: fmt,
+          universityEmail: "student@geo.sab.ac.lk",
+        }).success
+      ).toBe(true);
+    }
+
+    // Unsafe or empty values are still rejected
+    for (const bad of ["", "A", "22_CIS_001", "admin@sab.ac.lk", "22..001"]) {
+      expect(
+        registerRequestSchema.safeParse({
+          ...validRegister,
+          indexNo: bad,
+          universityEmail: "student@geo.sab.ac.lk",
+        }).success
+      ).toBe(false);
+    }
   });
 
   it("rejects non-sab.ac.lk emails, future DOB, invalid calendar dates, and weak passwords", () => {

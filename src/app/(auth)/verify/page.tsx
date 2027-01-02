@@ -6,7 +6,7 @@ import Link from "next/link";
 import Icon from "@/components/icons/Icon";
 import Button from "@/components/ui/Button";
 import FloatingField from "@/components/ui/FloatingField";
-import { INDEX_NO_REGEX } from "@/lib/contracts/auth";
+import { INDEX_NO_REGEX, normalizeIndexNo } from "@/lib/contracts/auth";
 
 interface ApiEnvelope<T> {
   ok: boolean;
@@ -43,7 +43,7 @@ export default function VerifyPage() {
       const paramIndex = params.get("indexNo");
       const paramEmail = params.get("email");
       if (paramIndex) {
-        setIndexNo(paramIndex.trim().toUpperCase());
+        setIndexNo(normalizeIndexNo(paramIndex));
         setHasUrlIndex(true);
       }
       if (paramEmail) {
@@ -59,9 +59,9 @@ export default function VerifyPage() {
   }, [seconds, success]);
 
   const verify = useCallback(async () => {
-    const normalized = indexNo.trim().toUpperCase();
-    if (!INDEX_NO_REGEX.test(normalized)) {
-      setErrorMsg("Please enter a valid index number (e.g. 22CIS0275).");
+    const normalized = normalizeIndexNo(indexNo);
+    if (!INDEX_NO_REGEX.test(normalized) || normalized.includes("..")) {
+      setErrorMsg("Please enter a valid index number.");
       return;
     }
     if (code.length !== 6 || verifyingRef.current || success) return;
@@ -108,14 +108,19 @@ export default function VerifyPage() {
   }, [code, indexNo, router, success]);
 
   useEffect(() => {
-    if (code.length === 6 && INDEX_NO_REGEX.test(indexNo.trim().toUpperCase())) {
+    const normalizedVerifyIndex = normalizeIndexNo(indexNo);
+    if (
+      code.length === 6 &&
+      INDEX_NO_REGEX.test(normalizedVerifyIndex) &&
+      !normalizedVerifyIndex.includes("..")
+    ) {
       void verify();
     }
   }, [code, indexNo, verify]);
 
   const handleResend = async () => {
-    const normalized = indexNo.trim().toUpperCase();
-    if (!INDEX_NO_REGEX.test(normalized)) {
+    const normalized = normalizeIndexNo(indexNo);
+    if (!INDEX_NO_REGEX.test(normalized) || normalized.includes("..")) {
       setErrorMsg("Please enter a valid index number before requesting a new code.");
       return;
     }
@@ -263,7 +268,7 @@ export default function VerifyPage() {
           {digits.map((digit, index) => (
             <input
               aria-label={`Digit ${index + 1}`}
-              className="h-12 w-11 rounded-lg border border-slate-200 text-center text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-primary-700 focus:outline-none focus:ring-2 focus:ring-primary-700/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className="h-12 w-11 rounded-lg border border-slate-200 text-center text-lg font-bold text-slate-900 shadow-xs transition-all focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/12 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-slate-200 dark:focus:ring-slate-200/15"
               inputMode="numeric"
               key={index}
               maxLength={1}
@@ -297,7 +302,12 @@ export default function VerifyPage() {
         <Button
           variant="primary"
           type="submit"
-          disabled={code.length !== 6 || verifying || !INDEX_NO_REGEX.test(indexNo.trim().toUpperCase())}
+          disabled={
+            code.length !== 6 ||
+            verifying ||
+            !INDEX_NO_REGEX.test(normalizeIndexNo(indexNo)) ||
+            normalizeIndexNo(indexNo).includes("..")
+          }
           className="w-full justify-center"
         >
           {verifying ? "Verifying..." : "Verify & Continue"}
