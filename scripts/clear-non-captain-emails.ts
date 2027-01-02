@@ -51,6 +51,15 @@ async function clearEmails(db: Firestore, targets: MatchingMember[], batchSize =
 
 async function main() {
   const apply = process.argv.includes("--apply");
+  const allowProd = process.argv.includes("--allow-prod");
+  const isEmulator = Boolean(
+    process.env.FIRESTORE_EMULATOR_HOST || process.env.FIREBASE_AUTH_EMULATOR_HOST
+  );
+  if (apply && !isEmulator && !allowProd) {
+    throw new Error(
+      "Refusing to mutate production Firestore without --allow-prod. Re-run with --apply --allow-prod."
+    );
+  }
   console.log(
     `[clear-non-captain-emails] Mode: ${apply ? "APPLY (writes enabled)" : "DRY RUN (pass --apply to write)"}`
   );

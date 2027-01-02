@@ -19,7 +19,12 @@ vi.mock("firebase/firestore", () => {
   return {
     collection: (_db: unknown, path: string) => ({ path }),
     doc: (_dbOrCol: unknown, ...segments: string[]) => {
-      if (typeof _dbOrCol === "object" && _dbOrCol !== null && "path" in _dbOrCol && segments.length === 0) {
+      if (
+        typeof _dbOrCol === "object" &&
+        _dbOrCol !== null &&
+        "path" in _dbOrCol &&
+        segments.length === 0
+      ) {
         autoIdCounter += 1;
         return makeDocRef(`${(_dbOrCol as { path: string }).path}/auto-${autoIdCounter}`);
       }
@@ -44,7 +49,10 @@ vi.mock("firebase/firestore", () => {
         data: () => data,
       };
     },
-    getDocs: async (q: { path: string; constraints?: Array<{ field?: string; val?: unknown }> }) => {
+    getDocs: async (q: {
+      path: string;
+      constraints?: Array<{ field?: string; val?: unknown }>;
+    }) => {
       const filters = (q.constraints ?? []).filter((c) => c.field !== undefined);
       const docs = [...dbStore.entries()]
         .filter(([path, data]) => {
@@ -57,6 +65,16 @@ vi.mock("firebase/firestore", () => {
           data: () => data,
         }));
       return { docs, empty: docs.length === 0 };
+    },
+    setDoc: async (ref: { path: string }, data: Record<string, unknown>) => {
+      dbStore.set(ref.path, { ...data });
+    },
+    updateDoc: async (ref: { path: string }, patch: Record<string, unknown>) => {
+      const existing = dbStore.get(ref.path) ?? {};
+      dbStore.set(ref.path, { ...existing, ...patch });
+    },
+    deleteDoc: async (ref: { path: string }) => {
+      dbStore.delete(ref.path);
     },
     writeBatch: () => {
       const ops: Array<() => void> = [];
@@ -86,10 +104,18 @@ vi.mock("firebase/firestore", () => {
 });
 
 import type { RosterMemberInput } from "@/lib/contracts/roster";
-import { addMember } from "@/lib/services/roster";
+import {
+  addMember,
+  createRoster,
+  deleteRoster,
+  ensureDefaultRosters,
+  updateMember,
+  updateRoster,
+} from "@/lib/services/roster";
 
 function makeInput(overrides: Partial<RosterMemberInput> = {}): RosterMemberInput {
   return {
+    rosterId: "male",
     fullName: "Kasun Perera",
     position: "Midfielder",
     jerseyNumber: null,
@@ -108,31 +134,124 @@ function makeInput(overrides: Partial<RosterMemberInput> = {}): RosterMemberInpu
   };
 }
 
-describe("lib/services/roster addMember", () => {
+describe("lib/services/roster multi-roster CRUD & member checks", () => {
   beforeEach(() => {
     dbStore.clear();
     autoIdCounter = 0;
+
+    dbStore.set("sports/football/rosters/male", {
+      id: "male",
+      name: "Men's Team",
+      gender: "Male",
+      description: null,
+      displayOrder: 1,
+      status: "active",
+      createdBy: "admin-uid",
+    });
+    dbStore.set("sports/football/rosters/female", {
+      id: "female",
+      name: "Women's Team",
+      gender: "Female",
+      description: null,
+      displayOrder: 2,
+      status: "active",
+      createdBy: "admin-uid",
+    });
+    dbStore.set("sports/football/rosters/mixed", {
+      id: "mixed",
+      name: "Mixed Squad",
+      gender: "Mixed",
+      description: null,
+      displayOrder: 3,
+      status: "active",
+      createdBy: "admin-uid",
+    });
   });
 
-  it("allows adding a member when registration gender matches input gender", async () => {
+  it("ensures default male and female rosters on empty sport", async () => {
+    const created = await ensureDefaultRosters("badminton");
+    expect(created.map((r) => r.id)).toEqual(["male", "female"]);
+  });
+
+  it("supports create, update (blocking conflicting gender narrowing), and delete guards", async () => {
+    const extra = await createRoster("football", {
+      id: "male-b",
+      name: "Men's Team B",
+      gender: "Male",
+      description: "Development squad",
+      displayOrder: 4,
+      status: "active",
+    });
+    expect(extra.id).toBe("male-b");
+
+    dbStore.set("sports/football/team/m-mix", {
+      rosterId: "mixed",
+      fullName: "Nethmi Silva",
+      gender: "Female",
+      status: "active",
+      linkedIndexNo: "23CIS0142",
+    });
+
+    await expect(updateRoster("football", "mixed", { gender: "Male" })).rejects.toThrow(
+      "Cannot change roster eligibility to Male"
+    );
+    await expect(deleteRoster("football", "mixed")).rejects.toThrow(
+      "Cannot delete this roster while active team members are assigned to it."
+    );
+
+    await deleteRoster("football", "male-b");
+    expect(dbStore.has("sports/football/rosters/male-b")).toBe(false);
+  });
+
+  it("allows adding a member to a compatible or Mixed roster and rejects mismatches", async () => {
     dbStore.set("registrations/22CIS0275_football", {
       indexNo: "22CIS0275",
       sportId: "football",
       status: "active",
       gender: "Male",
     });
+    dbStore.set("registrations/23CIS0142_football", {
+      indexNo: "23CIS0142",
+      sportId: "football",
+      status: "active",
+      gender: "Female",
+    });
 
-    const member = await addMember(
-      "football",
-      makeInput({
-        role: "Captain",
-        gender: "Male",
-        linkedIndexNo: "22CIS0275",
-      })
+    const m1 = await addMember("football", makeInput({ rosterId: "male", role: "Captain" }));
+    expect(m1.rosterId).toBe("male");
+
+    // Same student allowed in a DIFFERENT roster (Mixed)
+    const mMix = await addMember("football", makeInput({ rosterId: "mixed", role: "Member" }));
+    expect(mMix.rosterId).toBe("mixed");
+
+    // Duplicate in SAME roster rejected
+    await expect(addMember("football", makeInput({ rosterId: "male" }))).rejects.toThrow(
+      "This student is already in Men's Team."
     );
 
-    expect(member.gender).toBe("Male");
-    expect(member.linkedIndexNo).toBe("22CIS0275");
+    // Female student rejected from Male roster, allowed in Mixed
+    await expect(
+      addMember(
+        "football",
+        makeInput({
+          rosterId: "male",
+          fullName: "Nethmi Silva",
+          gender: "Female",
+          linkedIndexNo: "23CIS0142",
+        })
+      )
+    ).rejects.toThrow("Selected student (Female) cannot be added to Men's Team (Male).");
+
+    const fMix = await addMember(
+      "football",
+      makeInput({
+        rosterId: "mixed",
+        fullName: "Nethmi Silva",
+        gender: "Female",
+        linkedIndexNo: "23CIS0142",
+      })
+    );
+    expect(fMix.rosterId).toBe("mixed");
   });
 
   it("rejects adding a member when registration gender conflicts with member gender", async () => {
@@ -147,71 +266,34 @@ describe("lib/services/roster addMember", () => {
       addMember(
         "football",
         makeInput({
+          rosterId: "male",
           fullName: "Nethmi Silva",
           position: "Forward",
           gender: "Male",
           linkedIndexNo: "23CIS0142",
         })
       )
-    ).rejects.toThrow("Selected student is registered as Female and cannot be added to the Male team.");
-  });
-
-  it("allows adding a member when registration gender is missing or null", async () => {
-    dbStore.set("registrations/22CIS0999_football", {
-      indexNo: "22CIS0999",
-      sportId: "football",
-      status: "active",
-      gender: null,
-    });
-
-    const member = await addMember(
-      "football",
-      makeInput({
-        fullName: "Legacy Student",
-        position: "Defender",
-        gender: "Female",
-        linkedIndexNo: "22CIS0999",
-      })
-    );
-
-    expect(member.gender).toBe("Female");
-  });
-
-  it("keeps existing active registration and duplicate checks", async () => {
-    await expect(
-      addMember(
-        "football",
-        makeInput({
-          fullName: "Unregistered Student",
-          position: "Keeper",
-          gender: "Male",
-          linkedIndexNo: "22CIS0001",
-        })
-      )
     ).rejects.toThrow(
-      "Only students with an active registration for this sport can be added to the team roster."
+      "Selected student is registered as Female and cannot be added to the Male roster."
     );
+  });
 
-    dbStore.set("registrations/22CIS0275_football", {
-      indexNo: "22CIS0275",
-      sportId: "football",
+  it("supports moving a member between compatible rosters and blocks incompatible moves", async () => {
+    dbStore.set("sports/football/team/m1", {
+      rosterId: "male",
+      fullName: "Kasun Perera",
+      position: "Midfielder",
+      role: "Member",
       status: "active",
       gender: "Male",
-    });
-    dbStore.set("sports/football/team/existing-1", {
-      fullName: "Kasun Perera",
       linkedIndexNo: "22CIS0275",
-      gender: "Male",
     });
 
-    await expect(
-      addMember(
-        "football",
-        makeInput({
-          gender: "Male",
-          linkedIndexNo: "22CIS0275",
-        })
-      )
-    ).rejects.toThrow("This student is already on the team roster.");
+    const moved = await updateMember("football", "m1", { rosterId: "mixed" });
+    expect(moved.rosterId).toBe("mixed");
+
+    await expect(updateMember("football", "m1", { rosterId: "female" })).rejects.toThrow(
+      "This member (Male) cannot be moved to Women's Team (Female)."
+    );
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { rosterSlugSchema } from "./roster";
 import { sportSlugSchema, toIsoString, WEEKDAY_ORDER } from "./sports";
 
 export const EVENT_TYPES = ["Match", "Announcement"] as const;
@@ -29,8 +30,14 @@ const optionalImageUrl = z
   .optional()
   .transform((v) => (!v ? null : v));
 
+const optionalRosterId = z
+  .union([rosterSlugSchema, z.literal(""), z.null()])
+  .optional()
+  .transform((v) => (!v ? null : v));
+
 export const practiceSessionInputSchema = z
   .object({
+    rosterId: optionalRosterId,
     day: z.enum(WEEKDAY_ORDER),
     startTime: z.string().trim().regex(TIME_24H_REGEX, "Start time must be HH:MM (24-hour)"),
     endTime: z.string().trim().regex(TIME_24H_REGEX, "End time must be HH:MM (24-hour)"),
@@ -50,6 +57,7 @@ export const practiceSessionInputSchema = z
 
 export const practiceSessionUpdateSchema = z
   .object({
+    rosterId: optionalRosterId,
     day: z.enum(WEEKDAY_ORDER),
     startTime: z.string().trim().regex(TIME_24H_REGEX, "Start time must be HH:MM (24-hour)"),
     endTime: z.string().trim().regex(TIME_24H_REGEX, "End time must be HH:MM (24-hour)"),
@@ -123,6 +131,7 @@ export type ListEventsQuery = z.infer<typeof listEventsQuerySchema>;
 
 export interface PracticeSessionRecord {
   id: string;
+  rosterId: string | null;
   day: string;
   startTime: string;
   endTime: string;
@@ -177,6 +186,8 @@ export function toPracticeSessionRecord(
 
   return {
     id,
+    rosterId:
+      typeof data.rosterId === "string" && data.rosterId.trim() ? data.rosterId.trim() : null,
     day: String(data.day ?? ""),
     startTime,
     endTime: String(data.endTime ?? "00:00"),

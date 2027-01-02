@@ -9,6 +9,10 @@ match /sports/{sportId}/team/{memberId} {
       || request.resource.data.get('publicContactEmail', null) == null
     )
     && request.resource.data.gender in ['Male', 'Female']
+    && request.resource.data.rosterId is string
+    && request.resource.data.rosterId.size() > 0
+    && exists(/databases/$(database)/documents/sports/$(sportId)/rosters/$(request.resource.data.rosterId))
+    && get(/databases/$(database)/documents/sports/$(sportId)/rosters/$(request.resource.data.rosterId)).data.gender in [request.resource.data.gender, 'Mixed']
     && request.resource.data.linkedIndexNo is string
     && request.resource.data.linkedIndexNo.matches('^[0-9]{2}[A-Z]{2,4}[0-9]{4}$')
     && exists(/databases/$(database)/documents/registrations/$(request.resource.data.linkedIndexNo + '_' + sportId))
@@ -32,6 +36,18 @@ match /sports/{sportId}/team/{memberId} {
           || request.resource.data.get('gender', null) in ['Male', 'Female']))
       || (resource.data.get('gender', null) in ['Male', 'Female']
         && request.resource.data.get('gender', null) == resource.data.get('gender', null))
+    )
+    && (
+      request.resource.data.get('rosterId', null) == resource.data.get('rosterId', null)
+      || (
+        request.resource.data.get('rosterId', null) is string
+        && request.resource.data.get('rosterId', null).size() > 0
+        && exists(/databases/$(database)/documents/sports/$(sportId)/rosters/$(request.resource.data.get('rosterId', null)))
+        && (
+          !(request.resource.data.get('gender', null) in ['Male', 'Female'])
+          || get(/databases/$(database)/documents/sports/$(sportId)/rosters/$(request.resource.data.get('rosterId', null))).data.gender in [request.resource.data.get('gender', null), 'Mixed']
+        )
+      )
     );
   allow delete: if isAdminOf(sportId);
 }

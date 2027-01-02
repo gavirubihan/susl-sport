@@ -191,7 +191,35 @@ describe("Sports API routes & server helpers", () => {
     dbStore.set("registrations/22CIS0003_football", { sportId: "football", status: "cancelled" });
     dbStore.set("registrations/22CIS0001_badminton", { sportId: "badminton", status: "active" });
 
+    dbStore.set("sports/football/rosters/male", {
+      id: "male",
+      name: "Men's Team",
+      gender: "Male",
+      description: null,
+      displayOrder: 1,
+      status: "active",
+      createdBy: "sa-1",
+    });
+    dbStore.set("sports/football/rosters/female", {
+      id: "female",
+      name: "Women's Team",
+      gender: "Female",
+      description: null,
+      displayOrder: 2,
+      status: "active",
+      createdBy: "sa-1",
+    });
+    dbStore.set("sports/football/rosters/hidden", {
+      id: "hidden",
+      name: "Hidden Squad",
+      gender: "Mixed",
+      description: null,
+      displayOrder: 3,
+      status: "inactive",
+      createdBy: "sa-1",
+    });
     dbStore.set("sports/football/team/m1", {
+      rosterId: "male",
       fullName: "Kasun Perera",
       position: "Midfielder",
       role: "Captain",
@@ -297,7 +325,10 @@ describe("Sports API routes & server helpers", () => {
     expect(json.data.sport.logoUrl).toBe("https://example.com/fb-logo.webp");
     expect("logoPublicId" in json.data.sport).toBe(false);
 
+    expect(json.data.rosters.map((r: { id: string }) => r.id)).toEqual(["male", "female"]);
+    expect("createdBy" in json.data.rosters[0]).toBe(false);
     expect(json.data.team).toHaveLength(1);
+    expect(json.data.team[0].rosterId).toBe("male");
     expect(json.data.team[0].publicContactEmail).toBe("captain@sab.ac.lk");
     expect(json.data.practiceSessions.map((s: { id: string }) => s.id)).toEqual(["s3", "s2", "s1"]);
     expect(json.data.events.upcoming.map((e: { id: string }) => e.id)).toEqual(["e1"]);
@@ -349,7 +380,7 @@ describe("Sports API routes & server helpers", () => {
     expect(okJson.data.counts.assignmentsRevoked).toBe(1);
     expect(okJson.data.counts.registrationsDeleted).toBe(3);
     expect(okJson.data.counts.historyDeleted).toBe(1);
-    expect(okJson.data.counts.subcollectionDocsDeleted).toBe(8);
+    expect(okJson.data.counts.subcollectionDocsDeleted).toBe(11);
     expect(mockSyncSportIds).toHaveBeenCalledWith("22CIS0275");
     expect(dbStore.has("sports/football")).toBe(false);
     expect(dbStore.get("adminAssignments/22CIS0275_football")?.status).toBe("revoked");

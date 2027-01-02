@@ -9,6 +9,7 @@ import { revokeAllForSport } from "./assignments";
 import { logActivityServer, type ServerActivityEntry } from "./activity";
 import type { Caller } from "./auth";
 import { Errors } from "@/lib/api/errors";
+import { toPublicRosterRecord } from "@/lib/contracts/roster";
 import {
   toPublicPracticeSession,
   toPublicSportDetail,
@@ -29,7 +30,13 @@ export interface SportDocRecord {
 }
 
 const WEEKDAY_INDEX = new Map<string, number>(WEEKDAY_ORDER.map((day, idx) => [day, idx]));
-const DELETE_SUBCOLLECTIONS = ["team", "teamPrivate", "practiceSessions", "events"] as const;
+const DELETE_SUBCOLLECTIONS = [
+  "rosters",
+  "team",
+  "teamPrivate",
+  "practiceSessions",
+  "events",
+] as const;
 const DELETE_BATCH_SIZE = 400;
 
 /**
@@ -126,11 +133,16 @@ export async function getPublicSportBundle(sportId: string): Promise<PublicSport
   const { id, data } = await getActiveSport(sportId);
   const sport = toPublicSportDetail(id, data);
 
-  const [teamSnap, sessionsSnap, eventsSnap] = await Promise.all([
+  const [rostersSnap, teamSnap, sessionsSnap, eventsSnap] = await Promise.all([
+    adminDb.collection(`sports/${id}/rosters`).where("status", "==", "active").get(),
     adminDb.collection(`sports/${id}/team`).where("status", "==", "active").get(),
     adminDb.collection(`sports/${id}/practiceSessions`).get(),
     adminDb.collection(`sports/${id}/events`).get(),
   ]);
+
+  const rosters = rostersSnap.docs
+    .map((doc) => toPublicRosterRecord(doc.id, (doc.data() ?? {}) as Record<string, unknown>))
+    .sort((a, b) => a.displayOrder - b.displayOrder || a.name.localeCompare(b.name));
 
   const team = teamSnap.docs.map((doc) =>
     toPublicTeamMember(doc.id, (doc.data() ?? {}) as Record<string, unknown>)
@@ -159,6 +171,7 @@ export async function getPublicSportBundle(sportId: string): Promise<PublicSport
 
   return {
     sport,
+    rosters,
     team,
     practiceSessions,
     events: { upcoming, past },

@@ -152,6 +152,29 @@ describe("GET /api/team-history & deleteHistoryBySport", () => {
         },
       ],
     });
+    dbStore.set("team_history/football_2025-2026_male", {
+      id: "football_2025-2026_male",
+      sportId: "football",
+      sport: "Football",
+      year: "2025/2026",
+      yearSlug: "2025-2026",
+      rosterId: "male",
+      rosterName: "Men's Team",
+      gender: "Male",
+      savedBy: "admin-3",
+      memberCount: 1,
+      members: [
+        {
+          id: 1,
+          name: "Nuwan Jayasinghe",
+          studentId: "22CIS0999",
+          position: "Striker",
+          category: "Captain",
+          jerseyNumber: "9",
+          gender: "Male",
+        },
+      ],
+    });
     dbStore.set("team_history/badminton_2024-2025", {
       id: "badminton_2024-2025",
       sportId: "badminton",
@@ -188,14 +211,18 @@ describe("GET /api/team-history & deleteHistoryBySport", () => {
     expect(json.ok).toBe(true);
     expect(findForbiddenKeys(json.data)).toEqual([]);
     expect(json.data.map((r: { id: string }) => r.id)).toEqual([
+      "football_2025-2026_male",
       "football_2024-2025",
       "football_2023-2024",
     ]);
-    expect(json.data[0].members[0].gender).toBe("Male");
-    expect(json.data[1].members[0].gender).toBeNull();
+    expect(json.data[0].rosterId).toBe("male");
+    expect(json.data[0].rosterName).toBe("Men's Team");
+    expect(json.data[1].rosterId).toBeNull();
+    expect(json.data[1].members[0].gender).toBe("Male");
+    expect(json.data[2].members[0].gender).toBeNull();
   });
 
-  it("filters by year using either YYYY/YYYY or YYYY-YYYY format", async () => {
+  it("filters by year using either YYYY/YYYY or YYYY-YYYY format and by rosterId", async () => {
     const res = await GET(
       new NextRequest("http://localhost:4000/api/team-history?sportId=football&year=2024-2025"),
       { params: Promise.resolve({}) }
@@ -204,10 +231,18 @@ describe("GET /api/team-history & deleteHistoryBySport", () => {
     const json = await res.json();
     expect(json.data).toHaveLength(1);
     expect(json.data[0].id).toBe("football_2024-2025");
+
+    const rosterRes = await GET(
+      new NextRequest("http://localhost:4000/api/team-history?sportId=football&rosterId=male"),
+      { params: Promise.resolve({}) }
+    );
+    expect(rosterRes.status).toBe(200);
+    const rosterJson = await rosterRes.json();
+    expect(rosterJson.data.map((r: { id: string }) => r.id)).toEqual(["football_2025-2026_male"]);
   });
 
   it("deleteHistoryBySport removes only the target sport's snapshots in batches", async () => {
-    expect(await deleteHistoryBySport("football", 1)).toBe(2);
+    expect(await deleteHistoryBySport("football", 1)).toBe(3);
     expect(dbStore.has("team_history/football_2023-2024")).toBe(false);
     expect(dbStore.has("team_history/football_2024-2025")).toBe(false);
     expect(dbStore.has("team_history/badminton_2024-2025")).toBe(true);

@@ -4,7 +4,19 @@ match /team_history/{docId} {
     && request.resource.data.sportId is string
     && request.resource.data.yearSlug is string
     && request.resource.data.yearSlug.matches('^[0-9]{4}-[0-9]{4}$')
-    && docId == request.resource.data.sportId + '_' + request.resource.data.yearSlug
-    && !exists(/databases/$(database)/documents/team_history/$(docId));
+    && !exists(/databases/$(database)/documents/team_history/$(docId))
+    && (
+      (
+        request.resource.data.get('rosterId', null) == null
+        && docId == request.resource.data.sportId + '_' + request.resource.data.yearSlug
+      )
+      || (
+        request.resource.data.get('rosterId', null) is string
+        && request.resource.data.get('rosterId', null).matches('^[a-z0-9]+(-[a-z0-9]+)*$')
+        && request.resource.data.get('rosterName', null) is string
+        && request.resource.data.get('gender', null) in ['Male', 'Female', 'Mixed']
+        && docId == request.resource.data.sportId + '_' + request.resource.data.yearSlug + '_' + request.resource.data.get('rosterId', null)
+      )
+    );
   allow update, delete: if false; // immutable season snapshot
 }

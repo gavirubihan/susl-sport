@@ -66,7 +66,9 @@ export default function SportDetailPage({ params }: PageProps) {
   const [loadError, setLoadError] = useState("");
 
   const [activeTab, setActiveTab] = useState("Overview");
-  const [activeTeamTab, setActiveTeamTab] = useState<"boys" | "girls">("boys");
+  const [activeTeamTab, setActiveTeamTab] = useState<string>("");
+  const [activeHistoryRosterId, setActiveHistoryRosterId] = useState<string>("");
+  const [practiceRosterFilter, setPracticeRosterFilter] = useState<string>("all");
   const [selectedMember, setSelectedMember] = useState<PublicTeamMember | null>(null);
   const [selectedPhoto, setSelectedPhoto] = useState<GalleryPhoto | null>(null);
 
@@ -233,8 +235,109 @@ export default function SportDetailPage({ params }: PageProps) {
     return items;
   }, [bundle]);
 
+  const rosterTabs = useMemo(() => {
+    if (!bundle) return [] as Array<{ id: string; name: string; description: string | null; members: PublicTeamMember[] }>;
+
+    const { rosters, team } = bundle;
+    if (rosters.length > 0) {
+      const grouped = new Map<string, PublicTeamMember[]>(rosters.map((r) => [r.id, []]));
+      const unmapped: PublicTeamMember[] = [];
+      const hasMale = grouped.has("male");
+      const hasFemale = grouped.has("female");
+
+      for (const member of team) {
+        if (member.rosterId && grouped.has(member.rosterId)) {
+          grouped.get(member.rosterId)!.push(member);
+        } else if (!member.rosterId && member.gender === "Male" && hasMale) {
+          grouped.get("male")!.push(member);
+        } else if (!member.rosterId && member.gender === "Female" && hasFemale) {
+          grouped.get("female")!.push(member);
+        } else {
+          unmapped.push(member);
+        }
+      }
+
+      const tabsList = rosters.map((r) => ({
+        id: r.id,
+        name: r.name,
+        description: r.description,
+        members: sortTeamByRole(grouped.get(r.id) ?? []),
+      }));
+      if (unmapped.length > 0) {
+        tabsList.push({
+          id: "other",
+          name: "Other Squad Members",
+          description: null,
+          members: sortTeamByRole(unmapped),
+        });
+      }
+      return tabsList;
+    }
+
+    // Legacy fallback when a sport has not been migrated to rosters subcollection yet.
+    const male = sortTeamByRole(team.filter((m) => m.gender === "Male"));
+    const female = sortTeamByRole(team.filter((m) => m.gender === "Female"));
+    const other = sortTeamByRole(team.filter((m) => m.gender !== "Male" && m.gender !== "Female"));
+    const legacyTabs = [
+      { id: "male", name: "Men's Team", description: null, members: male },
+      { id: "female", name: "Women's Team", description: null, members: female },
+    ];
+    if (other.length > 0) {
+      legacyTabs.push({ id: "other", name: "Squad", description: null, members: other });
+    }
+    return legacyTabs;
+  }, [bundle]);
+
+  useEffect(() => {
+    if (rosterTabs.length === 0) return;
+    if (activeTeamTab && rosterTabs.some((t) => t.id === activeTeamTab)) return;
+    const firstNonEmpty = rosterTabs.find((t) => t.members.length > 0);
+    setActiveTeamTab((firstNonEmpty ?? rosterTabs[0]).id);
+  }, [rosterTabs, activeTeamTab]);
+
+  const rosterNameById = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!bundle) return map;
+    for (const r of bundle.rosters) {
+      map.set(r.id, r.name);
+    }
+    return map;
+  }, [bundle]);
+
+  const historyByYear = useMemo(() => {
+    const map = new Map<string, PublicHistoricalTeamRecord[]>();
+    for (const rec of historicalTeams) {
+      if (!map.has(rec.year)) map.set(rec.year, []);
+      map.get(rec.year)!.push(rec);
+    }
+    return Array.from(map.entries()).map(([year, records]) => ({
+      year,
+      records,
+      totalMembers: records.reduce((sum, r) => sum + r.memberCount, 0),
+    }));
+  }, [historicalTeams]);
+
+  const currentSeasonGroup =
+    historyByYear.find((g) => g.year === selectedSeason) ?? historyByYear[0] ?? null;
+
+  useEffect(() => {
+    if (!currentSeasonGroup) {
+      setActiveHistoryRosterId("");
+      return;
+    }
+    if (
+      activeHistoryRosterId &&
+      currentSeasonGroup.records.some((r) => r.id === activeHistoryRosterId)
+    ) {
+      return;
+    }
+    setActiveHistoryRosterId(currentSeasonGroup.records[0]?.id ?? "");
+  }, [currentSeasonGroup, activeHistoryRosterId]);
+
   const currentSelectedHistory =
-    historicalTeams.find((h) => h.year === selectedSeason) || historicalTeams[0];
+    currentSeasonGroup?.records.find((r) => r.id === activeHistoryRosterId) ??
+    currentSeasonGroup?.records[0] ??
+    null;
 
   const closeRegistration = () => {
     setRegistrationOpen(false);
@@ -311,8 +414,18 @@ export default function SportDetailPage({ params }: PageProps) {
   const heroImage = sport.coverImageUrl || getFallbackSportCover(sport.slug);
   const canManageSport = isSuperAdmin || sportIds.includes(sport.slug);
 
-  const boysTeam = sortTeamByRole(team.filter((m) => m.gender === "Male"));
-  const girlsTeam = sortTeamByRole(team.filter((m) => m.gender === "Female"));
+  const selectedTeamTabObj =
+    rosterTabs.find((t) => t.id === activeTeamTab) ?? rosterTabs[0] ?? null;
+
+  const practiceRosterOptions = Array.from(
+    new Set(practiceSessions.map((s) => s.rosterId).filter((v): v is string => Boolean(v)))
+  );
+  const filteredPracticeSessions =
+    practiceRosterFilter === "all"
+      ? practiceSessions
+      : practiceSessions.filter(
+          (s) => s.rosterId === null || s.rosterId === practiceRosterFilter
+        );
 
   const renderMemberGrid = (list: PublicTeamMember[]) => (
     <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
@@ -335,10 +448,13 @@ export default function SportDetailPage({ params }: PageProps) {
               <h3 className="truncate text-sm font-bold text-slate-900 dark:text-slate-100">
                 {member.fullName}
               </h3>
-              <p className="truncate text-xs text-slate-500 dark:text-slate-400">
-                {member.position}
-                {member.jerseyNumber ? ` · No. ${member.jerseyNumber}` : ""}
-              </p>
+              {(member.position || member.jerseyNumber) && (
+                <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                  {[member.position, member.jerseyNumber ? `No. ${member.jerseyNumber}` : ""]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </p>
+              )}
             </div>
           </div>
           <span className="shrink-0 text-slate-500 transition-transform group-hover:translate-x-1 dark:text-slate-400">
@@ -366,8 +482,7 @@ export default function SportDetailPage({ params }: PageProps) {
               )}
             </div>
             <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-              {member.position}
-              {member.category ? ` · ${member.category}` : ""}
+              {[member.position, member.category].filter(Boolean).join(" · ") || "—"}
             </p>
           </li>
         ))}
@@ -396,7 +511,7 @@ export default function SportDetailPage({ params }: PageProps) {
                   <strong className="text-slate-900 dark:text-slate-100">{member.name}</strong>
                 </td>
                 <td className="px-5 py-3.5 text-slate-600 dark:text-slate-300">
-                  {member.position}
+                  {member.position || "—"}
                 </td>
                 <td className="px-5 py-3.5 text-xs text-slate-500 dark:text-slate-400">
                   {member.category || "-"}
@@ -728,57 +843,50 @@ export default function SportDetailPage({ params }: PageProps) {
 
                 <div
                   role="tablist"
-                  aria-label="Select team"
-                  className="mb-6 flex flex-wrap gap-2"
+                  aria-label="Select roster"
+                  className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
                 >
-                  {(
-                    [
-                      { key: "boys", label: "Boys' Team", count: boysTeam.length },
-                      { key: "girls", label: "Girls' Team", count: girlsTeam.length },
-                    ] as const
-                  ).map((tab) => {
-                    const active = activeTeamTab === tab.key;
+                  {rosterTabs.map((tab) => {
+                    const active = selectedTeamTabObj?.id === tab.id;
                     return (
                       <button
-                        key={tab.key}
+                        key={tab.id}
                         type="button"
                         role="tab"
                         aria-selected={active}
-                        onClick={() => setActiveTeamTab(tab.key)}
-                        className={`inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
+                        onClick={() => setActiveTeamTab(tab.id)}
+                        className={`inline-flex min-h-10 pointer-coarse:min-h-11 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-semibold transition-colors ${
                           active
                             ? "border-primary-700 bg-primary-700 text-white dark:border-primary-500 dark:bg-primary-600"
                             : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800"
                         }`}
                       >
-                        <span>{tab.label}</span>
+                        <span>{tab.name}</span>
                         <span
-                          className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold tabular-nums ${
+                          className={`inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-xs font-bold tabular-nums ${
                             active
                               ? "bg-white/20 text-white"
                               : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
                           }`}
                         >
-                          {tab.count}
+                          {tab.members.length}
                         </span>
                       </button>
                     );
                   })}
                 </div>
 
-                {activeTeamTab === "boys" ? (
-                  boysTeam.length > 0 ? (
-                    renderMemberGrid(boysTeam)
-                  ) : (
-                    <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                      No players in the Boys&apos; Team roster yet.
-                    </div>
-                  )
-                ) : girlsTeam.length > 0 ? (
-                  renderMemberGrid(girlsTeam)
+                {selectedTeamTabObj?.description && (
+                  <p className="mb-4 text-xs text-slate-500 dark:text-slate-400">
+                    {selectedTeamTabObj.description}
+                  </p>
+                )}
+
+                {selectedTeamTabObj && selectedTeamTabObj.members.length > 0 ? (
+                  renderMemberGrid(selectedTeamTabObj.members)
                 ) : (
                   <div className="rounded-xl border border-dashed border-slate-200 py-10 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                    No players in the Girls&apos; Team roster yet.
+                    No players in the {selectedTeamTabObj?.name ?? "selected"} roster yet.
                   </div>
                 )}
               </div>
@@ -798,7 +906,7 @@ export default function SportDetailPage({ params }: PageProps) {
                     </p>
                   </div>
 
-                  {historicalTeams.length > 0 && (
+                  {historyByYear.length > 0 && (
                     <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:self-end">
                       <span
                         className="text-xs font-semibold text-slate-600 dark:text-slate-300"
@@ -812,43 +920,72 @@ export default function SportDetailPage({ params }: PageProps) {
                         containerClassName="w-full sm:w-auto"
                         id="historySeasonSelect"
                         onChange={setSelectedSeason}
-                        options={historicalTeams.map((ht) => ({
-                          value: ht.year,
-                          label: `Season ${ht.year} (${ht.memberCount} Players)`,
+                        options={historyByYear.map((group) => ({
+                          value: group.year,
+                          label: `Season ${group.year} (${group.totalMembers} Players)`,
                         }))}
                         size="sm"
-                        value={selectedSeason}
+                        value={currentSeasonGroup?.year ?? selectedSeason}
                       />
                     </div>
                   )}
                 </div>
 
-                {historicalTeams.length > 1 && (
-                  <div className="mb-6 flex flex-wrap gap-2">
-                    {historicalTeams.map((ht) => {
-                      const isCurrent = ht.year === selectedSeason;
+                {historyByYear.length > 1 && (
+                  <div className="mb-5 flex flex-wrap gap-2">
+                    {historyByYear.map((group) => {
+                      const isCurrent = group.year === (currentSeasonGroup?.year ?? selectedSeason);
                       return (
                         <button
-                          key={ht.id}
+                          key={group.year}
                           type="button"
-                          onClick={() => setSelectedSeason(ht.year)}
-                          className={`flex cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
+                          onClick={() => setSelectedSeason(group.year)}
+                          className={`flex min-h-9 cursor-pointer items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition-all ${
                             isCurrent
                               ? "bg-primary-800 text-white shadow-xs"
                               : "border border-slate-200 bg-white text-slate-700 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-300 dark:hover:border-slate-700"
                           }`}
                         >
                           <Icon name="trophy" size={14} />
-                          <span>Season {ht.year}</span>
+                          <span>Season {group.year}</span>
                           <span
-                            className={`rounded-full px-2 py-0.2 text-xs ${
+                            className={`rounded-full px-2 py-0.5 text-xs ${
                               isCurrent
                                 ? "bg-white/20 text-white"
                                 : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-300"
                             }`}
                           >
-                            {ht.memberCount}
+                            {group.totalMembers}
                           </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {currentSeasonGroup && currentSeasonGroup.records.length > 1 && (
+                  <div
+                    role="tablist"
+                    aria-label={`Select archived roster for ${currentSeasonGroup.year}`}
+                    className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+                  >
+                    {currentSeasonGroup.records.map((rec) => {
+                      const active = currentSelectedHistory?.id === rec.id;
+                      return (
+                        <button
+                          key={rec.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          onClick={() => setActiveHistoryRosterId(rec.id)}
+                          className={`inline-flex min-h-9 shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                            active
+                              ? "border-primary-700 bg-primary-50 text-primary-800 dark:border-primary-500 dark:bg-primary-950/60 dark:text-primary-300"
+                              : "border-slate-200 bg-white text-slate-600 hover:border-slate-300 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                          }`}
+                        >
+                          <span>{rec.rosterName ?? "Full Squad"}</span>
+                          <span className="text-xs opacity-75">({rec.memberCount})</span>
                         </button>
                       );
                     })}
@@ -868,7 +1005,8 @@ export default function SportDetailPage({ params }: PageProps) {
                         </span>
                         <div>
                           <strong className="block text-xs font-bold text-slate-900 dark:text-slate-100">
-                            Season {currentSelectedHistory.year} Official Roster
+                            Season {currentSelectedHistory.year} ·{" "}
+                            {currentSelectedHistory.rosterName ?? "Official Roster"}
                           </strong>
                           <span className="text-xs text-slate-500 dark:text-slate-400">
                             Official season archive · {currentSelectedHistory.memberCount}{" "}
@@ -878,29 +1016,35 @@ export default function SportDetailPage({ params }: PageProps) {
                       </div>
                     </div>
 
-                    {currentSelectedHistory.members.some((m) => m.gender !== null) ? (
+                    {!currentSelectedHistory.rosterId &&
+                    currentSelectedHistory.members.some((m) => m.gender !== null) ? (
                       <div className="flex flex-col gap-6">
                         {(
                           [
                             {
-                              title: "Boys' Team",
+                              title: "Men's Team",
                               list: currentSelectedHistory.members.filter(
                                 (m) => m.gender === "Male"
                               ),
-                              emptyText: "No players recorded for the Boys' Team.",
-                              alwaysShow: true,
+                              emptyText: "No players recorded for the Men's Team.",
                             },
                             {
-                              title: "Girls' Team",
+                              title: "Women's Team",
                               list: currentSelectedHistory.members.filter(
                                 (m) => m.gender === "Female"
                               ),
-                              emptyText: "No players recorded for the Girls' Team.",
-                              alwaysShow: true,
+                              emptyText: "No players recorded for the Women's Team.",
+                            },
+                            {
+                              title: "Other Squad Members",
+                              list: currentSelectedHistory.members.filter(
+                                (m) => m.gender !== "Male" && m.gender !== "Female"
+                              ),
+                              emptyText: "",
                             },
                           ] as const
                         )
-                          .filter((group) => group.alwaysShow || group.list.length > 0)
+                          .filter((group) => group.list.length > 0 || group.title !== "Other Squad Members")
                           .map((group) => (
                             <div key={group.title}>
                               <div className="mb-2.5 flex items-center justify-between gap-2">
@@ -969,7 +1113,37 @@ export default function SportDetailPage({ params }: PageProps) {
                 </div>
               </div>
 
-              {practiceSessions.length === 0 ? (
+              {practiceRosterOptions.length > 1 && (
+                <div className="mb-5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  <button
+                    type="button"
+                    onClick={() => setPracticeRosterFilter("all")}
+                    className={`min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                      practiceRosterFilter === "all"
+                        ? "border-primary-700 bg-primary-700 text-white"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                    }`}
+                  >
+                    All Squads
+                  </button>
+                  {practiceRosterOptions.map((rId) => (
+                    <button
+                      key={rId}
+                      type="button"
+                      onClick={() => setPracticeRosterFilter(rId)}
+                      className={`min-h-9 shrink-0 cursor-pointer whitespace-nowrap rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                        practiceRosterFilter === rId
+                          ? "border-primary-700 bg-primary-700 text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                      }`}
+                    >
+                      {rosterNameById.get(rId) ?? rId}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {filteredPracticeSessions.length === 0 ? (
                 <div className="py-12 text-center text-xs text-slate-500 dark:text-slate-400">
                   No practice sessions have been scheduled yet.
                 </div>
@@ -977,7 +1151,7 @@ export default function SportDetailPage({ params }: PageProps) {
                 <>
                   {/* Mobile View */}
                   <div className="flex flex-col gap-3 sm:hidden">
-                    {practiceSessions.map((session) => (
+                    {filteredPracticeSessions.map((session) => (
                       <div
                         key={session.id}
                         className="flex items-start gap-3.5 rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs dark:border-slate-800 dark:bg-slate-900/60"
@@ -994,13 +1168,20 @@ export default function SportDetailPage({ params }: PageProps) {
                         </div>
 
                         <div className="min-w-0 flex-1">
-                          <div className="flex items-center justify-between gap-1.5">
+                          <div className="flex flex-wrap items-center justify-between gap-1.5">
                             <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100">
                               {session.day}
                             </h3>
-                            <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                              {session.sessionType}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {session.rosterId && (
+                                <span className="inline-flex items-center rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  {rosterNameById.get(session.rosterId) ?? session.rosterId}
+                                </span>
+                              )}
+                              <span className="inline-flex items-center rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
+                                {session.sessionType}
+                              </span>
+                            </div>
                           </div>
 
                           <div className="mt-1.5 space-y-1 text-xs">
@@ -1034,13 +1215,14 @@ export default function SportDetailPage({ params }: PageProps) {
                         <tr>
                           <th className="px-5 py-3.5">Day</th>
                           <th className="px-5 py-3.5">Time</th>
+                          <th className="px-5 py-3.5">Squad</th>
                           <th className="px-5 py-3.5">Location</th>
                           <th className="px-5 py-3.5">Type</th>
                           <th className="px-5 py-3.5">Notes</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                        {practiceSessions.map((session) => (
+                        {filteredPracticeSessions.map((session) => (
                           <tr
                             key={session.id}
                             className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/40"
@@ -1062,6 +1244,15 @@ export default function SportDetailPage({ params }: PageProps) {
                                   {session.startTime} – {session.endTime}
                                 </span>
                               </span>
+                            </td>
+                            <td className="px-5 py-3.5">
+                              {session.rosterId ? (
+                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                                  {rosterNameById.get(session.rosterId) ?? session.rosterId}
+                                </span>
+                              ) : (
+                                <span className="text-slate-500 dark:text-slate-400">All Squads</span>
+                              )}
                             </td>
                             <td className="px-5 py-3.5">
                               <span className="flex items-center gap-1.5">
@@ -1185,10 +1376,18 @@ export default function SportDetailPage({ params }: PageProps) {
                   >
                     {selectedMember.fullName}
                   </h2>
-                  <p className="text-xs text-slate-500 dark:text-slate-400">
-                    {selectedMember.position}
-                    {selectedMember.jerseyNumber ? ` · Squad No. ${selectedMember.jerseyNumber}` : ""}
-                  </p>
+                  {(selectedMember.position || selectedMember.jerseyNumber) && (
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {[
+                        selectedMember.position,
+                        selectedMember.jerseyNumber
+                          ? `Squad No. ${selectedMember.jerseyNumber}`
+                          : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                  )}
                 </div>
               </div>
               <IconButton

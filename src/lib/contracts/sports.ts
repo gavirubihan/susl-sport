@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GENDERS, type Gender } from "./auth";
+import type { PublicRosterRecord } from "./roster";
 
 export const PARTICIPATION_TYPES = ["Team Sports", "Individual"] as const;
 export const VENUE_TYPES = ["Indoor", "Outdoor"] as const;
@@ -135,6 +136,7 @@ export interface PublicSportDetail {
 
 export interface PublicTeamMember {
   id: string;
+  rosterId: string | null;
   fullName: string;
   position: string;
   jerseyNumber: string | null;
@@ -149,6 +151,7 @@ export interface PublicTeamMember {
 
 export interface PublicPracticeSession {
   id: string;
+  rosterId: string | null;
   day: string;
   startTime: string;
   endTime: string;
@@ -175,6 +178,7 @@ export interface PublicSportEvent {
 
 export interface PublicSportBundle {
   sport: PublicSportDetail;
+  rosters: PublicRosterRecord[];
   team: PublicTeamMember[];
   practiceSessions: PublicPracticeSession[];
   events: {
@@ -266,8 +270,11 @@ export function toPublicTeamMember(
     typeof data.gender === "string" && (GENDERS as readonly string[]).includes(data.gender)
       ? (data.gender as Gender)
       : null;
+  const rosterId =
+    typeof data.rosterId === "string" && data.rosterId.trim() ? data.rosterId.trim() : null;
   const base: PublicTeamMember = {
     id,
+    rosterId,
     fullName: String(data.fullName ?? ""),
     position: String(data.position ?? ""),
     jerseyNumber: typeof data.jerseyNumber === "string" ? data.jerseyNumber : null,
@@ -296,6 +303,8 @@ export function toPublicPracticeSession(
 ): PublicPracticeSession {
   return {
     id,
+    rosterId:
+      typeof data.rosterId === "string" && data.rosterId.trim() ? data.rosterId.trim() : null,
     day: String(data.day ?? ""),
     startTime: String(data.startTime ?? ""),
     endTime: String(data.endTime ?? ""),

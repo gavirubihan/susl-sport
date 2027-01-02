@@ -11,11 +11,13 @@ import {
 import { auth, db } from "@/lib/firebase/client";
 import { GENDERS, type Gender } from "@/lib/contracts/auth";
 import {
+  ROSTER_GENDERS,
   saveSeasonSnapshotSchema,
   toHistoryDocId,
   toSeasonHistoryRecord,
   toYearSlug,
   type HistoryMemberSnapshot,
+  type RosterGender,
   type SeasonHistoryRecord,
 } from "@/lib/contracts/roster";
 import { sportSlugSchema } from "@/lib/contracts/sports";
@@ -29,38 +31,55 @@ function requireSignedInUser() {
 }
 
 /**
- * Saves an immutable yearly roster snapshot to `team_history/{sportId}_{yearSlug}`.
- * Firestore rules reject overwriting an existing season snapshot.
+ * Saves an immutable yearly snapshot for a specific roster to
+ * `team_history/{sportId}_{yearSlug}_{rosterId}`.
+ * Firestore rules reject overwriting an existing season+roster snapshot.
  */
 export async function saveSeasonSnapshot(
   sportId: string,
-  year: string
+  year: string,
+  rosterId: string
 ): Promise<SeasonHistoryRecord> {
   const user = requireSignedInUser();
-  const parsed = saveSeasonSnapshotSchema.parse({ sportId, year });
+  const parsed = saveSeasonSnapshotSchema.parse({ sportId, year, rosterId });
   const yearSlug = toYearSlug(parsed.year);
-  const docId = toHistoryDocId(parsed.sportId, parsed.year);
+  const docId = toHistoryDocId(parsed.sportId, parsed.year, parsed.rosterId);
   const historyRef = doc(db, "team_history", docId);
 
-  const [existing, sportSnap, teamSnap, privateSnap] = await Promise.all([
+  const [existing, sportSnap, rosterSnap, teamSnap, privateSnap] = await Promise.all([
     getDoc(historyRef),
     getDoc(doc(db, "sports", parsed.sportId)),
+    getDoc(doc(db, `sports/${parsed.sportId}/rosters`, parsed.rosterId)),
     getDocs(
       query(collection(db, `sports/${parsed.sportId}/team`), where("status", "==", "active"))
     ),
     getDocs(collection(db, `sports/${parsed.sportId}/teamPrivate`)),
   ]);
 
-  if (existing.exists()) {
-    throw new Error(
-      `A historical snapshot for ${parsed.sportId} season ${parsed.year} already exists and cannot be overwritten.`
-    );
-  }
   if (!sportSnap.exists()) {
     throw new Error("Sport not found.");
   }
-  if (teamSnap.empty) {
-    throw new Error("Cannot save a season snapshot with an empty active roster.");
+  if (!rosterSnap.exists()) {
+    throw new Error("Selected roster was not found.");
+  }
+
+  const rosterData = rosterSnap.data() ?? {};
+  const rosterName = String(rosterData.name ?? parsed.rosterId);
+  const rosterGender: RosterGender =
+    typeof rosterData.gender === "string" &&
+    (ROSTER_GENDERS as readonly string[]).includes(rosterData.gender)
+      ? (rosterData.gender as RosterGender)
+      : "Mixed";
+
+  if (existing.exists()) {
+    throw new Error(
+      `Season ${parsed.year} for ${rosterName} has already been archived and cannot be overwritten.`
+    );
+  }
+
+  const matchingDocs = teamSnap.docs.filter((d) => d.data()?.rosterId === parsed.rosterId);
+  if (matchingDocs.length === 0) {
+    throw new Error(`Add at least one active member to ${rosterName} before archiving.`);
   }
 
   const privateMap = new Map<string, string | null>();
@@ -69,7 +88,7 @@ export async function saveSeasonSnapshot(
     privateMap.set(d.id, typeof val === "string" ? val : null);
   }
 
-  const members: HistoryMemberSnapshot[] = teamSnap.docs.map((d, idx) => {
+  const members: HistoryMemberSnapshot[] = matchingDocs.map((d, idx) => {
     const data = d.data() ?? {};
     const gender: Gender | null =
       typeof data.gender === "string" && (GENDERS as readonly string[]).includes(data.gender)
@@ -97,6 +116,9 @@ export async function saveSeasonSnapshot(
     sport: sportName,
     year: parsed.year,
     yearSlug,
+    rosterId: parsed.rosterId,
+    rosterName,
+    gender: rosterGender,
     createdAt: serverTimestamp(),
     savedBy: user.displayName || user.uid,
     memberCount: members.length,
@@ -108,7 +130,7 @@ export async function saveSeasonSnapshot(
 }
 
 /**
- * Lists full historical snapshots for admins of `sportId` (newest year first).
+ * Lists full historical snapshots for admins of `sportId` (newest year first, then roster name).
  */
 export async function listHistory(sportId: string): Promise<SeasonHistoryRecord[]> {
   const slug = sportSlugSchema.parse(sportId);
@@ -120,6 +142,12 @@ export async function listHistory(sportId: string): Promise<SeasonHistoryRecord[
     toSeasonHistoryRecord(d.id, (d.data() ?? {}) as Record<string, unknown>)
   );
 
-  records.sort((a, b) => b.year.localeCompare(a.year, undefined, { numeric: true }));
+  records.sort((a, b) => {
+    const yearDiff = b.year.localeCompare(a.year, undefined, { numeric: true });
+    if (yearDiff !== 0) return yearDiff;
+    if (a.rosterName && !b.rosterName) return -1;
+    if (!a.rosterName && b.rosterName) return 1;
+    return (a.rosterName ?? "").localeCompare(b.rosterName ?? "");
+  });
   return records;
 }
